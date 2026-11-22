@@ -53,6 +53,7 @@ internal fun regimenParameters(regimen: Regimen): List<Any?> = listOf(
     regimen.endDate?.let(::formatDate),
     regimen.timeZone.id,
     formatTimes(regimen.times),
+    regimen.firstDoseAt?.toString(),
 )
 
 /** Parameters of [INSERT_DOSE_LOG], in column order. */

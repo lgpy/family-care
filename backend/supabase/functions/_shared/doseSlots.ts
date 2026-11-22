@@ -37,6 +37,8 @@ export interface Regimen {
   end_date: string | null;
   time_zone: string; // IANA id
   times: RegimenTime[];
+  /** No slot exists before this instant; null or absent means every slot counts. */
+  first_dose_at?: string | null;
 }
 
 /** One dose due at a concrete instant (the vector shape, nothing more). */
@@ -286,6 +288,9 @@ export function doseSlots(
     const times = [...regimen.times].sort((a, b) =>
       a.time < b.time ? -1 : a.time > b.time ? 1 : 0
     );
+    const firstDoseMs = regimen.first_dose_at == null
+      ? null
+      : Date.parse(regimen.first_dose_at);
 
     for (let dayMs = firstMs; dayMs <= lastMs; dayMs += MS_PER_DAY) {
       const date: CivilDate = {
@@ -298,6 +303,7 @@ export function doseSlots(
       for (const time of times) {
         const { h, mi } = parseClock(time.time);
         const instantMs = localToInstantMs(regimen.time_zone, { ...date, h, mi });
+        if (firstDoseMs !== null && instantMs < firstDoseMs) continue;
         slots.push({
           regimen_id: regimen.id,
           medication_id: regimen.medication_id,

@@ -147,6 +147,7 @@ internal data class RegimenRow(
     val endDate: String?,
     val timeZone: String,
     val times: String,
+    val firstDoseAt: String? = null,
 ) {
 
     fun toRegimen(): Regimen? {
@@ -169,6 +170,7 @@ internal data class RegimenRow(
             endDate = end,
             weekdays = weekdays?.toInt(),
             intervalDays = intervalDays?.toInt(),
+            firstDoseAt = firstDoseAt?.let { parseServerInstant(it)?.toJavaInstant() },
         )
     }
 }
@@ -213,6 +215,7 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
                 endDate = getStringOptional("end_date"),
                 timeZone = getString("time_zone"),
                 times = getString("times"),
+                firstDoseAt = getStringOptional("first_dose_at"),
             )
         },
     )

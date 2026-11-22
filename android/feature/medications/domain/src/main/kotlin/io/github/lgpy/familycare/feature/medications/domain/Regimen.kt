@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.feature.medications.domain
 
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
@@ -94,6 +95,8 @@ object WeekdayMask {
  * @param times Non-empty (≤ 12) fixed times with their quantities. Callers need
  *   not sort them; [sortedTimes] (and the slot calculation) orders them by
  *   local time. Duplicate times are rejected by [RegimenRules.validate].
+ * @param firstDoseAt No slot exists before this instant. Set when a medicine is
+ *   added partway through its start day; null means every slot counts.
  */
 data class Regimen(
     val id: RegimenId,
@@ -105,6 +108,7 @@ data class Regimen(
     val endDate: LocalDate? = null,
     val weekdays: Int? = null,
     val intervalDays: Int? = null,
+    val firstDoseAt: Instant? = null,
 ) {
 
     /** Whether the regimen is still open (no end date yet). */

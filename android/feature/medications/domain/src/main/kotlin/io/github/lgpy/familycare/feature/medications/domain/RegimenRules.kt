@@ -1,7 +1,9 @@
 package io.github.lgpy.familycare.feature.medications.domain
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 
 /**
  * The regimen rules from docs/domain/medications.md, including versioning
@@ -85,6 +87,19 @@ object RegimenRules {
 
         return MedicationValidation(errors)
     }
+
+    /**
+     * [regimen] as a new medicine's first schedule added at [now]: when it starts
+     * today in its own zone, it begins at the next dose. The minute is kept, so a
+     * dose due in the minute the medicine is added still counts. A past or future
+     * start date was chosen on purpose and is left alone.
+     */
+    fun startingAtNextDose(regimen: Regimen, now: Instant): Regimen =
+        if (regimen.startDate == now.atZone(regimen.timeZone).toLocalDate()) {
+            regimen.copy(firstDoseAt = now.truncatedTo(ChronoUnit.MINUTES))
+        } else {
+            regimen
+        }
 
     /**
      * A new version of [current] from [effectiveFrom], keeping the medication,

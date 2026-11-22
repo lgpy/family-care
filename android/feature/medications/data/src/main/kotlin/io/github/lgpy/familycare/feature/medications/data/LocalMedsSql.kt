@@ -59,7 +59,8 @@ private const val MEDICATION_SELECT = """
            r.start_date AS start_date,
            r.end_date AS end_date,
            r.time_zone AS time_zone,
-           r.times AS times
+           r.times AS times,
+           r.first_dose_at AS first_dose_at
     FROM medications m
     JOIN patients p ON p.id = m.patient_id
     LEFT JOIN regimens r ON r.medication_id = m.id
@@ -169,8 +170,8 @@ internal const val UPDATE_MEDICATION = """
 internal const val INSERT_REGIMEN = """
     INSERT INTO regimens (
         id, medication_id, schedule_type, weekdays, interval_days,
-        start_date, end_date, time_zone, times
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        start_date, end_date, time_zone, times, first_dose_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 /**

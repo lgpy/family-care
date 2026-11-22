@@ -268,6 +268,70 @@
       "expected": [
         { "regimen_id": "reg-leap", "scheduled_local": "2028-02-29T12:00", "instant": "2028-02-29T12:00:00Z", "quantity": 1 }
       ]
+    },
+    {
+      "name": "first-dose-at-drops-earlier-times-on-the-start-day",
+      "regimens": [
+        {
+          "id": "reg-added-late",
+          "medication_id": "med-added-late",
+          "schedule_type": "daily",
+          "weekdays": null,
+          "interval_days": null,
+          "start_date": "2026-11-22",
+          "end_date": null,
+          "time_zone": "Europe/Lisbon",
+          "times": [
+            {
+              "time": "08:00",
+              "quantity": 1
+            },
+            {
+              "time": "21:37",
+              "quantity": 1
+            },
+            {
+              "time": "22:00",
+              "quantity": 1
+            }
+          ],
+          "first_dose_at": "2026-11-22T21:37:00Z"
+        }
+      ],
+      "from": "2026-11-22",
+      "to": "2026-11-23",
+      "expected": [
+        {
+          "regimen_id": "reg-added-late",
+          "scheduled_local": "2026-11-22T21:37",
+          "instant": "2026-11-22T21:37:00Z",
+          "quantity": 1
+        },
+        {
+          "regimen_id": "reg-added-late",
+          "scheduled_local": "2026-11-22T22:00",
+          "instant": "2026-11-22T22:00:00Z",
+          "quantity": 1
+        },
+        {
+          "regimen_id": "reg-added-late",
+          "scheduled_local": "2026-11-23T08:00",
+          "instant": "2026-11-23T08:00:00Z",
+          "quantity": 1
+        },
+        {
+          "regimen_id": "reg-added-late",
+          "scheduled_local": "2026-11-23T21:37",
+          "instant": "2026-11-23T21:37:00Z",
+          "quantity": 1
+        },
+        {
+          "regimen_id": "reg-added-late",
+          "scheduled_local": "2026-11-23T22:00",
+          "instant": "2026-11-23T22:00:00Z",
+          "quantity": 1
+        }
+      ]
     }
   ]
 }

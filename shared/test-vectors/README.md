@@ -61,6 +61,7 @@ A regimen object:
 | `start_date`, `end_date` | Local dates in `time_zone`; `end_date` inclusive or `null`. |
 | `time_zone` | IANA zone id, e.g. `Europe/Lisbon`. |
 | `times[]` | `{ "time": "HH:MM", "quantity": number }`, 1–12 entries, unique times, sorted. |
+| `first_dose_at` | Optional instant. No slot exists before it; a slot exactly at it counts. |
 
 An expected slot: `regimen_id`, `scheduled_local`, `instant`, `quantity`.
 
