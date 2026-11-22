@@ -214,7 +214,8 @@ Database — `migrations/20261120120000_push_and_escalation.sql`:
   `coalesce(medication override, patient policy)` and
   `coalesce(medication primary, patient primary)`, plus the patient's
   `escalation_delay_minutes` / `missed_window_minutes`. Stopped medications are
-  excluded. Granted to `service_role` only.
+  excluded once `stopped_at` has passed; a future `stopped_at` is a pending stop
+  and stays active. Granted to `service_role` only.
 - Webhook plumbing, versioned rather than clicked together: `core.push_setting`
   reads a Vault secret, `core.post_to_function` posts JSON with
   `X-Cron-Secret`, and both no-op (never raise) when Vault, the secret or

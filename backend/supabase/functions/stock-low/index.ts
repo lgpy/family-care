@@ -135,7 +135,8 @@ Deno.serve(async (request) => {
         'id, patient_id, requires_prescription, prescription_valid_until, ' +
           'low_stock_threshold_days, reminder_policy, primary_caregiver_id',
       )
-      .is('stopped_at', null);
+      // A stop may be pending: the medication is active until `stopped_at`.
+      .or(`stopped_at.is.null,stopped_at.gt."${now}"`);
     if (medicationError) throw medicationError;
 
     const medicationData = (medicationRows ?? []) as unknown as Array<{

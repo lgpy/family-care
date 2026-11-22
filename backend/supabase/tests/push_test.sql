@@ -11,7 +11,8 @@
 --    duplicating it. The audit log records the change without the token.
 -- 2. `meds.escalations` is server-only: no API role has any privilege.
 -- 3. `meds.effective_reminder` coalesces the medication override over the
---    patient policy/primary, and hides stopped medications.
+--    patient policy/primary, and hides stopped medications until a pending
+--    stop takes effect.
 -- 4. The webhooks are no-ops when Vault is unconfigured, and queue exactly one
 --    pg_net request (URL + secret header, row id body) when it is configured.
 --
@@ -382,13 +383,20 @@ select is(
   '10000000-0000-4000-8000-000000000001'::uuid,
   'an override policy with no medication primary still inherits the patient primary');
 
+insert into meds.medications
+  (id, patient_id, name, form, stock_unit, stopped_at)
+values
+  ('50000000-0000-4000-8000-000000000005', '40000000-0000-4000-8000-000000000001',
+   'Pending stop med', 'tablet', 'tablet', now() + interval '1 day');
+
 select is(
   (select array_agg(medication_id::text order by medication_id)
      from meds.effective_reminder),
   array['50000000-0000-4000-8000-000000000001',
         '50000000-0000-4000-8000-000000000002',
-        '50000000-0000-4000-8000-000000000004'],
-  'stopped medications are not in the effective view');
+        '50000000-0000-4000-8000-000000000004',
+        '50000000-0000-4000-8000-000000000005'],
+  'stopped medications are not in the effective view; a pending stop still is');
 
 -- --- 8. Webhooks: no-op without Vault, one queued request with it ---------
 -- (8 assertions)
