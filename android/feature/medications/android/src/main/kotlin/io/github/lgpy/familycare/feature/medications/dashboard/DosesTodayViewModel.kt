@@ -12,7 +12,9 @@ import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
+import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
+import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.uiError
 import java.time.LocalDateTime
@@ -55,6 +57,11 @@ data class DoseGroupUi(
     val at: LocalTime?,
     /** How each medicine of the dose looks, in dose-slot order. */
     val pills: List<PillLook?>,
+    /**
+     * The group comes from the earlier-days source ([DoseLogRepository.recentDoses]),
+     * which the repository decides per regimen zone, not by the phone's date.
+     */
+    val fromEarlierDay: Boolean = false,
 ) {
 
     val patientId: PatientId get() = group.patientId
@@ -69,11 +76,18 @@ data class DoseGroupUi(
     /** Every slot has a taken or skipped entry. */
     val allConfirmed: Boolean get() = group.allConfirmed
 
+    /** The slots with no effective entry (given or skipped) yet. */
+    val openSlots: List<DoseSlot>
+        get() = group.statuses.filterNot { it.isConfirmed }.map { it.slot }
+
+    /** How many doses are still open: what "Give" would record. */
+    val openCount: Int get() = openSlots.size
+
     /** At least one slot already has an effective confirmation. */
     val hasConfirmation: Boolean get() = group.statuses.any { it.isConfirmed }
 
     /** The group confirmation target, from the data layer's view. */
-    val timeSlotGroup: io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
+    val timeSlotGroup: TimeSlotGroup
         get() = group.group
 }
 
@@ -143,18 +157,19 @@ class DosesTodayViewModel(
             it.patientId == patientId && it.scheduledLocal == scheduledLocal
         } ?: return
         if (uiState.value.saving) return
-        if (group.hasConfirmation) {
+        if (group.allConfirmed) {
             local.update { it.copy(warning = group) }
             return
         }
-        save(group)
+        // Some slots confirmed, some open: only the open ones are written.
+        save(group, onlyOpen = true)
     }
 
     /** The second tap of the double-confirmation dialog: writes another entry. */
     fun giveAnyway() {
         val group = uiState.value.warning ?: return
         local.update { it.copy(warning = null) }
-        save(group)
+        save(group, onlyOpen = false)
     }
 
     fun dismissWarning() {
@@ -165,10 +180,15 @@ class DosesTodayViewModel(
         local.update { it.copy(error = null) }
     }
 
-    private fun save(group: DoseGroupUi) {
+    private fun save(group: DoseGroupUi, onlyOpen: Boolean) {
+        val target = if (onlyOpen) {
+            group.timeSlotGroup.copy(slots = group.openSlots)
+        } else {
+            group.timeSlotGroup
+        }
         local.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            val result = doseLogRepository.confirm(group.timeSlotGroup, givenBy = GivenBy.Me)
+            val result = doseLogRepository.confirm(target, givenBy = GivenBy.Me)
             local.update { it.copy(saving = false, error = result.uiError()) }
         }
     }
@@ -193,6 +213,7 @@ internal fun TodayDoseGroup.toUi(
     memberNames: Map<String, String?>,
     myUserId: String?,
     pillLooks: Map<String, PillLook?> = emptyMap(),
+    fromEarlierDay: Boolean = false,
 ): DoseGroupUi {
     val latest = statuses.flatMap { it.effectiveEntries }.maxByOrNull { it.actualAt }
     return DoseGroupUi(
@@ -202,6 +223,7 @@ internal fun TodayDoseGroup.toUi(
         givenBy = latest?.toGivenByUi(memberNames, myUserId),
         at = latest?.actualAt?.atZone(ZoneId.systemDefault())?.toLocalTime(),
         pills = slots.map { slot -> pillLooks[slot.medicationId.value] },
+        fromEarlierDay = fromEarlierDay,
     )
 }
 

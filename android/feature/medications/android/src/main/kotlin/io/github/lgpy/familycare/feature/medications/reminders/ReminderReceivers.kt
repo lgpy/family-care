@@ -14,9 +14,10 @@ import org.koin.core.context.GlobalContext
  *
  * Uses `goAsync` and a short coroutine. Before posting it re-checks the local
  * dose log: a slot may have been confirmed while the alarm was pending (a
- * snoozed alarm in particular), and a reminder for a dose already given is
- * noise. Signed out means no reminder. An unparsable intent is ignored and
- * never crashes the process.
+ * snoozed alarm in particular), and a reminder for doses all already given is
+ * noise. It posts while at least one slot of the group is still open. Signed
+ * out means no reminder. An unparsable intent is ignored and never crashes the
+ * process.
  */
 class DoseReminderReceiver : BroadcastReceiver() {
 
@@ -41,12 +42,12 @@ class DoseReminderReceiver : BroadcastReceiver() {
                     from = group.scheduledLocal.toLocalDate(),
                     to = group.scheduledLocal.toLocalDate(),
                 ).first()
-                val confirmed = group.slots.any { slot ->
-                    io.github.lgpy.familycare.feature.medications.domain.DoseLogRules
-                        .effectiveEntries(slot.slotId, entries)
-                        .isNotEmpty()
-                }
-                if (confirmed) return@launch
+                // Silent only when every slot has an effective entry; a partly
+                // confirmed group still reminds for the open ones.
+                val hasOpenSlot = io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
+                    .openSlots(group.slots, entries)
+                    .isNotEmpty()
+                if (!hasOpenSlot) return@launch
 
                 // The notification's large icon is a picture of this group's
                 // pills (D33): load the looks here, on Dispatchers.IO, so the
@@ -75,11 +76,14 @@ class DoseReminderReceiver : BroadcastReceiver() {
  * "Given ✓" and "Snooze 15 min" from the notification, without opening the app
  * (docs/ux/screens.md §2).
  *
- * **Given**: if any slot of the group already has an effective entry (someone
- * else confirmed it, possibly through sync), the notification is cancelled and
- * nothing is written — a second entry would read as a double dose. Otherwise the
- * whole group is confirmed in one [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
- * call, one entry per medication, and the notification is cleared.
+ * **Given**: confirms exactly the slots of the group with no effective entry
+ * (some may have been confirmed in the app or by someone else through sync; a
+ * second entry for them would read as a double dose), in one
+ * [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
+ * call, one entry per medication. When every slot already has an entry nothing
+ * is written. The notification is cancelled only after a successful write or
+ * when every slot was already confirmed; if the write cannot happen (no Koin
+ * container, not signed in, or it fails) the notification stays.
  *
  * **Snooze**: local only. It schedules a one-off alarm-clock alarm 15 minutes
  * later and clears the current notification; it never delays server escalation
@@ -105,23 +109,25 @@ class DoseActionReceiver : BroadcastReceiver() {
 
                 when (action) {
                     ReminderContract.ACTION_GIVE -> {
-                        if (koin != null) {
-                            val doseLog = koin.get<io.github.lgpy.familycare.feature.medications.data.DoseLogRepository>()
-                            val entries = doseLog.observeEntries(
-                                regimenIds = group.slots.map { it.regimenId },
-                                from = group.scheduledLocal.toLocalDate(),
-                                to = group.scheduledLocal.toLocalDate(),
-                            ).first()
-                            val alreadyGiven = group.slots.any { slot ->
-                                io.github.lgpy.familycare.feature.medications.domain.DoseLogRules
-                                    .effectiveEntries(slot.slotId, entries)
-                                    .isNotEmpty()
-                            }
-                            if (!alreadyGiven) {
-                                doseLog.confirm(
-                                    group = group,
-                                    givenBy = io.github.lgpy.familycare.feature.medications.data.GivenBy.Me,
-                                )
+                        if (koin == null) return@launch
+                        val signedIn = koin.get<io.github.lgpy.familycare.core.data.auth.AuthRepository>()
+                            .state.value is io.github.lgpy.familycare.core.domain.auth.AuthState.SignedIn
+                        if (!signedIn) return@launch
+                        val doseLog = koin.get<io.github.lgpy.familycare.feature.medications.data.DoseLogRepository>()
+                        val entries = doseLog.observeEntries(
+                            regimenIds = group.slots.map { it.regimenId },
+                            from = group.scheduledLocal.toLocalDate(),
+                            to = group.scheduledLocal.toLocalDate(),
+                        ).first()
+                        val open = io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
+                            .openSlots(group.slots, entries)
+                        if (open.isNotEmpty()) {
+                            val result = doseLog.confirm(
+                                group = group.copy(slots = open),
+                                givenBy = io.github.lgpy.familycare.feature.medications.data.GivenBy.Me,
+                            )
+                            if (result !is io.github.lgpy.familycare.feature.medications.data.MedsResult.Success<*>) {
+                                return@launch
                             }
                         }
                         ReminderNotifications.cancel(appContext, id, store)

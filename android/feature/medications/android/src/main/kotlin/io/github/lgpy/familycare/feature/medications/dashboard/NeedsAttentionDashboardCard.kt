@@ -185,11 +185,7 @@ private fun AttentionRow.toItem(
 ): AttentionItem = when (this) {
     is AttentionRow.DoseGroup -> AttentionItem(
         icon = FcIcons.MedicationFilled,
-        title = stringResource(
-            R.string.meds_attention_group_title,
-            group.patientName,
-            formatTime(group.time),
-        ),
+        title = groupTitle(group),
         supportingText = pluralStringResource(
             R.plurals.meds_attention_medicines,
             group.doseCount,
@@ -199,8 +195,8 @@ private fun AttentionRow.toItem(
             AttentionAction(
                 label = pluralStringResource(
                     R.plurals.meds_give_all,
-                    group.doseCount,
-                    group.doseCount,
+                    group.openCount,
+                    group.openCount,
                 ),
                 onClick = { onGive(group) },
             )
@@ -255,6 +251,21 @@ private fun AttentionRow.toItem(
         onClick = { onNavigate(ReminderRoutes.SETUP) },
     )
 }
+
+/** The row title: earlier-day groups say "yesterday", whatever the phone's date. */
+@Composable
+private fun groupTitle(group: DoseGroupUi): String = stringResource(
+    groupTitleRes(group),
+    group.patientName,
+    formatTime(group.time),
+)
+
+internal fun groupTitleRes(group: DoseGroupUi): Int =
+    if (group.fromEarlierDay) {
+        R.string.meds_attention_group_title_yesterday
+    } else {
+        R.string.meds_attention_group_title
+    }
 
 /** "Metformin 850 mg": the name and its strength, never truncated. */
 @Composable

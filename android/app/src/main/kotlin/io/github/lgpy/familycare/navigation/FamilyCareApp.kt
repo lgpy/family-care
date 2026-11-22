@@ -47,6 +47,7 @@ import io.github.lgpy.familycare.feature.medications.doses.DoseSlotScreen
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormScreen
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsScreen
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesScreen
+import io.github.lgpy.familycare.feature.medications.reminders.ReminderSetupPromptHost
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenScreen
 import io.github.lgpy.familycare.feature.medications.shopping.ShoppingScreen
 import io.github.lgpy.familycare.feature.patientinfo.PatientInfoRoutes
@@ -97,6 +98,12 @@ fun FamilyCareApp(
             onInitialRouteOpened()
         }
     }
+
+    // Once per phone: a caregiver who joined an existing circle is offered
+    // notifications on first arriving here.
+    ReminderSetupPromptHost(
+        onOpenReminderSetup = { navController.navigate(Destination.Reminders.route) },
+    )
 
     Scaffold(
         modifier = modifier,

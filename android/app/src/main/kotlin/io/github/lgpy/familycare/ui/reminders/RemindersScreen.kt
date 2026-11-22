@@ -1,14 +1,11 @@
 package io.github.lgpy.familycare.ui.reminders
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
@@ -46,6 +44,7 @@ import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealth
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealthChecker
+import io.github.lgpy.familycare.feature.medications.reminders.rememberNotificationPermissionRequester
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -106,12 +105,13 @@ fun RemindersScreen(
     }
 
     LaunchedEffect(Unit) { refresh(reschedule = true) }
-
-    val notificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) {
+    // Fixes send the user to system settings; re-check when they come back.
+    LifecycleResumeEffect(Unit) {
         refresh()
+        onPauseOrDispose {}
     }
+
+    val requestNotifications = rememberNotificationPermissionRequester { refresh() }
 
     Column(
         modifier = modifier
@@ -150,7 +150,7 @@ fun RemindersScreen(
                 ok = current.notificationsAllowed,
             ) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    requestNotifications()
                 } else {
                     openNotificationSettings(context)
                 }

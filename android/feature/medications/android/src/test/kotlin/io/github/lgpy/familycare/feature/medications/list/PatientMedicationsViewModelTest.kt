@@ -14,6 +14,7 @@ import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.withRegimens
 import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,7 +58,51 @@ class PatientMedicationsViewModelTest {
         patientRepository = patients,
         stockRepository = stock,
         careCircleRepository = circles,
+        now = { now },
     )
+
+    private val now = Instant.parse("2026-11-20T12:00:00Z")
+
+    @Test
+    fun `a stop that has not taken effect yet stays active, one in the past is stopped`() = runTest {
+        patients.setPatient(patient())
+        meds.setPatientMedications(
+            testPatientId,
+            listOf(
+                withRegimens(medication(id = "med-1", name = "StopsTonight", stoppedAt = Instant.parse("2026-11-20T23:59:59Z"))),
+                withRegimens(medication(id = "med-2", name = "StoppedBefore", stoppedAt = Instant.parse("2026-11-19T10:00:00Z"))),
+                withRegimens(medication(id = "med-3", name = "StoppedEarlier", stoppedAt = Instant.parse("2026-11-10T10:00:00Z"))),
+            ),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.active.isNotEmpty() }
+            assertEquals(listOf("StopsTonight"), state.active.map { it.medication.name })
+            assertEquals(listOf("StoppedBefore", "StoppedEarlier"), state.stopped.map { it.medication.name })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a medicine whose only regimen ended last week without stoppedAt is active`() = runTest {
+        patients.setPatient(patient())
+        meds.setPatientMedications(
+            testPatientId,
+            listOf(
+                withRegimens(
+                    medication(id = "med-1", name = "FinishedCourse"),
+                    listOf(regimen(id = "r1", medicationId = "med-1", endDate = LocalDate.of(2026, 11, 13))),
+                ),
+            ),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.active.isNotEmpty() }
+            assertEquals(listOf("FinishedCourse"), state.active.map { it.medication.name })
+            assertTrue(state.stopped.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 
     @Test
     fun `splits active from stopped and resolves the patient name`() = runTest {

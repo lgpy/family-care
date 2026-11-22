@@ -9,6 +9,7 @@ import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.RECENT_DOSE_DAYS
+import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.uiError
@@ -29,8 +30,11 @@ import kotlinx.coroutines.launch
  * their own: [NeedsAttentionUiState.missedEarlier] becomes one summary row that
  * opens the missed-doses list.
  *
- * It reuses the doses-today view of the data ([DoseLogRepository.dosesToday])
- * and the same group-confirm write; only the filter differs. A group that is
+ * Its rows come from two sources: today's groups ([DoseLogRepository.dosesToday],
+ * kept when OVERDUE or MISSED) and the earlier-day groups of
+ * [DoseLogRepository.recentDoses] that are late but not yet missed (marked
+ * [DoseGroupUi.fromEarlierDay]). Both use the same group-confirm write, which
+ * writes only the open slots. A group that is
  * still unconfirmed cannot already have a confirmation, but the same
  * double-confirmation guard is kept so a sync arriving between the tap and the
  * save cannot cause a second entry.
@@ -62,7 +66,20 @@ class NeedsAttentionViewModel(
         state.copy(
             loaded = true,
             canWrite = role.canWrite,
-            groups = groups
+            // Earlier-day groups that are late but not yet missed (a 23:00 dose
+            // after midnight) come first; once missed they are counted by
+            // [missedEarlier] below. Today's groups keep the overdue/missed rule.
+            groups = recent
+                .filter { group -> group.isLateNotMissed() }
+                .map { group ->
+                    group.toUi(
+                        patientName = patientNames[group.patientId].orEmpty(),
+                        memberNames = memberNames,
+                        myUserId = myUserId,
+                        pillLooks = pillLooks,
+                        fromEarlierDay = true,
+                    )
+                } + groups
                 .map { group ->
                     group.toUi(
                         patientName = patientNames[group.patientId].orEmpty(),
@@ -94,17 +111,18 @@ class NeedsAttentionViewModel(
             it.patientId == patientId && it.scheduledLocal == scheduledLocal
         } ?: return
         if (uiState.value.saving) return
-        if (group.hasConfirmation) {
+        if (group.allConfirmed) {
             local.update { it.copy(warning = group) }
             return
         }
-        save(group)
+        // Some slots confirmed, some open: only the open ones are written.
+        save(group, onlyOpen = true)
     }
 
     fun giveAnyway() {
         val group = uiState.value.warning ?: return
         local.update { it.copy(warning = null) }
-        save(group)
+        save(group, onlyOpen = false)
     }
 
     fun dismissWarning() {
@@ -115,14 +133,29 @@ class NeedsAttentionViewModel(
         local.update { it.copy(error = null) }
     }
 
-    private fun save(group: DoseGroupUi) {
+    private fun save(group: DoseGroupUi, onlyOpen: Boolean) {
+        val target = if (onlyOpen) {
+            group.timeSlotGroup.copy(slots = group.openSlots)
+        } else {
+            group.timeSlotGroup
+        }
         local.update { it.copy(saving = true, error = null) }
         viewModelScope.launch {
-            val result = doseLogRepository.confirm(group.timeSlotGroup, givenBy = GivenBy.Me)
+            val result = doseLogRepository.confirm(target, givenBy = GivenBy.Me)
             local.update { it.copy(saving = false, error = result.uiError()) }
         }
     }
 }
+
+/**
+ * An earlier-day group the card still offers: at least one slot has no
+ * effective entry and none is MISSED. Every earlier-day group is past its
+ * scheduled time, so its open slots count whether the domain says DUE (the
+ * escalation delay has not passed) or OVERDUE.
+ */
+private fun TodayDoseGroup.isLateNotMissed(): Boolean =
+    statuses.none { it.state == DoseState.MISSED } &&
+        statuses.any { !it.isConfirmed }
 
 /** What the card shows: overdue/missed groups and dialog state. */
 data class NeedsAttentionUiState(

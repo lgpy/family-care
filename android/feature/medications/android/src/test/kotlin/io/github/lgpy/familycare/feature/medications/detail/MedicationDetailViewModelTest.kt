@@ -52,6 +52,8 @@ class MedicationDetailViewModelTest {
     private lateinit var circles: FakeCareCircleRepository
 
     private val today = LocalDate.of(2026, 11, 18)
+    // Noon in Lisbon (UTC+0 in November): the 18th there.
+    private val now = Instant.parse("2026-11-18T12:00:00Z")
     private val firstVersion = regimen(
         id = "reg-1",
         medicationId = "med-1",
@@ -84,7 +86,7 @@ class MedicationDetailViewModelTest {
         doseLogRepository = doses,
         stockRepository = stock,
         careCircleRepository = circles,
-        today = { today },
+        now = { now },
     )
 
     @Test
@@ -141,6 +143,23 @@ class MedicationDetailViewModelTest {
             assertEquals(today, call.lastDay)
             assertEquals(secondVersion.id, call.regimen.id)
             assertFalse(viewModel.uiState.value.showStop)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the default last day is today in the regimen's zone, not the device's`() = runTest {
+        // 12:00 UTC is already 01:00 on the 19th in Auckland.
+        val auckland = regimen(id = "reg-2", medicationId = "med-1", startDate = LocalDate.of(2026, 3, 4))
+            .copy(timeZone = java.time.ZoneId.of("Pacific/Auckland"))
+        meds.observed["med-1"] = MutableStateFlow(
+            withRegimens(medication(id = "med-1"), listOf(auckland)),
+        )
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.medication != null }
+            viewModel.requestStop()
+            assertEquals("2026-11-19", viewModel.uiState.value.stopLastDay)
             cancelAndIgnoreRemainingEvents()
         }
     }

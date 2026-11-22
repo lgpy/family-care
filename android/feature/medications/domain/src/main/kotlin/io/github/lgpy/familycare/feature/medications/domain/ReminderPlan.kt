@@ -3,6 +3,7 @@ package io.github.lgpy.familycare.feature.medications.domain
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
 import io.github.lgpy.familycare.core.domain.circle.Patient
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.core.domain.circle.PatientRules
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDateTime
@@ -88,13 +89,60 @@ object ReminderPlanning {
         horizon: Duration = DEFAULT_HORIZON,
     ): List<ReminderGroup> {
         if (horizon.isNegative || horizon.isZero) return emptyList()
-        val to = now.plus(horizon)
+        return groups(now, now.plus(horizon), sources, patients, entries, myUserId, myRole)
+    }
 
+    /**
+     * The groups whose time has passed but whose reminder must still stand: at
+     * least one slot has no effective entry and the patient's missed window
+     * after the scheduled time has not ended (the window that turns OVERDUE into
+     * MISSED, see [DoseStatusRules]). The same routing exclusions as [plan]
+     * apply, so a slot after the medication's stop, an archived patient or a
+     * user who is no longer reminded yields nothing.
+     *
+     * A posted (or snoozed) reminder is kept by a reschedule exactly while its
+     * group is in [plan] or in this list.
+     *
+     * @param entries Entries covering at least the last
+     *   [PatientRules.MAX_MISSED_WINDOW_MINUTES] before [now].
+     */
+    fun openGroups(
+        now: Instant,
+        sources: List<ReminderSource>,
+        patients: Map<PatientId, Patient>,
+        entries: List<DoseLogEntry>,
+        myUserId: String?,
+        myRole: MemberRole?,
+    ): List<ReminderGroup> {
+        val from = now.minus(Duration.ofMinutes(PatientRules.MAX_MISSED_WINDOW_MINUTES.toLong()))
+        return groups(from, now, sources, patients, entries, myUserId, myRole)
+            .filter { group ->
+                val patient = patients[group.patientId] ?: return@filter false
+                !now.isAfter(group.instant.plusSeconds(patient.missedWindowMinutes * 60L))
+            }
+    }
+
+    /**
+     * The slots of a group with no effective entry (given or skipped) in
+     * [entries]. "Given ✓" on a notification confirms exactly these, and a
+     * reminder is posted (first alert or snooze) exactly when this is not empty.
+     */
+    fun openSlots(slots: List<DoseSlot>, entries: List<DoseLogEntry>): List<DoseSlot> =
+        slots.filter { DoseLogRules.effectiveEntries(it.slotId, entries).isEmpty() }
+
+    private fun groups(
+        from: Instant,
+        to: Instant,
+        sources: List<ReminderSource>,
+        patients: Map<PatientId, Patient>,
+        entries: List<DoseLogEntry>,
+        myUserId: String?,
+        myRole: MemberRole?,
+    ): List<ReminderGroup> {
         val grouped = linkedMapOf<Pair<PatientId, LocalDateTime>, MutableList<DoseSlot>>()
 
         sources.forEach { source ->
             val medication = source.medication
-            if (medication.isStopped) return@forEach
             val patient = patients[medication.patientId] ?: return@forEach
             if (patient.isArchived) return@forEach
             if (!ReminderRouting.shouldRemindOnThisDevice(
@@ -107,9 +155,14 @@ object ReminderPlanning {
                 return@forEach
             }
 
-            val slots = DoseSlotRules.slotsDueBetween(source.regimens, now, to)
+            val slots = DoseSlotRules.slotsDueBetween(source.regimens, from, to)
                 .filter { slot ->
                     slot.medicationId == medication.id &&
+                        // A stop takes effect at `stoppedAt`: slots up to it still
+                        // belong to the course, later ones never. (Callers pass
+                        // only medications not yet stopped, so this matters for a
+                        // stop that is still pending.)
+                        (medication.stoppedAt == null || !slot.instant.isAfter(medication.stoppedAt)) &&
                         DoseLogRules.effectiveEntries(slot.slotId, entries).isEmpty()
                 }
             slots.forEach { slot ->
@@ -134,7 +187,7 @@ object ReminderPlanning {
                     { it.scheduledLocal },
                 ),
             )
-            .filter { !it.instant.isBefore(now) && !it.instant.isAfter(to) }
+            .filter { !it.instant.isBefore(from) && !it.instant.isAfter(to) }
     }
 }
 

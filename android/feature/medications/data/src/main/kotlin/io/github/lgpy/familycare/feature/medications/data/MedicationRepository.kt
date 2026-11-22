@@ -41,8 +41,9 @@ interface MedicationRepository {
     fun observe(patientId: PatientId): Flow<List<MedicationWithRegimens>>
 
     /**
-     * Every active medication of the current circle — not stopped, patient not
-     * archived — with its regimen history. The doses-today query and the
+     * Every active medication of the current circle — not stopped at the time of
+     * the emission ([Medication.isStoppedAt]), patient not archived — with its
+     * regimen history. The doses-today query and the
      * medication list both build on this.
      */
     val activeMedications: Flow<List<MedicationWithRegimens>>
@@ -106,7 +107,16 @@ interface MedicationRepository {
 
     /**
      * Stops taking [medication]: ends [regimen] on [lastDay] (inclusive) and
-     * sets the medication's `stopped_at`, in one transaction.
+     * sets the medication's `stopped_at`, in one transaction. Doses continue
+     * through [lastDay].
+     *
+     * `stopped_at` is the moment the stop takes effect. With a [lastDay] before
+     * today that is now, so the medicine is silenced at once. With a [lastDay]
+     * of today or later it is the last second of [lastDay]. "Today" and that
+     * second are both taken in the zone of [regimen] (the one its doses and end
+     * date are read in), never the phone's. The medicine stays active (reminders,
+     * Today, stock) through that day and is stopped after it. Whether a medicine
+     * is stopped depends on the time: use [Medication.isStoppedAt].
      *
      * [lastDay] may only move the end date earlier, never later, and never
      * before the regimen's start date ([RegimenRules.stop]). History (regimens,

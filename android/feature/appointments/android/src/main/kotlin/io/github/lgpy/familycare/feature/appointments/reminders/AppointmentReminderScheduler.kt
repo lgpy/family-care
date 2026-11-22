@@ -73,6 +73,23 @@ class AppointmentReminderScheduler(
      * cannot see.
      */
     suspend fun currentPlan(): List<AppointmentReminder>? {
+        val inputs = loadInputs() ?: return null
+        return AppointmentReminderPlanning.plan(
+            now = inputs.now,
+            appointments = inputs.appointments,
+            myUserId = inputs.userId,
+            myRole = inputs.role,
+        )
+    }
+
+    private class PlanInputs(
+        val now: Instant,
+        val userId: String,
+        val role: io.github.lgpy.familycare.core.domain.circle.MemberRole,
+        val appointments: List<io.github.lgpy.familycare.feature.appointments.domain.Appointment>,
+    )
+
+    private suspend fun loadInputs(): PlanInputs? {
         val auth = authRepository.state.value
         if (auth !is AuthState.SignedIn) return null
         val role = careCircleRepository.myRole.first() ?: return null
@@ -80,18 +97,39 @@ class AppointmentReminderScheduler(
         val appointments = appointmentRepository.observeAgenda(includeCancelled = true)
             .first()
             .map { it.appointment }
-
-        return AppointmentReminderPlanning.plan(
-            now = now(),
-            appointments = appointments,
-            myUserId = auth.userId,
-            myRole = role,
-        )
+        return PlanInputs(now(), auth.userId, role, appointments)
     }
 
     /** Recomputes the plan and rewrites the alarms and shown notifications. */
     suspend fun reschedule() {
-        val plan = runCatching { currentPlan() }.getOrNull()
+        // Before the fix the whole plan computation was inside runCatching:
+        // a failure there means a null plan.
+        val inputs = runCatching { loadInputs() }.getOrNull()
+        val plan = inputs?.let {
+            runCatching {
+                AppointmentReminderPlanning.plan(
+                    now = it.now,
+                    appointments = it.appointments,
+                    myUserId = it.userId,
+                    myRole = it.role,
+                )
+            }.getOrNull()
+        }
+        // A posted reminder stays until the appointment's start has passed. When
+        // working that out fails (null) no notification is cancelled this pass,
+        // but alarms are still scheduled.
+        val keptIds: Set<Int>? = if (inputs == null || plan == null) {
+            emptySet()
+        } else {
+            runCatching {
+                AppointmentReminderPlanning.postedToKeep(
+                    now = inputs.now,
+                    appointments = inputs.appointments,
+                    myUserId = inputs.userId,
+                    myRole = inputs.role,
+                )
+            }.getOrNull()
+        }
         val names = runCatching {
             patientRepository.patients.first().associate { it.id to it.displayName }
         }.getOrDefault(emptyMap())
@@ -104,8 +142,11 @@ class AppointmentReminderScheduler(
 
         // Alarms that are no longer part of the plan.
         (previous - plannedIds).forEach { cancelAlarm(it) }
-        // Notifications whose reminder is gone.
-        store.posted().filterNot { it in plannedIds }.forEach { cancelNotification(it) }
+        // Notifications whose appointment was cancelled, deleted or moved, whose
+        // start has passed, or that this user is no longer reminded of.
+        if (keptIds != null) {
+            store.posted().filterNot { it in plannedIds || it in keptIds }.forEach { cancelNotification(it) }
+        }
 
         if (plan == null) {
             store.replaceScheduled(emptySet())

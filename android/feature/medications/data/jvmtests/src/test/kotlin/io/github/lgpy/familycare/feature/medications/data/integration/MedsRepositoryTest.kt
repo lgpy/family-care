@@ -11,6 +11,7 @@ import io.github.lgpy.familycare.core.domain.medication.PillSize
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
+import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.data.MedsError
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PowerSyncDoseLogRepository
@@ -34,8 +35,14 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.JsonObject
@@ -231,13 +238,13 @@ class MedsRepositoryTest {
     // --- Stopping -----------------------------------------------------------
 
     @Test
-    fun `stopping sets the regimen's end date and the medication's stopped_at`() = runBlocking {
+    fun `stopping with a future last day sets stopped_at to the last second of that day`() = runBlocking {
         seedCircleAndPatient()
         val repository = medicationRepository()
         repository.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
         local.database.drainUploadQueue()
 
-        val result = repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), LocalDate.of(2026, 11, 20))
+        val result = repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY.plusDays(3))
 
         assertEquals(MedsResult.Success(Unit), result)
         val transaction = local.database.nextTransaction()
@@ -249,7 +256,72 @@ class MedsRepositoryTest {
             transaction.crud.map { it.op to it.table to it.id },
         )
         assertEquals(
-            JsonObject(mapOf("end_date" to JsonPrimitive("2026-11-20"))),
+            JsonObject(mapOf("end_date" to JsonPrimitive("2026-11-22"))),
+            transaction.crud.first().values(),
+        )
+        // The last second of the 22nd in Lisbon (WET, UTC+0 in November).
+        assertEquals(
+            JsonPrimitive("2026-11-22T23:59:59Z"),
+            transaction.crud.last().values()["stopped_at"],
+        )
+        // Doses continue through the last day, so the medicine is not stopped yet.
+        val stored = medicationRepository().observeMedication(MedicationId(MED_1)).first()!!.medication
+        assertEquals(Instant.parse("2026-11-22T23:59:59Z"), stored.stoppedAt)
+        assertFalse(stored.isStoppedAt(NOW))
+        assertTrue(stored.isStoppedAt(Instant.parse("2026-11-23T00:00:00Z")))
+    }
+
+    @Test
+    fun `stopping with today as the last day sets stopped_at to the last second of today`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
+        local.database.drainUploadQueue()
+
+        val result = repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY)
+
+        assertEquals(MedsResult.Success(Unit), result)
+        val transaction = local.database.nextTransaction()
+        assertEquals(
+            listOf(
+                UpdateType.PATCH to "regimens" to REGIMEN_1,
+                UpdateType.PATCH to "medications" to MED_1,
+            ),
+            transaction.crud.map { it.op to it.table to it.id },
+        )
+        assertEquals(
+            JsonObject(mapOf("end_date" to JsonPrimitive("2026-11-19"))),
+            transaction.crud.first().values(),
+        )
+        assertEquals(
+            JsonPrimitive("2026-11-19T23:59:59Z"),
+            transaction.crud.last().values()["stopped_at"],
+        )
+        assertFalse(
+            medicationRepository().observeMedication(MedicationId(MED_1)).first()!!.medication.isStoppedAt(NOW),
+        )
+    }
+
+    @Test
+    fun `stopping with a past last day sets stopped_at to now`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
+        local.database.drainUploadQueue()
+
+        val result = repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY.minusDays(1))
+
+        assertEquals(MedsResult.Success(Unit), result)
+        val transaction = local.database.nextTransaction()
+        assertEquals(
+            listOf(
+                UpdateType.PATCH to "regimens" to REGIMEN_1,
+                UpdateType.PATCH to "medications" to MED_1,
+            ),
+            transaction.crud.map { it.op to it.table to it.id },
+        )
+        assertEquals(
+            JsonObject(mapOf("end_date" to JsonPrimitive("2026-11-18"))),
             transaction.crud.first().values(),
         )
         assertEquals(
@@ -259,7 +331,111 @@ class MedsRepositoryTest {
         // The local row must agree with the queue, or the medication would stay on
         // the Today screen after being stopped.
         val stopped = medicationRepository().observeMedication(MedicationId(MED_1)).first()!!.medication
-        assertTrue(stopped.isStopped)
+        assertTrue(stopped.isStoppedAt(NOW))
+    }
+
+    @Test
+    fun `a Lisbon regimen's stop does not depend on the device's zone`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
+        local.database.drainUploadQueue()
+
+        // A phone in Auckland (UTC+13) is already on the 20th at this instant;
+        // the Lisbon patient is still on the 19th.
+        val deviceZone = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Pacific/Auckland"))
+        try {
+            clock = Instant.parse("2026-11-19T23:30:00Z")
+            repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY)
+        } finally {
+            java.util.TimeZone.setDefault(deviceZone)
+        }
+
+        // The 19th is today in Lisbon: the stop takes effect at the end of it.
+        assertEquals(
+            JsonPrimitive("2026-11-19T23:59:59Z"),
+            local.database.nextTransaction().crud.last().values()["stopped_at"],
+        )
+    }
+
+    @Test
+    fun `today is the regimen's date, so a last day already past there stops it now`() = runBlocking {
+        seedCircleAndPatient()
+        val auckland = regimen(REGIMEN_1, MED_1, zone = ZoneId.of("Pacific/Auckland"))
+        // 23:30 UTC on the 19th is already 12:30 on the 20th in Auckland (UTC+13).
+        clock = Instant.parse("2026-11-19T23:30:00Z")
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), auckland)
+        local.database.drainUploadQueue()
+
+        // The 19th is yesterday there, so the medicine is silenced at once.
+        repository.stop(medication(MED_1), auckland, TODAY)
+
+        val transaction = local.database.nextTransaction()
+        assertEquals(listOf("regimens", "medications"), transaction.crud.map { it.table })
+        assertEquals(JsonPrimitive(clock.toString()), transaction.crud.last().values()["stopped_at"])
+    }
+
+    @Test
+    fun `the last second of the last day is taken in the regimen's zone`() = runBlocking {
+        seedCircleAndPatient()
+        val auckland = regimen(REGIMEN_1, MED_1, zone = ZoneId.of("Pacific/Auckland"))
+        clock = Instant.parse("2026-11-19T23:30:00Z")
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), auckland)
+        local.database.drainUploadQueue()
+
+        // The 20th is today in Auckland: its last second is 10:59:59Z on the 20th (UTC+13).
+        repository.stop(medication(MED_1), auckland, TODAY.plusDays(1))
+
+        assertEquals(
+            JsonPrimitive("2026-11-20T10:59:59Z"),
+            local.database.nextTransaction().crud.last().values()["stopped_at"],
+        )
+    }
+
+    @Test
+    fun `a pending stop can be moved to an earlier last day, never to a later one`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        val open = regimen(REGIMEN_1, MED_1)
+        repository.create(medication(MED_1), open)
+        local.database.drainUploadQueue()
+
+        assertEquals(MedsResult.Success(Unit), repository.stop(medication(MED_1), open, TODAY.plusDays(3)))
+        assertEquals(Instant.parse("2026-11-22T23:59:59Z"), storedMedication(repository).stoppedAt)
+        local.database.drainUploadQueue()
+
+        val endingOn22nd = open.copy(endDate = TODAY.plusDays(3))
+        assertEquals(MedsResult.Success(Unit), repository.stop(medication(MED_1), endingOn22nd, TODAY.plusDays(1)))
+        assertEquals(Instant.parse("2026-11-20T23:59:59Z"), storedMedication(repository).stoppedAt)
+        local.database.drainUploadQueue()
+
+        val endingOn20th = open.copy(endDate = TODAY.plusDays(1))
+        val later = repository.stop(medication(MED_1), endingOn20th, TODAY.plusDays(3))
+        assertInstanceOf(MedsResult.Failure::class.java, later)
+        assertNull(local.database.getNextCrudTransaction())
+        assertEquals(Instant.parse("2026-11-20T23:59:59Z"), storedMedication(repository).stoppedAt)
+    }
+
+    @Test
+    fun `after stopping with today as last day the medicine is active with doses until midnight`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        repository.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
+        repository.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY)
+        local.database.drainUploadQueue()
+
+        val active = withTimeout(TIMEOUT_MS) { repository.activeMedications.first() }
+        assertEquals(listOf(MED_1), active.map { it.medication.id.value })
+        val doses = withTimeout(TIMEOUT_MS) { doseLogRepository().dosesToday.first { it.isNotEmpty() } }
+        assertTrue(doses.isNotEmpty())
+
+        // Past midnight in Lisbon the stop has taken effect.
+        clock = Instant.parse("2026-11-20T00:00:00Z")
+        assertTrue(withTimeout(TIMEOUT_MS) { medicationRepository().activeMedications.first() }.isEmpty())
+        assertTrue(withTimeout(TIMEOUT_MS) { doseLogRepository().dosesToday.first() }.isEmpty())
     }
 
     @Test
@@ -505,6 +681,80 @@ class MedsRepositoryTest {
         assertTrue(groups.drop(1).all { it.statuses.single().state == DoseState.MISSED })
     }
 
+    // --- Stopped medicines in the dose lists (one live subscription) ---------
+
+    @Test
+    fun `a live subscription drops the medicine when the stop takes effect`() = runBlocking {
+        seedCircleAndPatient()
+        seedMedication(MED_1, REGIMEN_1, """[{"time":"23:30","quantity":1}]""", stopOn = "2026-11-22")
+        // Day 22, before the stop takes effect; the same subscription lives on.
+        val ticks = MutableStateFlow(Instant.parse("2026-11-22T12:00:00Z"))
+        val latest = AtomicReference<List<TodayDoseGroup>?>(null)
+        val job = launch(Dispatchers.Default) { liveDoseLog(ticks).recentDoses.collect { latest.set(it) } }
+        try {
+            // Before the stop: every slot up to it is shown normally (the missed ones too).
+            val before = latest.await { it.size == 7 }
+            assertTrue(before.all { it.statuses.single().state == DoseState.MISSED })
+
+            // 00:10 on the 23rd: the stop has taken effect on the tick alone, with no
+            // data change; the medicine is gone, as from the active medications.
+            ticks.value = Instant.parse("2026-11-23T00:10:00Z")
+            assertTrue(latest.await { it.isEmpty() }.isEmpty())
+        } finally {
+            job.cancel()
+        }
+    }
+
+    @Test
+    fun `after the stop other medicines in the same group are unaffected`() = runBlocking {
+        seedCircleAndPatient()
+        seedMedication(
+            MED_1,
+            REGIMEN_1,
+            """[{"time":"22:30","quantity":1},{"time":"23:30","quantity":1}]""",
+            stopOn = "2026-11-22",
+        )
+        seedMedication(MED_2, REGIMEN_2, """[{"time":"23:30","quantity":1}]""")
+        // The 22:30 dose of the stopped medicine was given.
+        local.database.execute(
+            INSERT_DOSE_LOG,
+            listOf(ENTRY_1, REGIMEN_1, MED_1, "2026-11-22 22:30:00", "taken", null,
+                "2026-11-22T22:35:00Z", "1.000", USER),
+        )
+        local.database.drainUploadQueue()
+        val ticks = MutableStateFlow(Instant.parse("2026-11-23T00:10:00Z"))
+        val latest = AtomicReference<List<TodayDoseGroup>?>(null)
+        val job = launch(Dispatchers.Default) { liveDoseLog(ticks).recentDoses.collect { latest.set(it) } }
+        try {
+            val lastNight = LocalDate.of(2026, 11, 22).atTime(23, 30)
+            val groups = latest.await { it.isNotEmpty() }
+
+            // Neither slot of the stopped medicine is listed; the active medicine's
+            // open 23:30 dose is, alone in its group.
+            assertTrue(groups.none { it.scheduledLocal == LocalDate.of(2026, 11, 22).atTime(22, 30) })
+            val group = groups.single { it.scheduledLocal == lastNight }
+            assertEquals(
+                mapOf(MED_2 to DoseState.OVERDUE),
+                group.statuses.associate { it.slot.medicationId.value to it.state },
+            )
+            assertEquals(listOf(MED_2), group.group.slots.map { it.medicationId.value })
+            assertTrue(groups.all { g -> g.statuses.all { it.slot.medicationId.value == MED_2 } })
+
+            ticks.value = Instant.parse("2026-11-23T02:00:00Z")
+            val after = latest.await { next ->
+                next.firstOrNull { it.scheduledLocal == lastNight }?.statuses?.map { it.state } ==
+                    listOf(DoseState.MISSED)
+            }
+            assertEquals(
+                listOf(MED_2),
+                after.single { it.scheduledLocal == lastNight }.statuses.map { it.slot.medicationId.value },
+            )
+            assertTrue(after.all { g -> g.statuses.all { it.slot.medicationId.value == MED_2 } })
+        } finally {
+            job.cancel()
+        }
+    }
+
     @Test
     fun `a catch-up confirmation keeps the time it was given`() = runBlocking {
         seedCircleAndPatient()
@@ -546,12 +796,13 @@ class MedsRepositoryTest {
         id: String,
         medicationId: String,
         times: List<DoseTime> = defaultTimes(),
+        zone: ZoneId = ZoneId.of("Europe/Lisbon"),
     ) = Regimen(
         id = RegimenId(id),
         medicationId = MedicationId(medicationId),
         scheduleType = ScheduleType.DAILY,
         startDate = LocalDate.of(2026, 11, 1),
-        timeZone = ZoneId.of("Europe/Lisbon"),
+        timeZone = zone,
         times = times,
     )
 
@@ -580,9 +831,11 @@ class MedsRepositoryTest {
         PowerSyncMedicationRepository(
             database = local.database,
             authState = local.authState,
-            now = { NOW },
+            now = { clock },
             newId = newId,
         )
+
+    private var clock: Instant = NOW
 
     private var entryIds = listOf(ENTRY_1, ENTRY_2).iterator()
 
@@ -590,10 +843,50 @@ class MedsRepositoryTest {
         PowerSyncDoseLogRepository(
             database = local.database,
             authState = local.authState,
-            now = { NOW },
-            ticks = flowOf(NOW),
+            now = { clock },
+            ticks = flowOf(clock),
             newId = newId,
         )
+
+    /** A medication with one daily regimen; [stopOn] ends it on that day and stops it at the end of it. */
+    private suspend fun seedMedication(medicationId: String, regimenId: String, times: String, stopOn: String? = null) {
+        local.database.execute(
+            INSERT_MEDICATION,
+            listOf(medicationId, PATIENT_1, "Metformin", "tablet", "tablet", 0L, 7L),
+        )
+        local.database.execute(
+            INSERT_REGIMEN,
+            listOf(regimenId, medicationId, "daily", "2026-11-01", "Europe/Lisbon", times),
+        )
+        if (stopOn != null) {
+            local.database.execute("UPDATE regimens SET end_date = ? WHERE id = ?", listOf(stopOn, regimenId))
+            local.database.execute(
+                "UPDATE medications SET stopped_at = ? WHERE id = ?",
+                listOf("${stopOn}T23:59:59Z", medicationId),
+            )
+        }
+        local.database.drainUploadQueue()
+    }
+
+    /** A dose log driven by [ticks]: one subscription sees time pass. */
+    private fun liveDoseLog(ticks: Flow<Instant>): DoseLogRepository = PowerSyncDoseLogRepository(
+        database = local.database,
+        authState = local.authState,
+        now = { clock },
+        ticks = ticks,
+        newId = { ENTRY_2 },
+    )
+
+    /** The first value of this live collection that satisfies [predicate]. */
+    private suspend fun <T : Any> AtomicReference<T?>.await(predicate: (T) -> Boolean): T =
+        withTimeout(TIMEOUT_MS) {
+            var found: T? = null
+            while (found == null) {
+                found = get()?.takeIf(predicate)
+                if (found == null) delay(20)
+            }
+            checkNotNull(found)
+        }
 
     private fun slotAt0800() = TODAY.atTime(LocalTime.of(8, 0))
 

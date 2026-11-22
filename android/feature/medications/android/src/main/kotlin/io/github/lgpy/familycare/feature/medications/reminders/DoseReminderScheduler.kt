@@ -71,6 +71,28 @@ class DoseReminderScheduler(
      * cannot see.
      */
     suspend fun currentPlan(): List<ReminderGroup>? {
+        val inputs = loadInputs() ?: return null
+        return ReminderPlanning.plan(
+            now = inputs.now,
+            sources = inputs.sources,
+            patients = inputs.patients,
+            entries = inputs.entries,
+            myUserId = inputs.userId,
+            myRole = inputs.role,
+        )
+    }
+
+    private class PlanInputs(
+        val now: Instant,
+        val userId: String,
+        val role: io.github.lgpy.familycare.core.domain.circle.MemberRole,
+        val sources: List<ReminderSource>,
+        val patients: Map<io.github.lgpy.familycare.core.domain.circle.PatientId,
+            io.github.lgpy.familycare.core.domain.circle.Patient>,
+        val entries: List<io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry>,
+    )
+
+    private suspend fun loadInputs(): PlanInputs? {
         val auth = authRepository.state.value
         if (auth !is AuthState.SignedIn) return null
         val role = careCircleRepository.myRole.first() ?: return null
@@ -81,44 +103,83 @@ class DoseReminderScheduler(
             ReminderSource(medication = it.medication, regimens = it.regimens)
         }
         val regimenIds = medications.flatMap { it.regimens }.map { it.id }
-        val today = now().atZone(ZoneId.systemDefault()).toLocalDate()
+        val nowInstant = now()
+        val today = nowInstant.atZone(ZoneId.systemDefault()).toLocalDate()
         val entries = if (regimenIds.isEmpty()) {
             emptyList()
         } else {
             // Wide enough for a 48 h horizon even when the regimen's zone
-            // differs from the phone's; observeEntries works on local dates.
+            // differs from the phone's, and for the longest missed window
+            // (24 h back); observeEntries works on local dates.
             doseLogRepository.observeEntries(
                 regimenIds = regimenIds,
                 from = today.minusDays(2),
                 to = today.plusDays(4),
             ).first()
         }
-
-        return ReminderPlanning.plan(
-            now = now(),
-            sources = sources,
-            patients = patients,
-            entries = entries,
-            myUserId = auth.userId,
-            myRole = role,
-        )
+        return PlanInputs(nowInstant, auth.userId, role, sources, patients, entries)
     }
 
     /** Recomputes the plan and rewrites the alarms and shown notifications. */
     suspend fun reschedule() {
-        val plan = runCatching { currentPlan() }.getOrNull()
+        // As before the fix: any failure while computing the plan (loading the
+        // inputs or planning) means a null plan.
+        val inputs = runCatching { loadInputs() }.getOrNull()
+        val plan = inputs?.let {
+            runCatching {
+                ReminderPlanning.plan(
+                    now = it.now,
+                    sources = it.sources,
+                    patients = it.patients,
+                    entries = it.entries,
+                    myUserId = it.userId,
+                    myRole = it.role,
+                )
+            }.getOrNull()
+        }
+        // Groups already due whose reminder must stand: a dose slot is still
+        // unconfirmed and the patient's missed window has not ended. If working
+        // that out fails (null), posted notifications and snooze alarms are left
+        // as they are on this pass; future alarms are still scheduled.
+        val open: List<ReminderGroup>? = if (inputs == null || plan == null) {
+            emptyList()
+        } else {
+            runCatching {
+                ReminderPlanning.openGroups(
+                    now = inputs.now,
+                    sources = inputs.sources,
+                    patients = inputs.patients,
+                    entries = inputs.entries,
+                    myUserId = inputs.userId,
+                    myRole = inputs.role,
+                )
+            }.getOrNull()
+        }
         val previous = store.scheduled()
         val planned = plan.orEmpty()
         val plannedIds = planned.map { ReminderIds.requestCode(it) }.toSet()
+        val keptIds: Set<Int>? = open?.let { plannedIds + it.map { group -> ReminderIds.requestCode(group) } }
         val names = runCatching {
             patientRepository.patients.first().associate { it.id to it.displayName }
         }.getOrDefault(emptyMap())
 
         // Alarms that are no longer part of the plan.
         (previous - plannedIds).forEach { cancelAlarm(it) }
-        // Notifications whose group is gone: the slot synced as confirmed, the
-        // medication/patient went away, or the phone is signed out.
-        store.posted().filterNot { it in plannedIds }.forEach { cancelNotification(it) }
+        // Snooze alarms follow the notification rule: they stand while the
+        // group is open.
+        if (keptIds != null) {
+            store.snoozes().filterNot { it.groupCode in keptIds }.forEach {
+                cancelAlarm(it.requestCode)
+                store.removeSnooze(it.requestCode)
+            }
+        }
+        // Notifications whose group is closed: every slot confirmed (synced or
+        // here), the medication/patient went away, this user is no longer
+        // reminded, the missed window ended, or the phone is signed out. A
+        // group that is due but still open keeps its notification.
+        if (keptIds != null) {
+            store.posted().filterNot { it in keptIds }.forEach { cancelNotification(it) }
+        }
 
         if (plan == null) {
             store.replaceScheduled(emptySet())
@@ -139,10 +200,9 @@ class DoseReminderScheduler(
     /** Schedules a one-off reminder [minutes] after [now] (local snooze, D26). */
     fun snooze(group: TimeSlotGroup, patientName: String, minutes: Long = SNOOZE_MINUTES) {
         val triggerAt = now().plusSeconds(minutes * 60L)
-        val requestCode = snoozeRequestCode(
-            ReminderIds.requestCode(group.patientId, group.instantOfGroup()),
-            triggerAt,
-        )
+        val groupCode = ReminderIds.requestCode(group.patientId, group.instantOfGroup())
+        val requestCode = snoozeRequestCode(groupCode, triggerAt)
+        store.addSnooze(groupCode, requestCode)
         schedule(
             requestCode = requestCode,
             triggerAtMillis = triggerAt.toEpochMilli(),
@@ -153,6 +213,10 @@ class DoseReminderScheduler(
     /** Cancels every alarm and posted reminder, e.g. on sign-out. */
     suspend fun cancelAll() {
         store.scheduled().forEach { cancelAlarm(it) }
+        store.snoozes().forEach {
+            cancelAlarm(it.requestCode)
+            store.removeSnooze(it.requestCode)
+        }
         store.posted().forEach { cancelNotification(it) }
         store.replaceScheduled(emptySet())
         store.setNextAlarmAt(null)

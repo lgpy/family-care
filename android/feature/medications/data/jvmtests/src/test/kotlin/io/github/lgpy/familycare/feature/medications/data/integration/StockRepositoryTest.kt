@@ -239,13 +239,35 @@ class StockRepositoryTest {
         }
         assertTrue(low.single().low, "A count of zero with an active daily schedule is low")
 
-        medications.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY)
+        // A last day in the past silences the medicine at once.
+        medications.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY.minusDays(1))
         local.database.drainUploadQueue()
 
         val afterStop = withTimeout(TIMEOUT_MS) {
             stockRepository().overviews.first { it.isEmpty() }
         }
         assertTrue(afterStop.isEmpty())
+    }
+
+    @Test
+    fun `a medicine stopped with last day today stays in the overviews until the day is over`() = runBlocking {
+        seedCircleAndPatient()
+        val medications = medicationRepository()
+        medications.create(medication(MED_1), regimen(REGIMEN_1, MED_1), openingQuantity = BigDecimal("0"))
+        medications.stop(medication(MED_1), regimen(REGIMEN_1, MED_1), TODAY)
+        local.database.drainUploadQueue()
+
+        val today = withTimeout(TIMEOUT_MS) {
+            stockRepository().overviews.first { it.isNotEmpty() }
+        }
+        assertEquals(1, today.size)
+
+        // Past midnight in Lisbon the stop has taken effect.
+        now = Instant.parse("2026-11-20T00:00:00Z")
+        val tomorrow = withTimeout(TIMEOUT_MS) {
+            stockRepository().overviews.first { it.isEmpty() }
+        }
+        assertTrue(tomorrow.isEmpty())
     }
 
     @Test

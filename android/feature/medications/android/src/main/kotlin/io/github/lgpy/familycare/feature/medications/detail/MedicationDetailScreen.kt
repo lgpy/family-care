@@ -81,6 +81,7 @@ import io.github.lgpy.familycare.feature.medications.ui.prescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.regimenSummary
 import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import org.koin.compose.viewmodel.koinViewModel
@@ -124,7 +125,8 @@ fun MedicationDetailScreen(
             .padding(top = 8.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val stopped = uiState.medication?.medication?.isStopped == true
+        val now = Instant.now()
+        val stopped = uiState.medication?.medication?.isStoppedAt(now) == true
         DetailTopBar(
             canWrite = uiState.canWrite,
             stopped = stopped,
@@ -146,9 +148,9 @@ fun MedicationDetailScreen(
             else -> {
                 val item = uiState.medication!!
                 val medication = item.medication
-                val canAct = uiState.canWrite && !medication.isStopped
+                val canAct = uiState.canWrite && !medication.isStoppedAt(now)
 
-                if (medication.isStopped) {
+                if (medication.isStoppedAt(now)) {
                     medication.stoppedAt?.let { stoppedAt ->
                         Text(
                             text = stringResource(

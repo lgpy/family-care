@@ -292,6 +292,49 @@ class ReminderPlanningTest {
     }
 
     @Test
+    fun `a medication whose stop has not taken effect yet is still planned`() {
+        // Stopped with last day = today (2026-11-16): stoppedAt is the last second of it.
+        val source = ReminderSource(
+            Fixtures.medication(stoppedAt = Instant.parse("2026-11-16T23:59:59Z")),
+            listOf(Fixtures.regimen(endDate = LocalDate.parse("2026-11-16"))),
+        )
+
+        assertEquals(
+            listOf(Instant.parse("2026-11-16T08:00:00Z")),
+            plan("2026-11-16T07:00:00Z", listOf(source)).map { it.instant },
+        )
+    }
+
+    @Test
+    fun `plan keeps a slot before stoppedAt and never schedules one after it`() {
+        // An open-ended regimen with doses at 08:00 and 18:00, stopped at noon today.
+        val source = ReminderSource(
+            Fixtures.medication(stoppedAt = Instant.parse("2026-11-16T12:00:00Z")),
+            listOf(Fixtures.regimen(times = listOf(Fixtures.time("08:00", 1), Fixtures.time("18:00", 1)))),
+        )
+
+        assertEquals(
+            listOf(Instant.parse("2026-11-16T08:00:00Z")),
+            plan("2026-11-16T07:00:00Z", listOf(source)).map { it.instant },
+        )
+        // After the 08:00 dose the only candidates left are after stoppedAt: none is planned.
+        assertTrue(plan("2026-11-16T09:00:00Z", listOf(source)).isEmpty())
+    }
+
+    @Test
+    fun `a slot exactly at stoppedAt is still planned`() {
+        val source = ReminderSource(
+            Fixtures.medication(stoppedAt = Instant.parse("2026-11-16T08:00:00Z")),
+            listOf(Fixtures.regimen()),
+        )
+
+        assertEquals(
+            listOf(Instant.parse("2026-11-16T08:00:00Z")),
+            plan("2026-11-16T07:00:00Z", listOf(source)).map { it.instant },
+        )
+    }
+
+    @Test
     fun `DST spring-forward keeps the wall clock and moves the instant`() {
         // Europe/Lisbon springs forward at 01:00 on 2026-03-29. A 01:30 dose
         // that day does not exist; java.time resolves it to 02:30+01:00, i.e.

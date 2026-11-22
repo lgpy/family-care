@@ -10,6 +10,7 @@ import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationWithRegimens
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
 import io.github.lgpy.familycare.feature.medications.domain.Medication
+import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -36,7 +37,9 @@ data class PatientMedicationUi(
 
 /**
  * One patient's medications (docs/ux/screens.md §3): the active ones first, and
- * the stopped ones collapsed behind a header.
+ * the stopped ones collapsed behind a header. A medicine is "stopped" once its
+ * stop has taken effect ([Medication.isStoppedAt]); a medicine stopped with a
+ * last day of today stays among the active ones until that day is over.
  *
  * The full patient profile with tabs is M6, so this is the medications entry
  * point the Patients list opens today. The list is read-only here; adding,
@@ -52,6 +55,7 @@ class PatientMedicationsViewModel(
     patientRepository: PatientRepository,
     stockRepository: StockRepository,
     careCircleRepository: CareCircleRepository,
+    private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
     private val local = MutableStateFlow(PatientMedicationsUiState())
@@ -71,12 +75,13 @@ class PatientMedicationsViewModel(
             low = stock[item.medication.id.value]?.low == true,
         )
 
+        val at = now()
         val active = medications
-            .filterNot { it.medication.isStopped }
+            .filterNot { it.medication.isStoppedAt(at) }
             .sortedBy { it.medication.name.lowercase() }
             .map(::row)
         val stopped = medications
-            .filter { it.medication.isStopped }
+            .filter { it.medication.isStoppedAt(at) }
             .sortedByDescending { it.medication.stoppedAt }
             .map(::row)
         state.copy(

@@ -93,7 +93,7 @@ internal class PowerSyncDoseLogRepository(
         if (userId == null) {
             flowOf(emptyList())
         } else {
-            database.watch(SELECT_ACTIVE_MEDICATIONS, listOf(userId)) { cursor ->
+            database.watch(SELECT_CIRCLE_MEDICATIONS, listOf(userId)) { cursor ->
                 cursor.toMedicationRow()
             }.map { rows -> rows.toMedicationWithRegimens() }
                 .distinctUntilChanged()
@@ -105,7 +105,7 @@ internal class PowerSyncDoseLogRepository(
         if (userId == null) {
             flowOf(emptyList())
         } else {
-            database.watch(SELECT_ACTIVE_MEDICATIONS, listOf(userId)) { cursor ->
+            database.watch(SELECT_CIRCLE_MEDICATIONS, listOf(userId)) { cursor ->
                 cursor.toMedicationRow()
             }.map { rows -> rows.toMedicationWithRegimens() }
                 .distinctUntilChanged()
@@ -219,6 +219,9 @@ internal class PowerSyncDoseLogRepository(
      * enough for every regimen zone), so the watch is not re-subscribed every
      * minute; the tick only re-derives the statuses. At midnight the window moves
      * to the new day.
+     *
+     * [medications] includes the stopped ones: which of their slots still show
+     * depends on the tick ([groupsOfDays]), not on when the data last changed.
      */
     private fun groupsFlow(
         medications: List<MedicationWithRegimens>,
@@ -250,6 +253,16 @@ internal class PowerSyncDoseLogRepository(
         }
     }
 
+    /**
+     * The groups of the days around [at].
+     *
+     * A medication stopped at [at] contributes nothing, exactly like
+     * [MedicationRepository.activeMedications], which the reminders and the
+     * screens' name lookups use: a dose that nothing can name or remind about is
+     * not listed. Until then every slot up to its `stopped_at` is shown, so the
+     * doses of the last day stay. The tick decides again, because the stop may
+     * take effect between two data changes.
+     */
     private fun groupsOfDays(
         medications: List<MedicationWithRegimens>,
         entries: List<DoseLogEntry>,
@@ -258,20 +271,22 @@ internal class PowerSyncDoseLogRepository(
         daysForward: Int,
     ): List<TodayDoseGroup> {
         val slots = mutableListOf<DoseSlot>()
-        medications.forEach { item ->
+        val live = medications.filterNot { it.medication.isStoppedAt(at) }
+        live.forEach { item ->
+            val stoppedAt = item.medication.stoppedAt
             item.regimens.forEach { regimen ->
                 val today = at.atZone(regimen.timeZone).toLocalDate()
                 slots += DoseSlotRules.doseSlots(
                     listOf(regimen),
                     today.minusDays(daysBack.toLong()),
                     today.plusDays(daysForward.toLong()),
-                )
+                ).filter { stoppedAt == null || !it.instant.isAfter(stoppedAt) }
             }
         }
         if (slots.isEmpty()) return emptyList()
 
-        val patientOf = medications.associate { it.medication.id to it.medication.patientId }
-        val settings = medications.associate { it.patient.patientId to it.patient }
+        val patientOf = live.associate { it.medication.id to it.medication.patientId }
+        val settings = live.associate { it.patient.patientId to it.patient }
         val entriesBySlot = entries.groupBy { it.slotId }
 
         return groupTimeSlots(slots) { medicationId -> patientOf[medicationId] }.mapNotNull { group ->

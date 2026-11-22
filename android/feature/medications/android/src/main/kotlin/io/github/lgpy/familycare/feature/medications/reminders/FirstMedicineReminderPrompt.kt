@@ -1,14 +1,13 @@
 package io.github.lgpy.familycare.feature.medications.reminders
 
-import android.Manifest
 import android.content.Context
 import android.os.Build
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -17,7 +16,12 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
+import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
@@ -66,9 +70,7 @@ internal fun FirstMedicineReminderPrompt(
     val store = remember(context) { ReminderSetupPromptStore(context) }
     var step by remember { mutableStateOf(PromptStep.LOADING) }
 
-    val notificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission(),
-    ) { granted ->
+    val requestNotifications = rememberNotificationPermissionRequester { granted ->
         scope.launch {
             val health = checker.check()
             step = if (
@@ -95,7 +97,10 @@ internal fun FirstMedicineReminderPrompt(
     }
 
     LaunchedEffect(step) {
-        if (step == PromptStep.DONE) onFinished()
+        if (step == PromptStep.DONE) {
+            store.markPromptOffered()
+            onFinished()
+        }
     }
 
     when (step) {
@@ -105,9 +110,7 @@ internal fun FirstMedicineReminderPrompt(
             text = { Text(text = stringResource(R.string.reminders_permission_body)) },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    },
+                    onClick = requestNotifications,
                 ) {
                     Text(text = stringResource(R.string.reminders_permission_allow))
                 }
@@ -130,6 +133,7 @@ internal fun FirstMedicineReminderPrompt(
                 TextButton(
                     onClick = {
                         store.markBatteryOffered()
+                        store.markPromptOffered()
                         onOpenReminderSetup()
                     },
                 ) {
@@ -155,6 +159,63 @@ internal fun FirstMedicineReminderPrompt(
 }
 
 /**
+ * Whether the once-per-phone reminder prompt should be offered now.
+ *
+ * Every row needs all four: the circle has an active medicine (something to be
+ * reminded about), this member can be reminded at all (owner or caregiver; a
+ * viewer never is, and asking one would use up the phone's single offer), this
+ * phone has not been offered the prompt yet, and no medicine form is open (the
+ * form runs its own trigger after the circle's first save, and the two must
+ * never both show).
+ */
+internal fun shouldOfferReminderPrompt(
+    hasActiveMedication: Boolean,
+    canBeReminded: Boolean,
+    alreadyOffered: Boolean,
+    medicationFormOpen: Boolean,
+): Boolean = hasActiveMedication && canBeReminded && !alreadyOffered && !medicationFormOpen
+
+/**
+ * Hosts the reminder setup prompt in the app shell, so a caregiver who joins an
+ * existing circle is offered notifications once on this phone.
+ *
+ * Compose it only inside the shell (after the sign-in and circle gates). The
+ * per-phone "already offered" flag in [ReminderSetupPromptStore] is shared with
+ * the form's trigger and is the single source of truth.
+ *
+ * @param onOpenReminderSetup Opens the shell's reliability screen.
+ */
+@Composable
+fun ReminderSetupPromptHost(onOpenReminderSetup: () -> Unit) {
+    val context = LocalContext.current
+    val store = remember(context) { ReminderSetupPromptStore(context) }
+    val repository = koinInject<MedicationRepository>()
+    val hasActive by remember(repository) {
+        repository.activeMedications.map { it.isNotEmpty() }
+    }.collectAsState(initial = false)
+    val careCircleRepository = koinInject<CareCircleRepository>()
+    val myRole by careCircleRepository.myRole.collectAsState(initial = null)
+    val offered by ReminderSetupPromptStore.offered.collectAsState()
+    val formsOpen by ReminderSetupPromptStore.openForms.collectAsState()
+
+    if (shouldOfferReminderPrompt(hasActive, myRole.canWrite, offered == true, formsOpen > 0)) {
+        FirstMedicineReminderPrompt(
+            onFinished = {},
+            onOpenReminderSetup = onOpenReminderSetup,
+        )
+    }
+}
+
+/** Holds the shell's prompt back while a medicine form is composed. */
+@Composable
+internal fun SuppressShellReminderPrompt() {
+    DisposableEffect(Unit) {
+        ReminderSetupPromptStore.openForms.value += 1
+        onDispose { ReminderSetupPromptStore.openForms.value -= 1 }
+    }
+}
+
+/**
  * Whether the one-time battery offer has already been shown on this phone.
  *
  * Kept in its own preferences file (no sync, no backup) like the manual
@@ -162,10 +223,19 @@ internal fun FirstMedicineReminderPrompt(
  * the care circle. The flag is written when the dialog is answered, so a
  * rotation while it is open does not silently drop the offer.
  */
-private class ReminderSetupPromptStore(context: Context) {
+internal class ReminderSetupPromptStore(context: Context) {
 
     private val preferences = context.applicationContext
         .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+
+    init {
+        // A phone that already answered the battery dialog went through the
+        // old first-medicine prompt, so it counts as offered.
+        if (offered.value == null) {
+            offered.value = preferences.getBoolean(KEY_PROMPT_OFFERED, false) ||
+                preferences.getBoolean(KEY_BATTERY_OFFERED, false)
+        }
+    }
 
     val batteryOffered: Boolean
         get() = preferences.getBoolean(KEY_BATTERY_OFFERED, false)
@@ -174,8 +244,21 @@ private class ReminderSetupPromptStore(context: Context) {
         preferences.edit().putBoolean(KEY_BATTERY_OFFERED, true).apply()
     }
 
-    private companion object {
-        const val PREFERENCES_NAME = "first_medicine_reminder_prompt"
-        const val KEY_BATTERY_OFFERED = "battery_offered"
+    /** The prompt was answered (or had nothing to ask): never offer it again. */
+    fun markPromptOffered() {
+        preferences.edit().putBoolean(KEY_PROMPT_OFFERED, true).apply()
+        offered.value = true
+    }
+
+    companion object {
+        private const val PREFERENCES_NAME = "first_medicine_reminder_prompt"
+        private const val KEY_BATTERY_OFFERED = "battery_offered"
+        private const val KEY_PROMPT_OFFERED = "prompt_offered"
+
+        /** In-process view of the stored flag; null until first read. */
+        val offered = MutableStateFlow<Boolean?>(null)
+
+        /** How many medicine forms are composed right now. */
+        val openForms = MutableStateFlow(0)
     }
 }

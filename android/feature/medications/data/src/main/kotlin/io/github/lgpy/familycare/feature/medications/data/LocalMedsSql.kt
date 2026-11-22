@@ -73,12 +73,15 @@ internal const val SELECT_PATIENT_MEDICATIONS = MEDICATION_SELECT + """
 """
 
 /**
- * Every active medication of the current circle: not stopped, patient not
- * archived. Used by the medication list and by the doses-today query.
+ * Every medication of the current circle whose patient is not archived, stopped
+ * or not. Callers drop the stopped ones in Kotlin with
+ * [io.github.lgpy.familycare.feature.medications.domain.Medication.isStoppedAt]:
+ * `stopped_at` is text in two formats (local `Instant.toString()` and the
+ * server's) and may lie in the future, so it is not compared in SQL. Used by
+ * the active medications flow and by the doses queries.
  */
-internal const val SELECT_ACTIVE_MEDICATIONS = MEDICATION_SELECT + """
-    WHERE m.stopped_at IS NULL
-      AND p.archived_at IS NULL
+internal const val SELECT_CIRCLE_MEDICATIONS = MEDICATION_SELECT + """
+    WHERE p.archived_at IS NULL
       AND p.circle_id = (
           SELECT circle_id FROM memberships WHERE user_id = ? ORDER BY created_at ASC, id ASC LIMIT 1
       )

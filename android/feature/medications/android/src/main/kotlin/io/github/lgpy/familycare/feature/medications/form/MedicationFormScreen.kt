@@ -75,6 +75,7 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
 import io.github.lgpy.familycare.feature.medications.domain.MedicationSuggestion
 import io.github.lgpy.familycare.feature.medications.domain.QuantityRules
 import io.github.lgpy.familycare.feature.medications.reminders.FirstMedicineReminderPrompt
+import io.github.lgpy.familycare.feature.medications.reminders.SuppressShellReminderPrompt
 import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
@@ -126,6 +127,10 @@ fun MedicationFormScreen(
         parameters = { parametersOf(patientId, medicationId ?: "") },
     )
     val uiState by viewModel.uiState.collectAsState()
+
+    // The shell's once-per-phone prompt waits while a medicine form is open;
+    // the form shows its own after the circle's first save.
+    SuppressShellReminderPrompt()
 
     var reminderPromptHandled by rememberSaveable { mutableStateOf(false) }
 

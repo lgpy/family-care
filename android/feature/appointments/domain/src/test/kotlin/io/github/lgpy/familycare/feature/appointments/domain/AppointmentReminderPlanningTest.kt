@@ -222,4 +222,86 @@ class AppointmentReminderPlanningTest {
 
         assertEquals(2, reminders.map { AppointmentReminderIds.requestCode(it) }.toSet().size)
     }
+
+    private fun keep(
+        appointments: List<Appointment>,
+        at: Instant = now,
+        myUserId: String? = "u1",
+        myRole: MemberRole? = MemberRole.OWNER,
+    ): Set<Int> = AppointmentReminderPlanning.postedToKeep(at, appointments, myUserId, myRole)
+
+    private fun codes(appointment: Appointment): Set<Int> =
+        AppointmentReminderPlanning.plan(
+            now = Instant.parse("2026-11-01T00:00:00Z"),
+            appointments = listOf(appointment),
+            myUserId = "u1",
+            myRole = MemberRole.OWNER,
+            horizon = Duration.ofDays(60),
+        ).map { AppointmentReminderIds.requestCode(it) }.toSet()
+
+    @Test
+    fun `a posted reminder stays after its own instant until the start has passed`() {
+        val appointment = appointment() // 2026-11-20 10:30
+        val afterHourBefore = Instant.parse("2026-11-20T09:45:00Z")
+
+        assertEquals(codes(appointment), keep(listOf(appointment), at = afterHourBefore))
+        assertTrue(keep(listOf(appointment), at = Instant.parse("2026-11-20T10:31:00Z")).isEmpty())
+    }
+
+    @Test
+    fun `a cancelled appointment keeps nothing`() {
+        val cancelled = appointment(cancelledAt = Instant.parse("2026-11-18T09:00:00Z"))
+
+        assertTrue(keep(listOf(cancelled)).isEmpty())
+    }
+
+    @Test
+    fun `a deleted appointment keeps nothing`() {
+        assertTrue(keep(emptyList()).isEmpty())
+    }
+
+    @Test
+    fun `a moved appointment drops the old reminder codes`() {
+        val before = appointment()
+        val moved = appointment(startsLocal = LocalDateTime.of(2026, 11, 21, 11, 0))
+
+        val kept = keep(listOf(moved))
+
+        assertTrue(kept.intersect(codes(before)).isEmpty())
+        assertEquals(codes(moved), kept)
+    }
+
+    @Test
+    fun `an appointment moved within the same day drops the old reminder codes`() {
+        val before = appointment() // 2026-11-20 10:30
+        val moved = appointment(startsLocal = LocalDateTime.of(2026, 11, 20, 15, 0))
+
+        // The evening-before instant is the same; the codes must still differ.
+        assertEquals(
+            AppointmentReminderPlanning.eveningBefore(before),
+            AppointmentReminderPlanning.eveningBefore(moved),
+        )
+        val kept = keep(listOf(moved))
+
+        assertTrue(kept.intersect(codes(before)).isEmpty())
+        assertEquals(codes(moved), kept)
+    }
+
+    @Test
+    fun `an unchanged appointment keeps its codes across reschedules`() {
+        val first = plan(listOf(appointment())).map { AppointmentReminderIds.requestCode(it) }
+        val again = plan(listOf(appointment(title = "Renamed"))).map { AppointmentReminderIds.requestCode(it) }
+
+        assertEquals(first, again)
+        assertEquals(codes(appointment()), keep(listOf(appointment())))
+    }
+
+    @Test
+    fun `a user who is no longer a recipient keeps nothing`() {
+        val withCompanion = appointment(companionUserId = "u2")
+
+        assertTrue(keep(listOf(withCompanion), myUserId = "u1").isEmpty())
+        assertEquals(2, keep(listOf(withCompanion), myUserId = "u2").size)
+        assertTrue(keep(listOf(appointment()), myRole = MemberRole.VIEWER).isEmpty())
+    }
 }

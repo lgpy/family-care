@@ -364,6 +364,7 @@
         <item quantity="other">Dar todos %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s às %2$s por confirmar</string>
+    <string name="meds_attention_group_title_yesterday">%1$s às %2$s de ontem por confirmar</string>
     <!-- MissingQuantity: pt-PT has no "many" form; the other plurals in this
          file raise the same warning and are read the same way. -->
     <plurals name="meds_attention_medicines" tools:ignore="MissingQuantity">

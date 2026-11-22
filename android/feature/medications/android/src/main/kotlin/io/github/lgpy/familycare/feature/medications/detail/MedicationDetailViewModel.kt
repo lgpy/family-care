@@ -20,6 +20,7 @@ import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.parseStockQuantity
 import io.github.lgpy.familycare.feature.medications.ui.stockErrors
 import io.github.lgpy.familycare.feature.medications.ui.uiError
+import java.time.Instant
 import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,10 +36,14 @@ import kotlinx.coroutines.launch
  * the stock ledger's summary and the most recent doses, plus the three dosing
  * actions and the three stock actions.
  *
- * Stopping asks for a last day, which defaults to today and is clamped to the
+ * Stopping asks for a last day, which defaults to today (in the current
+ * version's own time zone) and is clamped to the
  * current version's own bounds (never before its start, never after an existing
  * end). The repository applies [io.github.lgpy.familycare.feature.medications.domain.RegimenRules.stop]
- * and sets `stopped_at` in one transaction.
+ * and ends the regimen on that day, setting `stopped_at` in the same
+ * transaction: a last day before today stops the medicine at once, a last day of
+ * today or later stops it after that day, so its doses continue through it
+ * (today and the last second of the day are the regimen's zone's).
  *
  * Stock (D28) is read as one [StockOverview] from [StockRepository], so the
  * screen never adds up the ledger: refill, recount and discard are one local
@@ -50,7 +55,7 @@ class MedicationDetailViewModel(
     doseLogRepository: DoseLogRepository,
     private val stockRepository: StockRepository,
     careCircleRepository: CareCircleRepository,
-    private val today: () -> LocalDate = { LocalDate.now() },
+    private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
     private val local = MutableStateFlow(MedicationDetailUiState())
@@ -81,10 +86,12 @@ class MedicationDetailViewModel(
     /** Opens the stop dialog with a last day the domain will accept. */
     fun requestStop() {
         val current = uiState.value.medication?.currentRegimen ?: return
+        // Today in the regimen's own zone, the one its doses and end date use.
+        val today = now().atZone(current.timeZone).toLocalDate()
         val lastDay = when {
-            today().isBefore(current.startDate) -> current.startDate
-            current.endDate != null && today().isAfter(current.endDate) -> current.endDate
-            else -> today()
+            today.isBefore(current.startDate) -> current.startDate
+            current.endDate != null && today.isAfter(current.endDate) -> current.endDate
+            else -> today
         }
         local.update { it.copy(showStop = true, stopLastDay = lastDay.toString(), stopDateInvalid = false) }
     }
