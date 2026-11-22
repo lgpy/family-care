@@ -112,7 +112,7 @@ internal class PowerSyncMedicationRepository(
         openingQuantity: BigDecimal?,
     ): MedsResult<MedicationId> {
         val normalized = medication.normalized()
-        val regimen = firstRegimen.normalized()
+        val regimen = RegimenRules.startingAtNextDose(firstRegimen.normalized(), now())
 
         val openingMovement = openingQuantity?.let { quantity ->
             StockMovement(

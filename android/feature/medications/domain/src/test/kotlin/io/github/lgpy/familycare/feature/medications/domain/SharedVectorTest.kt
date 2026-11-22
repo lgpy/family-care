@@ -129,6 +129,7 @@ class SharedVectorTest {
             "autumn-lisbon-2026-10-19-to-25",
             "sao-paulo-no-dst",
             "leap-day-2028-every-seven-days",
+            "first-dose-at-drops-earlier-times-on-the-start-day",
         ).forEach { required ->
             assertTrue(required in names, "dose-slots.json lost the '$required' case")
         }
@@ -169,6 +170,7 @@ class SharedVectorTest {
             ScheduleType.fromServer(json.requiredText("schedule_type")),
         ) { "unknown schedule_type '${json.requiredText("schedule_type")}'" },
         startDate = LocalDate.parse(json.requiredText("start_date")),
+        firstDoseAt = json.optionalText("first_dose_at")?.let(Instant::parse),
         timeZone = ZoneId.of(json.requiredText("time_zone")),
         times = json.getValue("times").jsonArray.map { element ->
             val time = element.jsonObject

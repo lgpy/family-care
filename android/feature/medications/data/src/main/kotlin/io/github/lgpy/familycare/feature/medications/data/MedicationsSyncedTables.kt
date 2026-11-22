@@ -150,6 +150,7 @@ internal val REGIMENS: Table = Table(
         Column.text("end_date"),
         Column.text("time_zone"),
         Column.text("times"),
+        Column.text("first_dose_at"),
         Column.text("created_at"),
         Column.text("created_by"),
     ),
@@ -227,6 +228,7 @@ private val REGIMEN_UPLOAD_COLUMNS: Set<String> = setOf(
     "end_date",
     "time_zone",
     "times",
+    "first_dose_at",
 )
 
 /** Columns the app writes on a dose-log entry (`created_at` is the server's). */

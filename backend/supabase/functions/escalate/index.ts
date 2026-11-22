@@ -114,7 +114,7 @@ Deno.serve(async (request) => {
       .from('regimens')
       .select(
         'id, medication_id, schedule_type, weekdays, interval_days, ' +
-          'start_date, end_date, time_zone, times',
+          'start_date, end_date, time_zone, times, first_dose_at',
       )
       .in('medication_id', medicationIds);
     if (regimenError) throw regimenError;

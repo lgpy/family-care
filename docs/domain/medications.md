@@ -35,6 +35,7 @@ Medication ──< Regimen (versioned) ──> dose slots (computed)
 - The phone computes the next few days to schedule local reminders.
 - The server computes the same slots to detect unconfirmed doses and escalate.
 - A slot is identified by `(regimen_id, scheduled_local_datetime)`.
+- A medicine added with today as its start date begins at its next dose. Earlier times that day were never due, so they are not overdue, missed or escalated.
 
 ## Dose log — what happened
 Each entry:
