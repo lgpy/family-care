@@ -12,7 +12,6 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
-import io.github.lgpy.familycare.core.data.auth.settledState
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
@@ -23,10 +22,10 @@ import io.github.lgpy.familycare.feature.appointments.domain.AppointmentReminder
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentReminderIds
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentReminderKind
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentReminderPlanning
+import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentReminderDecisions.PlanRead
 import io.github.lgpy.familycare.feature.appointments.ui.formatAppointmentTime
 import io.github.lgpy.familycare.feature.appointments.ui.labelRes
 import java.time.Instant
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
@@ -42,15 +41,15 @@ import kotlinx.coroutines.flow.first
  * 2. cancels alarms the previous pass scheduled that are no longer wanted;
  * 3. schedules the new ones, replacing same-identity alarms;
  * 4. cancels notifications whose reminder is gone (the appointment was
- *    cancelled, the companion changed, or the phone is signed out);
+ *    cancelled, moved, deleted, started, the companion changed, or the phone is
+ *    signed out). A reminder whose time has passed stays until then
+ *    (`AppointmentReminderPlanning.openReminders`);
  * 5. records the next alarm time and re-arms the daily safety alarm.
  *
  * **Signed out, or no circle/role**: the plan is null and everything is
- * cancelled. A receiver must never crash in that state.
- *
- * **Not known yet**: when the stored session has not been read (a process that
- * has just started) or the local data cannot be read, the pass changes nothing.
- * Only a session that has really ended cancels alarms.
+ * cancelled. A receiver must never crash in that state. A session that is still
+ * loading (a fresh process) is awaited with a timeout and, if unresolved, or a
+ * failed read, changes nothing.
  *
  * **Exactness**: [AlarmManager.setAlarmClock] is used when
  * `canScheduleExactAlarms()` allows it (D25: `USE_EXACT_ALARM`, granted at
@@ -74,110 +73,83 @@ class AppointmentReminderScheduler(
     private val applicationContext: Context = context.applicationContext
 
     /**
-     * The current plan, or null when signed out / not in a circle. Reads the
-     * same flows the screens do, so a reminder cannot point at data the user
-     * cannot see.
+     * The current plan, or null when signed out / not in a circle (or the
+     * session is still loading). Reads the same flows the screens do, so a
+     * reminder cannot point at data the user cannot see.
      */
-    suspend fun currentPlan(): List<AppointmentReminder>? {
-        val inputs = loadInputs(authRepository.settledState()) ?: return null
-        return AppointmentReminderPlanning.plan(
-            now = inputs.now,
-            appointments = inputs.appointments,
-            myUserId = inputs.userId,
-            myRole = inputs.role,
-        )
-    }
+    suspend fun currentPlan(): List<AppointmentReminder>? =
+        (readPlan() as? PlanRead.Ready)?.planned
 
-    private class PlanInputs(
-        val now: Instant,
-        val userId: String,
-        val role: io.github.lgpy.familycare.core.domain.circle.MemberRole,
-        val appointments: List<io.github.lgpy.familycare.feature.appointments.domain.Appointment>,
-    )
-
-    private suspend fun loadInputs(auth: AuthState): PlanInputs? {
-        if (auth !is AuthState.SignedIn) return null
-        val role = careCircleRepository.myRole.first() ?: return null
+    /**
+     * Reads the plan and the open reminders once. Waits for a session that is
+     * still loading in a fresh process; after the timeout it is
+     * [PlanRead.Unavailable], not "signed out".
+     */
+    private suspend fun readPlan(): PlanRead {
+        val auth = AppointmentReminderDecisions.resolveAuth(authRepository.state)
+        when (auth) {
+            AuthState.Loading -> return PlanRead.Unavailable
+            AuthState.SignedOut -> return PlanRead.NoPlan
+            is AuthState.SignedIn -> Unit
+        }
+        val role = careCircleRepository.myRole.first() ?: return PlanRead.NoPlan
 
         val appointments = appointmentRepository.observeAgenda(includeCancelled = true)
             .first()
             .map { it.appointment }
-        return PlanInputs(now(), auth.userId, role, appointments)
+        val names = patientRepository.patients.first().associate { it.id to it.displayName }
+
+        val planned = AppointmentReminderPlanning.plan(
+            now = now(),
+            appointments = appointments,
+            myUserId = auth.userId,
+            myRole = role,
+        )
+        val open = AppointmentReminderPlanning.openReminders(
+            now = now(),
+            appointments = appointments,
+            myUserId = auth.userId,
+            myRole = role,
+        )
+        return PlanRead.Ready(planned = planned, open = open, names = names)
     }
 
-    /** Recomputes the plan and rewrites the alarms and shown notifications. */
+    /**
+     * Recomputes the plan and rewrites the alarms and shown notifications.
+     *
+     * - A read that fails, or a session that is still loading, changes nothing.
+     * - Signed out (resolved), or no circle/role, cancels everything.
+     * - Otherwise a reminder whose time has passed stays until its appointment
+     *   has started (or ended), is cancelled, moved, or no longer routed here.
+     */
     suspend fun reschedule() {
-        // The session is not known yet (a process that has just started):
-        // leave every alarm and notification as it is. The coordinator runs
-        // another pass when the state settles.
-        val auth = authRepository.settledState()
-        if (auth is AuthState.Loading) return
-
-        // A null plan means "signed out, or no role in a circle" and cancels
-        // everything. A failure to read the data or to plan is not that: the
-        // pass ends here and the alarms already set stay.
-        val inputs: PlanInputs?
-        val plan: List<AppointmentReminder>?
-        try {
-            inputs = loadInputs(auth)
-            plan = inputs?.let {
-                AppointmentReminderPlanning.plan(
-                    now = it.now,
-                    appointments = it.appointments,
-                    myUserId = it.userId,
-                    myRole = it.role,
-                )
+        val ready = when (val read = AppointmentReminderDecisions.guardedRead { readPlan() }) {
+            PlanRead.Unavailable -> return
+            PlanRead.NoPlan -> {
+                cancelAll()
+                return
             }
-        } catch (cancellation: CancellationException) {
-            throw cancellation
-        } catch (_: Exception) {
-            return
+            is PlanRead.Ready -> read
         }
-        // A posted reminder stays until the appointment's start has passed. When
-        // working that out fails (null) no notification is cancelled this pass,
-        // but alarms are still scheduled.
-        val keptIds: Set<Int>? = if (inputs == null || plan == null) {
-            emptySet()
-        } else {
-            runCatching {
-                AppointmentReminderPlanning.postedToKeep(
-                    now = inputs.now,
-                    appointments = inputs.appointments,
-                    myUserId = inputs.userId,
-                    myRole = inputs.role,
-                )
-            }.getOrNull()
-        }
-        val names = runCatching {
-            patientRepository.patients.first().associate { it.id to it.displayName }
-        }.getOrDefault(emptyMap())
+        val names = ready.names
 
-        // A reminder for a patient the phone has not synced yet cannot name its
-        // subject, so it waits for the next row rather than reminding blindly.
-        val planned = plan.orEmpty().filter { !names[it.patientId].isNullOrBlank() }
+        val planned = AppointmentReminderDecisions.nameable(ready.planned, names)
+        val open = AppointmentReminderDecisions.nameable(ready.open, names)
         val plannedIds = planned.map { AppointmentReminderIds.requestCode(it) }.toSet()
         val previous = store.scheduled()
 
-        // Alarms that are no longer part of the plan.
-        (previous - plannedIds).forEach { cancelAlarm(it) }
-        // Notifications whose appointment was cancelled, deleted or moved, whose
-        // start has passed, or that this user is no longer reminded of.
-        if (keptIds != null) {
-            store.posted().filterNot { it in plannedIds || it in keptIds }.forEach { cancelNotification(it) }
-        }
-
-        if (plan == null) {
-            store.replaceScheduled(emptySet())
-            store.setNextAlarmAt(null)
-            return
-        }
+        // Alarms and notifications that are neither planned nor open.
+        val alarmsToCancel = AppointmentReminderPlanning.idsToCancel(previous, planned, open)
+        alarmsToCancel.forEach { cancelAlarm(it) }
+        AppointmentReminderPlanning.idsToCancel(store.posted(), planned, open)
+            .forEach { cancelNotification(it) }
 
         ensureChannel()
 
         planned.forEach { reminder ->
             scheduleReminder(reminder, names[reminder.patientId].orEmpty())
         }
-        store.replaceScheduled(plannedIds)
+        store.replaceScheduled(plannedIds + (previous - alarmsToCancel))
         // The plan is sorted by instant.
         store.setNextAlarmAt(planned.firstOrNull()?.instant?.toEpochMilli())
         scheduleDailySafety()

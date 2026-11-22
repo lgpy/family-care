@@ -4,15 +4,11 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
-import io.github.lgpy.familycare.core.data.auth.settledState
 import io.github.lgpy.familycare.core.domain.auth.AuthState
-import io.github.lgpy.familycare.core.domain.medication.PillLook
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
+import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
-import io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
-import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
-import kotlin.time.Duration.Companion.seconds
-import kotlinx.coroutines.CancellationException
+import io.github.lgpy.familycare.feature.medications.domain.DoseLogRules
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -23,22 +19,13 @@ import org.koin.core.context.GlobalContext
 /**
  * The alarm fires: post the reminder for the group it carries.
  *
- * Uses `goAsync` and a short coroutine. The alarm often starts the process, so
- * the receiver first waits for the stored session ([settledState]) instead of
- * reading the state at once, which in a new process is still Loading.
- *
- * The rule is **remind unless there is a known reason not to**: a reminder for
- * a dose already given is noise, a dose nobody is reminded of is harm.
- *
- * - Signed out: no reminder.
- * - Every slot already has an entry in the local dose log (confirmed while the
- *   alarm was pending, a snoozed alarm in particular): no reminder. A partly
- *   confirmed group still reminds for the open ones.
- * - Anything else posts, including a session that is still not known after the
- *   wait and a dose log that cannot be read in time. The alarm exists only
- *   because a signed-in caregiver scheduled it, and signing out cancels it.
- *
- * An unparsable intent is ignored and never crashes the process.
+ * Uses `goAsync` and a short coroutine. Before posting it re-checks the local
+ * dose log: a slot may have been confirmed while the alarm was pending (a
+ * snoozed alarm in particular), and a reminder for a dose already given is
+ * noise. A resolved signed-out session means no reminder; a session still
+ * loading in a fresh process is awaited, and if it is unresolved the reminder is
+ * posted from the intent. An unparsable intent is ignored and
+ * never crashes the process.
  */
 class DoseReminderReceiver : BroadcastReceiver() {
 
@@ -51,26 +38,58 @@ class DoseReminderReceiver : BroadcastReceiver() {
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 val store = ScheduledRemindersStore(appContext)
-                val koin = GlobalContext.getOrNull() ?: return@launch
-                val auth = koin.get<AuthRepository>().settledState()
-                if (auth is AuthState.SignedOut) return@launch
-
-                // Local reads, and only worth making for a known session: the
-                // repositories show nothing to anyone else.
-                val checks = if (auth is AuthState.SignedIn) {
-                    withTimeoutOrNull(DATA_WAIT) { readChecks(koin.get(), koin.get(), group) }
+                val koin = GlobalContext.getOrNull()
+                // A fresh process starts with the session still loading: wait
+                // for it (bounded). Still loading after that, or no Koin at
+                // all, posts from the intent: the alarm was scheduled while
+                // signed in and failing to remind is the worse error.
+                val auth = if (koin == null) {
+                    AuthState.Loading
                 } else {
-                    null
+                    ReminderDecisions.resolveAuth(koin.get<AuthRepository>().state)
                 }
-                if (checks != null && !checks.hasOpenSlot) return@launch
+                if (!ReminderDecisions.shouldPost(auth, alreadyConfirmed = null)) return@launch
 
-                ReminderNotifications.post(
-                    appContext,
-                    group,
-                    patientName,
-                    store,
-                    checks?.pillLooks.orEmpty(),
-                )
+                // Re-check the dose log; when it cannot be read in time the
+                // reminder is posted anyway.
+                val confirmed: Boolean? = if (koin == null) {
+                    null
+                } else {
+                    withTimeoutOrNull(DOSE_LOG_TIMEOUT_MILLIS) {
+                        runCatching {
+                            val entries = koin.get<DoseLogRepository>().observeEntries(
+                                regimenIds = group.slots.map { it.regimenId },
+                                from = group.scheduledLocal.toLocalDate(),
+                                to = group.scheduledLocal.toLocalDate(),
+                            ).first()
+                            group.slots.any { slot ->
+                                DoseLogRules.effectiveEntries(slot.slotId, entries).isNotEmpty()
+                            }
+                        }.getOrNull()
+                    }
+                }
+                if (!ReminderDecisions.shouldPost(auth, confirmed)) return@launch
+
+                // The notification's large icon is a picture of this group's
+                // pills (D33): load the looks here, on Dispatchers.IO, so the
+                // builder never touches a repository on the main thread.
+                val pillLooks = if (koin == null) {
+                    emptyList()
+                } else {
+                    withTimeoutOrNull(DOSE_LOG_TIMEOUT_MILLIS) {
+                        runCatching {
+                            val medications = koin.get<MedicationRepository>()
+                                .activeMedications
+                                .first()
+                                .associateBy { it.medication.id.value }
+                            group.slots.map { slot ->
+                                medications[slot.medicationId.value]?.medication?.pillLook
+                            }
+                        }.getOrNull()
+                    }.orEmpty()
+                }
+
+                ReminderNotifications.post(appContext, group, patientName, store, pillLooks)
             } catch (_: Exception) {
                 // A receiver must not crash the process; the next reschedule and
                 // the server escalation remain the safety nets.
@@ -79,60 +98,21 @@ class DoseReminderReceiver : BroadcastReceiver() {
             }
         }
     }
-
-    /** What the local database says about [group]; null when it cannot be read. */
-    private suspend fun readChecks(
-        doseLog: DoseLogRepository,
-        medicationRepository: MedicationRepository,
-        group: TimeSlotGroup,
-    ): Checks? = try {
-        val entries = doseLog.observeEntries(
-            regimenIds = group.slots.map { it.regimenId },
-            from = group.scheduledLocal.toLocalDate(),
-            to = group.scheduledLocal.toLocalDate(),
-        ).first()
-        // The notification's large icon is a picture of this group's pills
-        // (D33): load the looks here, on Dispatchers.IO, so the builder never
-        // touches a repository on the main thread.
-        val medications = medicationRepository.activeMedications
-            .first()
-            .associateBy { it.medication.id.value }
-        Checks(
-            hasOpenSlot = ReminderPlanning.openSlots(group.slots, entries).isNotEmpty(),
-            pillLooks = group.slots.map { slot ->
-                medications[slot.medicationId.value]?.medication?.pillLook
-            },
-        )
-    } catch (cancellation: CancellationException) {
-        throw cancellation
-    } catch (_: Exception) {
-        null
-    }
-
-    private class Checks(val hasOpenSlot: Boolean, val pillLooks: List<PillLook?>)
-
-    private companion object {
-        /**
-         * With the session wait this stays inside a broadcast receiver's
-         * 10-second limit.
-         */
-        val DATA_WAIT = 3.seconds
-    }
 }
+
+/** Bound for each local read of the alarm receiver, inside the `goAsync()` window. */
+private const val DOSE_LOG_TIMEOUT_MILLIS = 2_000L
 
 /**
  * "Given ✓" and "Snooze 15 min" from the notification, without opening the app
  * (docs/ux/screens.md §2).
  *
- * **Given**: confirms exactly the slots of the group with no effective entry
- * (some may have been confirmed in the app or by someone else through sync; a
- * second entry for them would read as a double dose), in one
- * [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
- * call, one entry per medication. When every slot already has an entry nothing
- * is written. The notification is cancelled only after a successful write or
- * when every slot was already confirmed; if the write cannot happen (no Koin
- * container, not signed in, or it fails) the notification stays. The session is
- * awaited ([settledState]), so a tap that starts the process is not lost.
+ * **Given**: if any slot of the group already has an effective entry (someone
+ * else confirmed it, possibly through sync), the notification is cancelled and
+ * nothing is written — a second entry would read as a double dose. Otherwise the
+ * whole group is confirmed in one [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
+ * call, one entry per medication, and the notification is cleared **only if
+ * that write succeeded** — a failed write leaves it showing.
  *
  * **Snooze**: local only. It schedules a one-off alarm-clock alarm 15 minutes
  * later and clears the current notification; it never delays server escalation
@@ -158,37 +138,41 @@ class DoseActionReceiver : BroadcastReceiver() {
 
                 when (action) {
                     ReminderContract.ACTION_GIVE -> {
-                        if (koin == null) return@launch
-                        // The tap may have started the process: wait for the
-                        // stored session rather than reading the state at once.
-                        val signedIn = koin.get<AuthRepository>().settledState() is AuthState.SignedIn
-                        if (!signedIn) return@launch
-                        val doseLog = koin.get<io.github.lgpy.familycare.feature.medications.data.DoseLogRepository>()
-                        val entries = doseLog.observeEntries(
-                            regimenIds = group.slots.map { it.regimenId },
-                            from = group.scheduledLocal.toLocalDate(),
-                            to = group.scheduledLocal.toLocalDate(),
-                        ).first()
-                        val open = io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
-                            .openSlots(group.slots, entries)
-                        if (open.isNotEmpty()) {
-                            val result = doseLog.confirm(
-                                group = group.copy(slots = open),
-                                givenBy = io.github.lgpy.familycare.feature.medications.data.GivenBy.Me,
-                            )
-                            if (result !is io.github.lgpy.familycare.feature.medications.data.MedsResult.Success<*>) {
-                                return@launch
+                        // The notification goes only when the dose is on record:
+                        // the write succeeded or the group was already
+                        // confirmed. A failed write (viewer, medication gone,
+                        // validation, database) or no Koin leaves it showing.
+                        if (koin != null) {
+                            // A cold process may still be loading the session
+                            // the write needs: wait for it (bounded).
+                            ReminderDecisions.resolveAuth(koin.get<AuthRepository>().state)
+                            val doseLog = koin.get<DoseLogRepository>()
+                            val entries = doseLog.observeEntries(
+                                regimenIds = group.slots.map { it.regimenId },
+                                from = group.scheduledLocal.toLocalDate(),
+                                to = group.scheduledLocal.toLocalDate(),
+                            ).first()
+                            val alreadyGiven = group.slots.any { slot ->
+                                DoseLogRules.effectiveEntries(slot.slotId, entries).isNotEmpty()
+                            }
+                            val write = if (alreadyGiven) {
+                                null
+                            } else {
+                                doseLog.confirm(group = group, givenBy = GivenBy.Me)
+                            }
+                            if (ReminderDecisions.shouldCancelAfterGive(alreadyGiven, write)) {
+                                ReminderNotifications.cancel(appContext, id, store)
                             }
                         }
-                        ReminderNotifications.cancel(appContext, id, store)
                     }
 
                     ReminderContract.ACTION_SNOOZE -> {
+                        // Without the scheduler no snooze alarm exists, so the
+                        // notification must stay rather than vanish.
                         if (koin != null) {
-                            val scheduler = koin.get<DoseReminderScheduler>()
-                            scheduler.snooze(group, patientName)
+                            koin.get<DoseReminderScheduler>().snooze(group, patientName)
+                            ReminderNotifications.cancel(appContext, id, store)
                         }
-                        ReminderNotifications.cancel(appContext, id, store)
                     }
                 }
             } catch (_: Exception) {
@@ -220,9 +204,9 @@ class ReminderRescheduleReceiver : BroadcastReceiver() {
             try {
                 val koin = GlobalContext.getOrNull()
                 if (koin != null) {
-                    // Signed out? reschedule() computes a null plan and cancels
-                    // everything, which is exactly what should happen. A session
-                    // that is not read yet changes nothing.
+                    // reschedule() waits for a session that is still loading
+                    // (fresh process), cancels everything only when it resolves
+                    // to signed out, and changes nothing on a failed read.
                     koin.get<DoseReminderScheduler>().reschedule()
                 }
             } catch (_: Exception) {
