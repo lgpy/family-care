@@ -60,7 +60,7 @@ export type StockMovementRow = StockMovement & { medication_id: string };
 export interface StockAlertInput {
   /** The job's clock, an ISO instant. */
   now: string;
-  /** Active medications only (`medications.stopped_at is null`). */
+  /** Active medications only (`stopped_at` is null or still in the future). */
   medications: ActiveStockMedication[];
   /** Every regimen version of those medications. */
   regimens: Regimen[];
