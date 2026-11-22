@@ -9,6 +9,7 @@ import io.github.lgpy.familycare.core.ui.patient.TimelineText
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationWithRegimens
+import java.time.Instant
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -24,16 +25,19 @@ import kotlinx.coroutines.flow.map
 class MedicationsTimelineSource(
     private val medicationRepository: MedicationRepository,
     private val text: TimelineText,
+    private val now: () -> Instant = { Instant.now() },
 ) : TimelineSource {
 
     override fun entries(patientId: PatientId): Flow<List<TimelineEntry>> =
         medicationRepository.observe(patientId).map { medications ->
-            medications.flatMap { entriesFor(patientId, it) }.sortedBy { it.at }
+            val at = now()
+            medications.flatMap { entriesFor(patientId, it, at) }.sortedBy { it.at }
         }
 
     private fun entriesFor(
         patientId: PatientId,
         item: MedicationWithRegimens,
+        now: Instant,
     ): List<TimelineEntry> {
         val medication = item.medication
         val route = MedicationsRoutes.medicationDetail(patientId.value, medication.id.value)
@@ -65,7 +69,7 @@ class MedicationsTimelineSource(
             }
         }
 
-        val stopped = medication.stoppedAt?.let { stoppedAt ->
+        val stopped = medication.stoppedAt?.takeIf { medication.isStoppedAt(now) }?.let { stoppedAt ->
             TimelineEntry(
                 id = "medication:${medication.id.value}:stopped",
                 at = stoppedAt,

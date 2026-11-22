@@ -360,6 +360,7 @@
         <item quantity="other">Give all %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s’s %2$s not confirmed</string>
+    <string name="meds_attention_group_title_yesterday">%1$s’s %2$s yesterday not confirmed</string>
     <plurals name="meds_attention_medicines">
         <item quantity="one">%1$d medicine</item>
         <item quantity="other">%1$d medicines</item>

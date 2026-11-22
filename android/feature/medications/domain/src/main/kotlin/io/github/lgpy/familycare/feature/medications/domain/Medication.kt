@@ -57,8 +57,12 @@ enum class MedicationForm(val serverValue: String) {
  *   it (docs/domain/care-circle.md).
  * @param primaryCaregiverId Overrides the patient's primary caregiver when set;
  *   null inherits.
- * @param stoppedAt Set when the medication is stopped; the regimen is ended
- *   separately ([RegimenRules.stop]). Null while active.
+ * @param stoppedAt The moment the stop takes effect; null while the medication
+ *   is not stopped. It may lie in the future: stopping with a last day of today
+ *   or later sets it to the last second of that day, so the medication is
+ *   still active (reminders, Today) through the last day and stopped after it.
+ *   Whether it is stopped depends on the time, so ask [isStoppedAt]. The
+ *   regimen is ended separately ([RegimenRules.stop]).
  */
 data class Medication(
     val id: MedicationId,
@@ -78,8 +82,12 @@ data class Medication(
     val stoppedAt: Instant? = null,
 ) {
 
-    /** Whether the medication is stopped (hidden from Today, no new doses). */
-    val isStopped: Boolean get() = stoppedAt != null
+    /**
+     * Whether the medication is stopped at [now] (hidden from Today, no new
+     * doses): [stoppedAt] is set and has been reached. A [stoppedAt] in the
+     * future is a stop that has been scheduled but has not taken effect yet.
+     */
+    fun isStoppedAt(now: Instant): Boolean = stoppedAt != null && !stoppedAt.isAfter(now)
 
     /**
      * The values as they should be stored: the name and stock unit trimmed, a

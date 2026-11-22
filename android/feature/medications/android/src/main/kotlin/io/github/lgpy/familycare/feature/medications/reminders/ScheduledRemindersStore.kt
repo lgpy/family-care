@@ -87,6 +87,50 @@ class ScheduledRemindersStore(context: Context) {
 
     private fun entry(id: Int, slotKey: String): String = "$id$ENTRY_SEPARATOR$slotKey"
 
+    /** A pending snooze alarm and the group (notification id) it belongs to. */
+    data class Snooze(val groupCode: Int, val requestCode: Int)
+
+    /** Snooze alarms set and not yet cancelled by a reschedule. */
+    fun snoozes(): List<Snooze> = preferences.getStringSet(KEY_SNOOZES, emptySet())
+        .orEmpty()
+        .mapNotNull { line ->
+            val parts = line.split(ENTRY_SEPARATOR)
+            val group = parts.getOrNull(0)?.toIntOrNull()
+            val request = parts.getOrNull(1)?.toIntOrNull()
+            if (parts.size == 2 && group != null && request != null) Snooze(group, request) else null
+        }
+
+    /**
+     * The read-modify-write of the snooze set is atomic: a receiver thread and
+     * a reschedule both change it. The lock is process-wide ([SNOOZE_LOCK]),
+     * because the store is constructed more than once; `commit()` makes the
+     * write visible to the next read before the lock is released.
+     */
+    fun addSnooze(groupCode: Int, requestCode: Int) {
+        synchronized(SNOOZE_LOCK) {
+            preferences.edit()
+                .putStringSet(
+                    KEY_SNOOZES,
+                    (snoozes().map { snoozeLine(it) } + snoozeLine(Snooze(groupCode, requestCode))).toSet(),
+                )
+                .commit()
+        }
+    }
+
+    fun removeSnooze(requestCode: Int) {
+        synchronized(SNOOZE_LOCK) {
+            preferences.edit()
+                .putStringSet(
+                    KEY_SNOOZES,
+                    snoozes().filter { it.requestCode != requestCode }.map { snoozeLine(it) }.toSet(),
+                )
+                .commit()
+        }
+    }
+
+    private fun snoozeLine(snooze: Snooze): String =
+        "${snooze.groupCode}$ENTRY_SEPARATOR${snooze.requestCode}"
+
     /** The earliest alarm the last scheduling pass wrote, or null. */
     fun nextAlarmAt(): Long? =
         preferences.getLong(KEY_NEXT_ALARM, 0L).takeIf { it > 0L }
@@ -99,10 +143,14 @@ class ScheduledRemindersStore(context: Context) {
     fun hasScheduled(): Boolean = preferences.contains(KEY_SCHEDULED)
 
     private companion object {
+        /** Shared by every instance of the store. */
+        val SNOOZE_LOCK = Any()
+
         const val PREFERENCES_NAME = "dose_reminder_alarms"
         const val KEY_SCHEDULED = "scheduled_ids"
         const val KEY_POSTED = "posted_ids"
         const val KEY_POSTED_SLOTS = "posted_slots"
+        const val KEY_SNOOZES = "snoozes"
         const val KEY_NEXT_ALARM = "next_alarm_epoch_ms"
 
         /** Unit separator: never part of a regimen id or a wall clock. */

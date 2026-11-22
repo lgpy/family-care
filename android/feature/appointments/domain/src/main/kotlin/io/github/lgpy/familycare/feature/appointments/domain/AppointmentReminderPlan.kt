@@ -50,9 +50,16 @@ data class AppointmentReminder(
  */
 object AppointmentReminderIds {
 
-    /** The stable request code (and notification id) of [reminder]. */
+    /**
+     * The stable request code (and notification id) of [reminder]. It depends
+     * on the appointment's start instant as well as the reminder's own instant:
+     * the evening-before instant only depends on the date, so without the start
+     * a move within the same day would keep the code (and the notification
+     * saying the old time).
+     */
     fun requestCode(reminder: AppointmentReminder): Int =
-        "${reminder.appointmentId.value}|${reminder.kind.name}|${reminder.instant.epochSecond}"
+        ("${reminder.appointmentId.value}|${reminder.kind.name}|${reminder.instant.epochSecond}" +
+            "|${reminder.appointment.startInstant().epochSecond}")
             .hashCode() and 0x7fffffff
 }
 
@@ -112,7 +119,43 @@ object AppointmentReminderPlanning {
         if (horizon.isNegative || horizon.isZero) return emptyList()
         val to = now.plus(horizon)
 
-        return appointments
+        return candidates(appointments, myUserId, myRole)
+            .filter { !it.instant.isBefore(now) && !it.instant.isAfter(to) }
+            .sortedWith(
+                compareBy(
+                    { it.instant },
+                    { it.appointmentId.value },
+                    { it.kind.name },
+                ),
+            )
+    }
+
+    /**
+     * The request codes of the posted notifications a reschedule must keep:
+     * every reminder of an appointment that is not cancelled, is routed to this
+     * user and whose start has not passed, whatever the reminder's own instant.
+     * A moved appointment (to another day or only to another time) has a new
+     * start instant and so new codes; its old notification is not in this set
+     * and goes.
+     */
+    fun postedToKeep(
+        now: Instant,
+        appointments: List<Appointment>,
+        myUserId: String?,
+        myRole: MemberRole?,
+    ): Set<Int> = candidates(
+        appointments.filter { !it.startInstant().isBefore(now) },
+        myUserId,
+        myRole,
+    ).map { AppointmentReminderIds.requestCode(it) }.toSet()
+
+    /** Both reminders of every appointment routed to this user, whatever their instants. */
+    private fun candidates(
+        appointments: List<Appointment>,
+        myUserId: String?,
+        myRole: MemberRole?,
+    ): List<AppointmentReminder> =
+        appointments
             .filter { !it.isCancelled }
             .filter { shouldRemindOnThisDevice(it, myUserId, myRole) }
             .flatMap { appointment ->
@@ -130,15 +173,6 @@ object AppointmentReminderPlanning {
                     ),
                 )
             }
-            .filter { !it.instant.isBefore(now) && !it.instant.isAfter(to) }
-            .sortedWith(
-                compareBy(
-                    { it.instant },
-                    { it.appointmentId.value },
-                    { it.kind.name },
-                ),
-            )
-    }
 
     /**
      * 20:00 on the day before the appointment, **in the appointment's zone**.

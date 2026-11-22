@@ -180,8 +180,8 @@ private fun DosesTodayUiState.toTimeGroups(
                         actionLabel = if (!done && canWrite) {
                             pluralStringResource(
                                 R.plurals.meds_give_all,
-                                group.doseCount,
-                                group.doseCount,
+                                group.openCount,
+                                group.openCount,
                             )
                         } else {
                             null

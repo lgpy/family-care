@@ -113,7 +113,13 @@ internal data class MedicationRow(
             lowStockThresholdDays = lowStockThresholdDays.toInt(),
             reminderPolicy = policy,
             primaryCaregiverId = primaryCaregiverId,
-            stoppedAt = parseServerInstant(stoppedAt)?.toJavaInstant(),
+            // A non-blank value that does not parse is still a stop (the old SQL
+            // counted any non-null `stopped_at`): treat it as stopped long ago,
+            // never as "not stopped", which would keep reminding for it.
+            stoppedAt = when {
+                stoppedAt.isNullOrBlank() -> null
+                else -> parseServerInstant(stoppedAt)?.toJavaInstant() ?: java.time.Instant.EPOCH
+            },
         )
     }
 

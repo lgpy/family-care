@@ -195,4 +195,156 @@ class NeedsAttentionViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `an overdue group of yesterday stays in the overdue rows until it turns missed`() = runTest {
+        val late = LocalDateTime.of(2026, 11, 15, 23, 0)
+        val lateSlot = slot(firstRegimen, late)
+        // 00:15: late, not yet missed.
+        doses.recentFlow.value = listOf(
+            todayGroup(slots = listOf(lateSlot), statuses = listOf(status(lateSlot, DoseState.OVERDUE))),
+        )
+
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(late, state.groups.single().scheduledLocal)
+            assertTrue(state.missedEarlier.isEmpty())
+
+            viewModel.give(testPatientId, late)
+            assertEquals(1, doses.confirmations.single().group.slotCount)
+
+            // 01:05: now missed, counted by the summary row instead.
+            doses.recentFlow.value = listOf(
+                todayGroup(slots = listOf(lateSlot), statuses = listOf(status(lateSlot, DoseState.MISSED))),
+            )
+            val later = awaitWhere { it.groups.isEmpty() }
+            assertEquals(1, later.missedEarlier.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `give on a partly confirmed group confirms only the open slots without a warning`() = runTest {
+        val thirdRegimen = regimen(id = "reg-3", medicationId = "med-3")
+        val thirdSlot = slot(thirdRegimen, scheduled)
+        val taken = entry(firstSlot)
+        val slots = listOf(firstSlot, secondSlot, thirdSlot)
+        doses.todayFlow.value = listOf(
+            todayGroup(
+                slots = slots,
+                statuses = listOf(
+                    status(firstSlot, DoseState.TAKEN, listOf(taken)),
+                    status(secondSlot, DoseState.OVERDUE),
+                    status(thirdSlot, DoseState.OVERDUE),
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(2, state.groups.single().openCount)
+            viewModel.give(testPatientId, scheduled)
+
+            assertNull(viewModel.uiState.value.warning)
+            assertEquals(listOf(secondSlot, thirdSlot), doses.confirmations.single().group.slots)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    private val yesterday: LocalDateTime = LocalDateTime.of(2026, 11, 15, 23, 0)
+
+    @Test
+    fun `an earlier-day group whose only slot is due is in the rows and give keeps its time`() = runTest {
+        val lateSlot = slot(firstRegimen, yesterday)
+        doses.recentFlow.value = listOf(
+            todayGroup(slots = listOf(lateSlot), statuses = listOf(status(lateSlot, DoseState.DUE))),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(yesterday, state.groups.single().scheduledLocal)
+            assertEquals(DoseGroupState.DUE, state.groups.single().state)
+
+            viewModel.give(testPatientId, yesterday)
+            val call = doses.confirmations.single()
+            assertEquals(listOf(lateSlot), call.group.slots)
+            assertEquals(yesterday, call.group.scheduledLocal)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an earlier-day group with one slot confirmed and one due confirms only the open slot`() = runTest {
+        val lateFirst = slot(firstRegimen, yesterday)
+        val lateSecond = slot(secondRegimen, yesterday)
+        doses.recentFlow.value = listOf(
+            todayGroup(
+                slots = listOf(lateFirst, lateSecond),
+                statuses = listOf(
+                    status(lateFirst, DoseState.TAKEN, listOf(entry(lateFirst))),
+                    status(lateSecond, DoseState.DUE),
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(1, state.groups.single().openCount)
+            viewModel.give(testPatientId, yesterday)
+
+            assertNull(viewModel.uiState.value.warning)
+            assertEquals(listOf(lateSecond), doses.confirmations.single().group.slots)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an earlier-day group with a missed slot is not a row but is counted as missed earlier`() = runTest {
+        val dueSlot = slot(firstRegimen, yesterday)
+        val missedSlot = slot(secondRegimen, yesterday)
+        doses.recentFlow.value = listOf(
+            todayGroup(
+                slots = listOf(dueSlot, missedSlot),
+                statuses = listOf(status(dueSlot, DoseState.DUE), status(missedSlot, DoseState.MISSED)),
+            ),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.missedEarlier.isNotEmpty() }
+            assertEquals(1, state.missedEarlier.size)
+            assertTrue(state.groups.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a group of today that is only due is still not a row`() = runTest {
+        doses.todayFlow.value = listOf(group(DoseState.DUE, listOf(firstSlot)))
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded }
+            assertTrue(state.groups.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `only rows from the earlier-days source carry the earlier-day flag`() = runTest {
+        val lateSlot = slot(firstRegimen, yesterday)
+        doses.recentFlow.value = listOf(
+            todayGroup(slots = listOf(lateSlot), statuses = listOf(status(lateSlot, DoseState.DUE))),
+        )
+        doses.todayFlow.value = listOf(group(DoseState.OVERDUE, listOf(secondSlot)))
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.size == 2 }
+            assertTrue(state.groups.single { it.scheduledLocal == yesterday }.fromEarlierDay)
+            assertFalse(state.groups.single { it.scheduledLocal == scheduled }.fromEarlierDay)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

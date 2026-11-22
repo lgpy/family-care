@@ -6,6 +6,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -31,7 +32,21 @@ class MedicationRulesTest {
         assertTrue(medication.requiresPrescription)
         assertNull(medication.reminderPolicy, "null inherits the patient's policy")
         assertNull(medication.primaryCaregiverId)
-        assertFalse(medication.isStopped)
+        assertFalse(medication.isStoppedAt(Instant.parse("2026-11-16T10:00:00Z")))
+    }
+
+    @Test
+    fun `isStoppedAt is false without stoppedAt`() {
+        assertFalse(Fixtures.medication().isStoppedAt(Instant.parse("2030-01-01T00:00:00Z")))
+    }
+
+    @Test
+    fun `isStoppedAt turns true exactly when stoppedAt is reached`() {
+        val medication = Fixtures.medication(stoppedAt = Instant.parse("2026-11-20T23:59:59Z"))
+
+        assertFalse(medication.isStoppedAt(Instant.parse("2026-11-20T23:59:58Z")))
+        assertTrue(medication.isStoppedAt(Instant.parse("2026-11-20T23:59:59Z")))
+        assertTrue(medication.isStoppedAt(Instant.parse("2026-11-21T00:00:00Z")))
     }
 
     @Test

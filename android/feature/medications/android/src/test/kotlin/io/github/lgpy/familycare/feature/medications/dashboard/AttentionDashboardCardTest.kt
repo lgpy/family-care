@@ -6,6 +6,7 @@ import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.todayGroup
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealth
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderProblem
+import io.github.lgpy.familycare.core.ui.R
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -179,6 +180,18 @@ class AttentionDashboardCardTest {
         assertEquals(
             AttentionRow.MissedEarlier(count = 3, patientNames = listOf("Grandpa", "Grandma")),
             rows[1],
+        )
+    }
+
+    @Test
+    fun `the earlier-day flag picks the yesterday title, not the phone's date`() {
+        assertEquals(
+            R.string.meds_attention_group_title,
+            groupTitleRes(doseGroup),
+        )
+        assertEquals(
+            R.string.meds_attention_group_title_yesterday,
+            groupTitleRes(doseGroup.copy(fromEarlierDay = true)),
         )
     }
 }

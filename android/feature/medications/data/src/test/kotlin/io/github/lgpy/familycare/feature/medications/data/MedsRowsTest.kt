@@ -157,6 +157,28 @@ class MedsRowsTest {
     }
 
     @Test
+    fun `a stopped_at that cannot be parsed counts as stopped long ago`() {
+        val unreadable = medicationRow(stoppedAt = "not a timestamp", regimen = regimenRow()).toMedication()!!
+
+        assertEquals(Instant.EPOCH, unreadable.stoppedAt)
+        assertTrue(unreadable.isStoppedAt(Instant.parse("2026-11-18T10:00:00Z")))
+    }
+
+    @Test
+    fun `a null or blank stopped_at is not stopped`() {
+        assertNull(medicationRow(stoppedAt = null, regimen = regimenRow()).toMedication()!!.stoppedAt)
+        assertNull(medicationRow(stoppedAt = "   ", regimen = regimenRow()).toMedication()!!.stoppedAt)
+        assertNull(medicationRow(stoppedAt = "", regimen = regimenRow()).toMedication()!!.stoppedAt)
+    }
+
+    @Test
+    fun `the server's stopped_at format is read`() {
+        val medication = medicationRow(stoppedAt = "2026-11-18 10:00:00+00", regimen = regimenRow()).toMedication()!!
+
+        assertEquals(Instant.parse("2026-11-18T10:00:00Z"), medication.stoppedAt)
+    }
+
+    @Test
     fun `an unknown form or reminder policy skips the medication instead of crashing`() {
         assertNull(medicationRow(form = "lollipop").toMedication())
         assertNull(medicationRow(reminderPolicy = "telepathy").toMedication())

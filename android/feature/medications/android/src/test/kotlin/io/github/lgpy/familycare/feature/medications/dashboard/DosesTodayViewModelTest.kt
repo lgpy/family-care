@@ -227,4 +227,62 @@ class DosesTodayViewModelTest {
             cancelAndIgnoreRemainingEvents()
         }
     }
+
+    @Test
+    fun `give on a partly confirmed group confirms only the open slots without a warning`() = runTest {
+        val thirdRegimen = regimen(id = "reg-3", medicationId = "med-3")
+        val thirdSlot = slot(thirdRegimen, scheduled)
+        doses.todayFlow.value = listOf(
+            todayGroup(
+                slots = listOf(firstSlot, secondSlot, thirdSlot),
+                statuses = listOf(
+                    status(firstSlot, DoseState.TAKEN, listOf(entry(firstSlot))),
+                    status(secondSlot, DoseState.DUE),
+                    status(thirdSlot, DoseState.DUE),
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(2, state.groups.single().openCount)
+            viewModel.give(testPatientId, scheduled)
+
+            assertNull(viewModel.uiState.value.warning)
+            assertEquals(listOf(secondSlot, thirdSlot), doses.confirmations.single().group.slots)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a skipped slot counts as confirmed, and a fully confirmed group warns then writes all`() = runTest {
+        val skipped = entry(
+            secondSlot,
+            id = "e2",
+            outcome = io.github.lgpy.familycare.feature.medications.domain.DoseOutcome.SKIPPED,
+        )
+        doses.todayFlow.value = listOf(
+            todayGroup(
+                slots = listOf(firstSlot, secondSlot),
+                statuses = listOf(
+                    status(firstSlot, DoseState.TAKEN, listOf(entry(firstSlot))),
+                    status(secondSlot, DoseState.SKIPPED, listOf(skipped)),
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(0, state.groups.single().openCount)
+            viewModel.give(testPatientId, scheduled)
+            assertTrue(viewModel.uiState.value.warning != null)
+            assertEquals(0, doses.confirmations.size)
+
+            viewModel.giveAnyway()
+            assertEquals(2, doses.confirmations.single().group.slotCount)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
 }

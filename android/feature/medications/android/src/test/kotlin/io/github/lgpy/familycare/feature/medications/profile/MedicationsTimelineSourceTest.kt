@@ -20,7 +20,8 @@ import org.junit.Test
 class MedicationsTimelineSourceTest {
 
     private val medications = FakeMedicationRepository()
-    private val source = MedicationsTimelineSource(medications, FakeTimelineText)
+    private var now = Instant.parse("2026-11-20T12:00:00Z")
+    private val source = MedicationsTimelineSource(medications, FakeTimelineText, now = { now })
 
     @Test
     fun aFirstVersionIsOneStartedEntry() = runBlocking {
@@ -98,6 +99,26 @@ class MedicationsTimelineSourceTest {
         assertEquals(
             listOf("Started Metformin 500 mg"),
             source.entries(testPatientId).first().map { it.title },
+        )
+    }
+
+    @Test
+    fun theStopEntryAppearsOnlyOnceTheStopHasTakenEffect() = runBlocking {
+        medications.setPatientMedications(
+            testPatientId,
+            listOf(withRegimens(med = medication(stoppedAt = Instant.parse("2026-11-20T23:59:59Z")))),
+        )
+
+        now = Instant.parse("2026-11-20T23:59:58Z")
+        assertEquals(
+            listOf("Started Metformin 500 mg"),
+            source.entries(testPatientId).first().map { it.title },
+        )
+
+        now = Instant.parse("2026-11-20T23:59:59Z")
+        assertEquals(
+            listOf("Started Metformin 500 mg", "Stopped Metformin"),
+            source.entries(testPatientId).first().sortedBy { it.at }.map { it.title },
         )
     }
 

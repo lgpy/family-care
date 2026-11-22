@@ -49,7 +49,8 @@ import kotlinx.coroutines.flow.map
  * ([MemberRole.canWrite]) and that the row belongs to the current circle; a
  * viewer gets [MedsError.NotAllowed] and nothing is queued.
  *
- * @param now The clock used for `stopped_at`; injectable for tests.
+ * @param now The clock used for `stopped_at` and for which medications are
+ *   stopped; injectable for tests.
  * @param newId Generates regimen ids; injectable so a test can assert the queued
  *   rows.
  */
@@ -83,9 +84,12 @@ internal class PowerSyncMedicationRepository(
             if (userId == null) {
                 flowOf(emptyList())
             } else {
-                database.watch(SELECT_ACTIVE_MEDICATIONS, listOf(userId)) { cursor ->
+                database.watch(SELECT_CIRCLE_MEDICATIONS, listOf(userId)) { cursor ->
                     cursor.toMedicationRow()
-                }.map { rows -> rows.toMedicationWithRegimens() }
+                }.map { rows ->
+                    val at = now()
+                    rows.toMedicationWithRegimens().filterNot { it.medication.isStoppedAt(at) }
+                }
             }
         }
 
@@ -221,12 +225,23 @@ internal class PowerSyncMedicationRepository(
             return MedsResult.Failure(MedsError.NotAllowed)
         }
 
-        val stoppedAt = now().toString()
+        // Doses continue through the last day, so the stop takes effect at the
+        // end of it: its last second. Both "today" and that second are taken in
+        // the regimen's own zone, the one its doses and end date are read in,
+        // whatever zone the phone is in. A last day already past silences the
+        // medicine now.
+        val instant = now()
+        val zoneId = regimen.timeZone
+        val stoppedAt = if (endDate.isBefore(instant.atZone(zoneId).toLocalDate())) {
+            instant
+        } else {
+            endDate.plusDays(1).atStartOfDay(zoneId).minusSeconds(1).toInstant()
+        }
         return writeInOneTransaction(Unit) { tx ->
             tx.execute(UPDATE_REGIMEN_END_DATE, listOf(formatDate(endDate), regimen.id.value))
             tx.execute(
                 UPDATE_MEDICATION_STOPPED_AT,
-                listOf(stoppedAt, medication.id.value),
+                listOf(stoppedAt.toString(), medication.id.value),
             )
         }
     }
