@@ -2,15 +2,19 @@ package io.github.lgpy.familycare.feature.medications.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCat
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatFace
 import io.github.lgpy.familycare.core.ui.components.DoseSlotState
 import io.github.lgpy.familycare.core.ui.components.DoseSlotUi
 import io.github.lgpy.familycare.core.ui.components.DoseTimeGroup
@@ -81,11 +85,18 @@ class MedicationsDashboardCard : DashboardCard {
                         ),
                     )
 
-                    else -> Text(
-                        text = stringResource(R.string.meds_doses_today_empty),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    // Nothing due: the cat sleeps beside the line.
+                    else -> Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CapsuleCat(face = CapsuleCatFace.Asleep, size = 56.dp)
+                        Text(
+                            text = stringResource(R.string.meds_doses_today_empty),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             } else {
                 TimeRail(

@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
 import org.koin.compose.koinInject
 
 /**
@@ -60,7 +60,7 @@ private fun LoadingScreen(modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.headlineMedium,
             )
             Spacer(modifier = Modifier.height(24.dp))
-            CircularProgressIndicator()
+            CapsuleCatLoader()
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = stringResource(R.string.sign_in_loading),

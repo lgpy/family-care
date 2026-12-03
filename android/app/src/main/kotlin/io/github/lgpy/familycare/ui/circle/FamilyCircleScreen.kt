@@ -52,6 +52,7 @@ import io.github.lgpy.familycare.core.domain.circle.CircleMember
 import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
 import java.util.Date
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
@@ -116,7 +117,7 @@ fun FamilyCircleScreen(
         }
 
         if (!uiState.loaded) {
-            CircularProgressIndicator()
+            CapsuleCatLoader()
         }
 
         if (uiState.circleName.isNotEmpty()) {

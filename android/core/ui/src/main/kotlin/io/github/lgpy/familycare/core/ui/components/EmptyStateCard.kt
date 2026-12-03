@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.core.ui.components
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -11,6 +12,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -41,6 +43,9 @@ data class EmptyStateAction(
  * line, the body explains the next step, and the button reuses the screen's
  * existing action rather than adding a second path.
  *
+ * The confused [CapsuleCat] sits beside the text, looking for what isn't
+ * there yet; pass another [mascot] face, or null for none.
+ *
  * Text never truncates: both lines wrap and the card grows. The button keeps
  * the 48 dp touch target from the design system.
  */
@@ -50,6 +55,7 @@ fun EmptyStateCard(
     modifier: Modifier = Modifier,
     body: String? = null,
     action: EmptyStateAction? = null,
+    mascot: CapsuleCatFace? = CapsuleCatFace.Confused,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -60,17 +66,25 @@ fun EmptyStateCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            body?.let { text ->
-                Text(
-                    text = text,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                mascot?.let { face -> CapsuleCat(face = face) }
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    body?.let { text ->
+                        Text(
+                            text = text,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             action?.let { stateAction ->
                 Button(

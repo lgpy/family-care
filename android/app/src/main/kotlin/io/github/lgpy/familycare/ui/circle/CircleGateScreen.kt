@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -72,7 +73,7 @@ private fun CircleGateLoading(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            CircularProgressIndicator()
+            CapsuleCatLoader()
             Spacer(modifier = Modifier.height(16.dp))
             Text(
                 text = stringResource(R.string.circle_gate_loading_title),
