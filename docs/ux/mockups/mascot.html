@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Capsule cat</title>
+<style>
+  body{margin:0}
+  section{margin:0 0 26px}
+  h2{font-size:16px;margin:0 0 2px}
+  .lede{color:var(--muted-foreground);font-size:13px;margin:0 0 10px}
+  .strip{display:grid;gap:10px}
+  .box{border-radius:var(--radius);padding:16px 6px;display:flex;justify-content:space-around;flex-wrap:wrap}
+  .light{background:#F6FBF4;color:#404943} .dark{background:#0F1511;color:#C0C9C1}
+  .face{display:flex;flex-direction:column;align-items:center;font:12px "Atkinson Hyperlegible Next",system-ui,sans-serif}
+  .pair{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 300px;max-width:356px;min-width:0}
+  .label{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-foreground);margin:0 0 6px}
+  .phone{border-radius:var(--radius);padding:16px;background:#F6FBF4;color:#171D19;font-family:"Atkinson Hyperlegible Next",system-ui,sans-serif}
+  .h1{font-size:24px;font-weight:700;margin:0 0 12px}
+  .sec{display:flex;gap:8px;align-items:center;font-weight:700;font-size:16px;margin:0 0 8px}
+  .card{background:#F0F5EE;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .t{font-weight:700;font-size:16px} .b{color:#404943;font-size:14px}
+  .btn{align-self:flex-start;background:#3A6A4F;color:#fff;border-radius:999px;padding:12px 22px;font-weight:600;font-size:14px}
+  .row{display:flex;gap:14px;align-items:center}
+  .row .cat{flex:none}
+  .muted{color:#404943;font-size:14px}
+  .center{display:flex;flex-direction:column;align-items:center;gap:8px;padding:56px 0}
+  .spin{width:40px;height:40px;border-radius:50%;border:4px solid #BCEFCF;border-top-color:#3A6A4F;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Animation. Every part turns about its own point in the 200×200 drawing. */
+  .cat *{transform-box:view-box}
+  .cat .body{transform-origin:100px 186px;animation:bob 1.8s ease-in-out infinite}
+  .cat .tail{transform-origin:142px 150px;animation:sway 2.4s ease-in-out infinite}
+  .cat .eyes{transform-origin:100px 82px;animation:blink 4.2s infinite}
+  .cat .ear-right{transform-origin:122px 62px;animation:flick 5.5s infinite}
+  .cat .paw-right{transform-origin:110px 180px;animation:tap 3s ease-in-out infinite}
+  .cat.happy .paw-left,.cat.happy .paw-right{transform-origin:100px 178px;animation:wave .45s ease-in-out infinite alternate}
+  .cat.sleep .paw-right{animation:none}
+  @keyframes tap{0%,60%,100%{transform:rotate(0)}66%,78%{transform:rotate(-14deg)}72%,84%{transform:rotate(0)}}
+  @keyframes wave{to{transform:translateY(-6px)}}
+  .cat.happy .body{animation:hop .9s cubic-bezier(.3,0,.4,1) infinite}
+  .cat.happy .tail{animation-duration:.9s}
+  .cat.happy .eyes{animation:none}
+  .cat.confused .body{animation:tilt 2.6s ease-in-out infinite}
+  .cat.confused .question{transform-origin:178px 40px;animation:pop 2.6s ease-in-out infinite}
+  .cat.sleep .body{animation:breathe 3.6s ease-in-out infinite}
+  .cat.sleep .tail{animation-duration:3.6s}
+  .cat.sleep .eyes,.cat.sleep .ear-right{animation:none}
+  .cat.sleep .zzz{animation:float 3.6s ease-in-out infinite}
+  @keyframes bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-5px) scale(.985,1.02)}}
+  @keyframes hop{0%,100%{transform:translateY(0) scale(1.04,.96)}15%{transform:scale(.97,1.04)}45%{transform:translateY(-16px) scale(.98,1.03)}75%{transform:translateY(0) scale(1.05,.95)}}
+  @keyframes sway{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(9deg)}}
+  @keyframes blink{0%,90%,100%{transform:scaleY(1)}93%{transform:scaleY(.1)}96%{transform:scaleY(1)}}
+  @keyframes flick{0%,80%,92%,100%{transform:rotate(0)}84%{transform:rotate(-16deg)}88%{transform:rotate(4deg)}}
+  @keyframes tilt{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(5deg)}}
+  @keyframes pop{0%,100%{transform:translateY(0) rotate(8deg)}50%{transform:translateY(-5px) rotate(-6deg)}}
+  @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.025,.975)}}
+  @keyframes float{0%{opacity:0;transform:translate(-6px,8px)}30%,70%{opacity:1}100%{opacity:0;transform:translate(4px,-10px)}}
+  @media (prefers-reduced-motion:reduce){.cat *{animation:none!important}}
+</style></head><body>
+
+<section>
+  <h2>Requested · Capsule cat</h2>
+  <p class="lede">Clean SVG, one file per face. It sits on its front paws and bobs, taps a paw, sways its tail, blinks and flicks an ear; happy hops, confused tilts its head, asleep breathes. Still when animations are off.</p>
+  <div class="strip"><div class="box light"><div class="face"><svg class="cat default" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat">
+  <defs>
+    <radialGradient id="b0"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b0)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b0)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="82" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  
+</svg>
+<span>Default</span></div><div class="face"><svg class="cat happy" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, happy">
+  <defs>
+    <radialGradient id="b1"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b1)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b1)"/></g>
+      <g class="eyes" fill="#FFFFFF"><path d="M70,85 Q78,75 86,85 M114,85 Q122,75 130,85" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  
+</svg>
+<span>All given</span></div><div class="face"><svg class="cat confused" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, confused">
+  <defs>
+    <radialGradient id="b2"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b2)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b2)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="79" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M93,101 L99,95 L107,100" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  <g class="question" fill="#E07A93"><path d="M160,22 C160,12 168,6 177,6 C187,6 194,13 194,21 C194,29 189,33 183,36 C180,38 179,40 179,44" fill="none" stroke="#E07A93" stroke-width="7" stroke-linecap="round"/><circle cx="179" cy="56" r="4.5"/></g>
+</svg>
+<span>Empty · error</span></div><div class="face"><svg class="cat sleep" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, sleep">
+  <defs>
+    <radialGradient id="b3"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b3)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b3)"/></g>
+      <g class="eyes" fill="#FFFFFF"><path d="M70,81 Q78,88 86,81 M114,81 Q122,88 130,81" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g class="mouth" fill="#FFFFFF"><circle cx="100" cy="98" r="3"/></g>
+    </g>
+  </g>
+  <g class="zzz" fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g>
+</svg>
+<span>Night</span></div></div><div class="box dark"><div class="face"><svg class="cat default" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat">
+  <defs>
+    <radialGradient id="b4"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b4)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b4)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="82" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  
+</svg>
+<span>Default</span></div><div class="face"><svg class="cat happy" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, happy">
+  <defs>
+    <radialGradient id="b5"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b5)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b5)"/></g>
+      <g class="eyes" fill="#FFFFFF"><path d="M70,85 Q78,75 86,85 M114,85 Q122,75 130,85" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  
+</svg>
+<span>All given</span></div><div class="face"><svg class="cat confused" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, confused">
+  <defs>
+    <radialGradient id="b6"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b6)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b6)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="79" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M93,101 L99,95 L107,100" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  <g class="question" fill="#E07A93"><path d="M160,22 C160,12 168,6 177,6 C187,6 194,13 194,21 C194,29 189,33 183,36 C180,38 179,40 179,44" fill="none" stroke="#E07A93" stroke-width="7" stroke-linecap="round"/><circle cx="179" cy="56" r="4.5"/></g>
+</svg>
+<span>Empty · error</span></div><div class="face"><svg class="cat sleep" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, sleep">
+  <defs>
+    <radialGradient id="b7"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b7)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b7)"/></g>
+      <g class="eyes" fill="#FFFFFF"><path d="M70,81 Q78,88 86,81 M114,81 Q122,88 130,81" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g class="mouth" fill="#FFFFFF"><circle cx="100" cy="98" r="3"/></g>
+    </g>
+  </g>
+  <g class="zzz" fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g>
+</svg>
+<span>Night</span></div></div></div>
+</section>
+
+<section>
+  <h2>Empty cards</h2>
+  <p class="lede">The shared empty-state card (Today with no patients, a patient's Medicines, Agenda) gets the confused cat beside its text.</p>
+  <div class="pair">
+    <div class="col"><p class="label">Original</p><div class="phone"><div class="h1">Ana's medicines</div>
+      <div class="card"><div class="t">No medicines yet. Add the first one.</div><div class="btn">Add their first medicine</div></div></div></div>
+    <div class="col"><p class="label">Requested</p><div class="phone"><div class="h1">Ana's medicines</div>
+      <div class="card"><div class="row"><svg class="cat confused" width="72" height="72" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, confused">
+  <defs>
+    <radialGradient id="b8"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b8)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b8)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="79" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M93,101 L99,95 L107,100" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  <g class="question" fill="#E07A93"><path d="M160,22 C160,12 168,6 177,6 C187,6 194,13 194,21 C194,29 189,33 183,36 C180,38 179,40 179,44" fill="none" stroke="#E07A93" stroke-width="7" stroke-linecap="round"/><circle cx="179" cy="56" r="4.5"/></g>
+</svg>
+<div class="t">No medicines yet. Add the first one.</div></div><div class="btn">Add their first medicine</div></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Nothing due today</h2>
+  <p class="lede">Today's "No doses are due today." line gets the sleeping cat.</p>
+  <div class="pair">
+    <div class="col"><p class="label">Original</p><div class="phone"><div class="sec">💊 Doses today</div><div class="muted">No doses are due today.</div></div></div>
+    <div class="col"><p class="label">Requested</p><div class="phone"><div class="sec">💊 Doses today</div><div class="row"><svg class="cat sleep" width="56" height="56" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, sleep">
+  <defs>
+    <radialGradient id="b9"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b9)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b9)"/></g>
+      <g class="eyes" fill="#FFFFFF"><path d="M70,81 Q78,88 86,81 M114,81 Q122,88 130,81" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g class="mouth" fill="#FFFFFF"><circle cx="100" cy="98" r="3"/></g>
+    </g>
+  </g>
+  <g class="zzz" fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g>
+</svg>
+<div class="muted">No doses are due today.</div></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>Idea 1 · Loader</h2>
+  <p class="lede">The bobbing cat replaces the spinner on full-screen loads (sign-in, family circle, a patient's profile).</p>
+  <div class="pair">
+    <div class="col"><p class="label">Original</p><div class="phone"><div class="center"><div class="spin"></div></div></div></div>
+    <div class="col"><p class="label">Idea 1</p><div class="phone"><div class="center"><svg class="cat default" width="96" height="96" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat">
+  <defs>
+    <radialGradient id="b10"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+  </defs>
+  <path class="tail" d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+  <g class="body">
+    <g class="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g class="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path class="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path class="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect class="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse class="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g class="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g class="face">
+      <g class="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#b10)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#b10)"/></g>
+      <g class="eyes" fill="#FFFFFF"><circle cx="78" cy="82" r="10"/><circle cx="122" cy="82" r="10"/></g>
+      <g class="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+  
+</svg>
+<div class="muted">Loading…</div></div></div></div>
+  </div>
+</section>
+</body></html>

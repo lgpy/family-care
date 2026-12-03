@@ -1,6 +1,5 @@
 package io.github.lgpy.familycare.ui
 
-import io.github.lgpy.familycare.BuildConfig
 import android.app.Activity
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -9,7 +8,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -22,9 +20,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.lgpy.familycare.BuildConfig
 import io.github.lgpy.familycare.auth.GoogleSignIn
 import io.github.lgpy.familycare.auth.GoogleSignInOutcome
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
 import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
@@ -66,7 +66,7 @@ fun SignInScreen(
             Spacer(modifier = Modifier.height(32.dp))
 
             if (uiState.signingIn) {
-                CircularProgressIndicator()
+                CapsuleCatLoader()
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = stringResource(R.string.sign_in_in_progress),
