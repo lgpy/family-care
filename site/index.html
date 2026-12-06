@@ -21,8 +21,12 @@
   var l = p('lang');
   if (l !== 'en' && l !== 'pt') l = g('fc-lang');
   if (l !== 'en' && l !== 'pt') {
-    var n = (navigator.languages && navigator.languages[0]) || navigator.language || 'en';
-    l = /^pt/i.test(n) ? 'pt' : 'en';
+    var ns = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || 'en'];
+    l = 'en';
+    for (var i = 0; i < ns.length; i++) {
+      if (/^pt/i.test(ns[i])) { l = 'pt'; break; }
+      if (/^en/i.test(ns[i])) break;
+    }
   }
   var t = p('theme');
   if (t !== 'dark' && t !== 'light') t = g('fc-theme');
@@ -111,20 +115,18 @@ a:hover { text-decoration-thickness: 2px; }
 
 /* Masthead */
 .masthead { border-bottom: 1px solid var(--outline-v); }
-.masthead .wrap { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding-block: 14px; }
+.masthead .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding-block: 14px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--on-surface); font-weight: 700; font-size: 1.25rem; letter-spacing: -.01em; min-height: 44px; }
 .brand-mark { width: 36px; height: 36px; border-radius: 12px; background: var(--pc); color: var(--on-pc); display: grid; place-items: center; flex: none; }
 .brand-mark svg { width: 22px; height: 22px; fill: currentColor; }
 .brand small { font-weight: 500; font-size: .875rem; color: var(--on-sv); letter-spacing: 0; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
 .no-js .controls { display: none; }
-.seg { display: inline-flex; flex-wrap: wrap; max-width: 100%; border: 1px solid var(--outline); border-radius: 26px; padding: 3px; gap: 2px; }
-.seg button, .tbtn {
+.tbtn {
   font: inherit; font-size: .9375rem; font-weight: 600; color: var(--on-surface); background: transparent;
   border: 0; border-radius: 999px; min-height: 44px; min-width: 44px; padding: 0 14px; cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
 }
-.seg button[aria-pressed="true"] { background: var(--sc); color: var(--on-sc); }
 .tbtn { border: 1px solid var(--outline); }
 .tbtn svg { width: 20px; height: 20px; fill: currentColor; }
 .tbtn[aria-pressed="true"] { background: var(--sc); color: var(--on-sc); border-color: transparent; }
@@ -403,6 +405,24 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
 .principles li { padding-bottom: 26px; }
 .aside.limit { margin-top: 12px; max-width: 40em; }
 .colophon .lede { margin-bottom: 0; }
+
+/* ---------- Language picker: an icon with a dropdown ---------- */
+.nav-primary { margin-inline: auto; }
+.lang { position: relative; margin-left: -12px; }
+.no-js .lang { display: none; }
+.lang-btn { padding: 0; }
+.lang-code { display: none; }
+.lang-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 30; min-width: 184px; padding: 6px; background: var(--c-lowest); border: 1px solid var(--outline-v); border-radius: 18px; box-shadow: 0 14px 30px rgba(0,0,0,.18); }
+.lang-menu button { font: inherit; font-size: 1rem; font-weight: 600; color: var(--on-surface); background: transparent; border: 0; border-radius: 12px; width: 100%; min-height: 44px; padding: 0 14px 0 10px; cursor: pointer; display: flex; align-items: center; gap: 10px; text-align: left; }
+.lang-menu button:hover { background: var(--c-high); }
+.lang-menu button svg { width: 20px; height: 20px; fill: currentColor; flex: none; visibility: hidden; }
+.lang-menu button[aria-pressed="true"] { background: var(--sc); color: var(--on-sc); }
+.lang-menu button[aria-pressed="true"] svg { visibility: visible; }
+@media (max-width: 1200px) {
+  .js .menu-btn { margin-left: auto; }
+}
+.lang-btn { padding: 0 14px 0 12px; }
+.lang-code { display: inline; }
 </style>
 </head>
 <body>
@@ -434,6 +454,7 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
 <symbol id="i-history" viewBox="0 0 960 960"><path d="M480,840Q354,840 257,763.5Q160,687 131,568Q127,553 137,540.5Q147,528 164,526Q180,524 193,532Q206,540 211,556Q235,646 310,703Q385,760 480,760Q597,760 678.5,678.5Q760,597 760,480Q760,363 678.5,281.5Q597,200 480,200Q411,200 351,232Q291,264 250,320L320,320Q337,320 348.5,331.5Q360,343 360,360Q360,377 348.5,388.5Q337,400 320,400L160,400Q143,400 131.5,388.5Q120,377 120,360L120,200Q120,183 131.5,171.5Q143,160 160,160Q177,160 188.5,171.5Q200,183 200,200L200,254Q251,190 324.5,155Q398,120 480,120Q555,120 620.5,148.5Q686,177 734.5,225.5Q783,274 811.5,339.5Q840,405 840,480Q840,555 811.5,620.5Q783,686 734.5,734.5Q686,783 620.5,811.5Q555,840 480,840ZM520,464L620,564Q631,575 631,592Q631,609 620,620Q609,631 592,631Q575,631 564,620L452,508Q446,502 443,494.5Q440,487 440,479L440,320Q440,303 451.5,291.5Q463,280 480,280Q497,280 508.5,291.5Q520,303 520,320L520,464Z"/></symbol>
 <symbol id="i-home" viewBox="0 0 960 960"><path d="M240,760L360,760L360,560Q360,543 371.5,531.5Q383,520 400,520L560,520Q577,520 588.5,531.5Q600,543 600,560L600,760L720,760L720,400Q720,400 720,400Q720,400 720,400L480,220Q480,220 480,220Q480,220 480,220L240,400Q240,400 240,400Q240,400 240,400L240,760ZM160,760L160,400Q160,381 168.5,364Q177,347 192,336L432,156Q453,140 480,140Q507,140 528,156L768,336Q783,347 791.5,364Q800,381 800,400L800,760Q800,793 776.5,816.5Q753,840 720,840L560,840Q543,840 531.5,828.5Q520,817 520,800L520,600Q520,600 520,600Q520,600 520,600L440,600Q440,600 440,600Q440,600 440,600L440,800Q440,817 428.5,828.5Q417,840 400,840L240,840Q207,840 183.5,816.5Q160,793 160,760ZM480,490L480,490L480,490Q480,490 480,490Q480,490 480,490L480,490L480,490L480,490L480,490Q480,490 480,490Q480,490 480,490L480,490Q480,490 480,490Q480,490 480,490L480,490L480,490Z"/></symbol>
 <symbol id="i-inventory_2" viewBox="0 0 960 960"><path d="M200,880Q167,880 143.5,856.5Q120,833 120,800L120,349Q102,338 91,320.5Q80,303 80,280L80,160Q80,127 103.5,103.5Q127,80 160,80L800,80Q833,80 856.5,103.5Q880,127 880,160L880,280Q880,303 869,320.5Q858,338 840,349L840,800Q840,833 816.5,856.5Q793,880 760,880L200,880ZM200,360L200,800Q200,800 200,800Q200,800 200,800L760,800Q760,800 760,800Q760,800 760,800L760,360L200,360ZM160,280L800,280Q800,280 800,280Q800,280 800,280L800,160Q800,160 800,160Q800,160 800,160L160,160Q160,160 160,160Q160,160 160,160L160,280Q160,280 160,280Q160,280 160,280ZM400,560L560,560Q577,560 588.5,548.5Q600,537 600,520Q600,503 588.5,491.5Q577,480 560,480L400,480Q383,480 371.5,491.5Q360,503 360,520Q360,537 371.5,548.5Q383,560 400,560ZM480,580L480,580L480,580Q480,580 480,580Q480,580 480,580L480,580Q480,580 480,580Q480,580 480,580L480,580Z"/></symbol>
+<symbol id="i-language" viewBox="0 -960 960 960"><path d="M325-111.5q-73-31.5-127.5-86t-86-127.5Q80-398 80-480.5t31.5-155q31.5-72.5 86-127t127.5-86Q398-880 480.5-880t155 31.5q72.5 31.5 127 86t86 127Q880-563 880-480.5T848.5-325q-31.5 73-86 127.5t-127 86Q563-80 480.5-80T325-111.5ZM480-162q26-36 45-75t31-83H404q12 44 31 83t45 75Zm-104-16q-18-33-31.5-68.5T322-320H204q29 50 72.5 87t99.5 55Zm208 0q56-18 99.5-55t72.5-87H638q-9 38-22.5 73.5T584-178ZM170-400h136q-3-20-4.5-39.5T300-480q0-21 1.5-40.5T306-560H170q-5 20-7.5 39.5T160-480q0 21 2.5 40.5T170-400Zm216 0h188q3-20 4.5-39.5T580-480q0-21-1.5-40.5T574-560H386q-3 20-4.5 39.5T380-480q0 21 1.5 40.5T386-400Zm268 0h136q5-20 7.5-39.5T800-480q0-21-2.5-40.5T790-560H654q3 20 4.5 39.5T660-480q0 21-1.5 40.5T654-400Zm-16-240h118q-29-50-72.5-87T584-782q18 33 31.5 68.5T638-640Zm-234 0h152q-12-44-31-83t-45-75q-26 36-45 75t-31 83Zm-200 0h118q9-38 22.5-73.5T376-782q-56 18-99.5 55T204-640Z"/></symbol>
 <symbol id="i-location_on" viewBox="0 0 960 960"><path d="M480,774Q602,662 661,570.5Q720,479 720,408Q720,299 650.5,229.5Q581,160 480,160Q379,160 309.5,229.5Q240,299 240,408Q240,479 299,570.5Q358,662 480,774ZM480,853Q466,853 452,848Q438,843 427,833Q362,773 312,716Q262,659 228.5,605.5Q195,552 177.5,502.5Q160,453 160,408Q160,258 256.5,169Q353,80 480,80Q607,80 703.5,169Q800,258 800,408Q800,453 782.5,502.5Q765,552 731.5,605.5Q698,659 648,716Q598,773 533,833Q522,843 508,848Q494,853 480,853ZM480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400Q480,400 480,400ZM480,480Q513,480 536.5,456.5Q560,433 560,400Q560,367 536.5,343.5Q513,320 480,320Q447,320 423.5,343.5Q400,367 400,400Q400,433 423.5,456.5Q447,480 480,480Z"/></symbol>
 <symbol id="i-medication" viewBox="0 0 960 960"><path d="M420,600L420,640Q420,665 437.5,682.5Q455,700 480,700Q505,700 522.5,682.5Q540,665 540,640L540,600L580,600Q605,600 622.5,582.5Q640,565 640,540Q640,515 622.5,497.5Q605,480 580,480L540,480L540,440Q540,415 522.5,397.5Q505,380 480,380Q455,380 437.5,397.5Q420,415 420,440L420,480L380,480Q355,480 337.5,497.5Q320,515 320,540Q320,565 337.5,582.5Q355,600 380,600L420,600ZM280,840Q247,840 223.5,816.5Q200,793 200,760L200,320Q200,287 223.5,263.5Q247,240 280,240L680,240Q713,240 736.5,263.5Q760,287 760,320L760,760Q760,793 736.5,816.5Q713,840 680,840L280,840ZM280,760L680,760Q680,760 680,760Q680,760 680,760L680,320Q680,320 680,320Q680,320 680,320L280,320Q280,320 280,320Q280,320 280,320L280,760Q280,760 280,760Q280,760 280,760ZM280,200Q263,200 251.5,188.5Q240,177 240,160Q240,143 251.5,131.5Q263,120 280,120L680,120Q697,120 708.5,131.5Q720,143 720,160Q720,177 708.5,188.5Q697,200 680,200L280,200ZM280,320L280,320Q280,320 280,320Q280,320 280,320L280,760Q280,760 280,760Q280,760 280,760L280,760Q280,760 280,760Q280,760 280,760L280,320Q280,320 280,320Q280,320 280,320Z"/></symbol>
 <symbol id="i-medication_fill1" viewBox="0 0 960 960"><path d="M420,600L420,640Q420,665 437.5,682.5Q455,700 480,700Q505,700 522.5,682.5Q540,665 540,640L540,600L580,600Q605,600 622.5,582.5Q640,565 640,540Q640,515 622.5,497.5Q605,480 580,480L540,480L540,440Q540,415 522.5,397.5Q505,380 480,380Q455,380 437.5,397.5Q420,415 420,440L420,480L380,480Q355,480 337.5,497.5Q320,515 320,540Q320,565 337.5,582.5Q355,600 380,600L420,600ZM280,840Q247,840 223.5,816.5Q200,793 200,760L200,320Q200,287 223.5,263.5Q247,240 280,240L680,240Q713,240 736.5,263.5Q760,287 760,320L760,760Q760,793 736.5,816.5Q713,840 680,840L280,840ZM280,200Q263,200 251.5,188.5Q240,177 240,160Q240,143 251.5,131.5Q263,120 280,120L680,120Q697,120 708.5,131.5Q720,143 720,160Q720,177 708.5,188.5Q697,200 680,200L280,200Z"/></symbol>
@@ -487,15 +508,20 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
       <a href="#colophon"><span class="en">How it’s installed</span><span class="pt" lang="pt-PT">Como se instala</span></a>
     </nav>
     <div class="controls">
-      <div class="seg" role="group" aria-label="Language" data-aria-en="Language" data-aria-pt="Idioma">
-        <button type="button" data-set-lang="en" lang="en" aria-pressed="true">English</button>
-        <button type="button" data-set-lang="pt" lang="pt-PT" aria-pressed="false">Português</button>
-      </div>
       <button type="button" class="tbtn" data-theme-toggle aria-pressed="false">
         <svg aria-hidden="true"><use href="#i-contrast"/></svg>
         <span class="en">Dark theme</span><span class="pt" lang="pt-PT">Tema escuro</span>
       </button>
     </div>
+    </div>
+    <div class="lang">
+      <button type="button" class="tbtn lang-btn" data-lang-btn aria-expanded="false" aria-controls="lang-menu" aria-label="Language" data-aria-en="Language" data-aria-pt="Idioma">
+        <svg aria-hidden="true"><use href="#i-language"/></svg><span class="lang-code" aria-hidden="true">EN</span>
+      </button>
+      <div class="lang-menu" id="lang-menu" hidden>
+        <button type="button" data-set-lang="en" lang="en" aria-pressed="true"><svg aria-hidden="true"><use href="#i-check"/></svg>English</button>
+        <button type="button" data-set-lang="pt" lang="pt-PT" aria-pressed="false"><svg aria-hidden="true"><use href="#i-check"/></svg>Português</button>
+      </div>
     </div>
   </div>
 </header>
@@ -889,6 +915,7 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     var m = document.querySelector('meta[name="description"]'); if (m) m.setAttribute('content', T[l].desc);
     document.querySelectorAll('[data-aria-en]').forEach(function (el) { el.setAttribute('aria-label', el.getAttribute('data-aria-' + l)); });
     document.querySelectorAll('[data-set-lang]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-set-lang') === l)); });
+    var c = document.querySelector('.lang-code'); if (c) c.textContent = l.toUpperCase();
   }
   function setTheme(t) {
     d.setAttribute('data-theme', t);
@@ -946,6 +973,18 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
   h.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.menu-panel a')) set(false); });
   document.addEventListener('click', function (e) { if (!h.contains(e.target)) set(false); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && h.classList.contains('open')) { set(false); b.focus(); } });
+})();
+(function () {
+  var b = document.querySelector('[data-lang-btn]'), m = document.getElementById('lang-menu'), h = document.querySelector('.masthead');
+  if (!b || !m) return;
+  function set(o) { m.hidden = !o; b.setAttribute('aria-expanded', String(o)); }
+  b.addEventListener('click', function () {
+    var o = m.hidden; set(o);
+    if (o && h && h.classList.contains('open')) { var mb = document.querySelector('[data-menu-btn]'); if (mb) mb.click(); }
+  });
+  m.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('button')) { set(false); b.focus(); } });
+  document.addEventListener('click', function (e) { if (!b.parentNode.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !m.hidden) { set(false); b.focus(); } });
 })();
 </script>
 </body>
