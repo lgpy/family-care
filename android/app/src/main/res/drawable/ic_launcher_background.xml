@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's background: the dark theme's backdrop, lit from behind the mascot by a
+     glow in its own green (docs/ux/mockups/launcher-icon.html). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="0"
+                android:endX="54"
+                android:endY="108">
+                <item android:offset="0" android:color="#FF0B100D" />
+                <item android:offset="1" android:color="#FF16261C" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M0,0 H108 V108 H0 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="radial"
+                android:centerX="54"
+                android:centerY="52"
+                android:gradientRadius="44">
+                <item android:offset="0" android:color="#6B7CC48A" />
+                <item android:offset="0.25" android:color="#577CC48A" />
+                <item android:offset="0.5" android:color="#2B7CC48A" />
+                <item android:offset="0.75" android:color="#087CC48A" />
+                <item android:offset="1" android:color="#007CC48A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

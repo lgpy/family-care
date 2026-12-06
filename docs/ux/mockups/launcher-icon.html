@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Launcher icon</title>
+<style>
+  section{margin:0 0 28px}
+  h2{font-size:16px;margin:0 0 4px}
+  .lede{color:var(--muted-foreground);font-size:13px;margin:0 0 10px}
+  .shapes{display:flex;gap:20px;flex-wrap:wrap;margin:10px 0 12px}
+  figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:6px}
+  figcaption{font-size:12px;color:var(--muted-foreground)}
+  .ic{display:block;flex:none}
+  .circle{border-radius:50%} .squircle{border-radius:30%} .square{border-radius:18%}
+  .homes{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .home{border-radius:var(--radius);padding:16px;display:flex;justify-content:space-between;gap:4px}
+  .wall-dark{background:linear-gradient(160deg,#1B2233,#3B2A3F 60%,#6A3B35);color:#fff}
+  .wall-light{background:linear-gradient(160deg,#DCE9F5,#F3E6DA 60%,#F6D9C4);color:#1b1b1f}
+  .app{display:flex;flex-direction:column;align-items:center;gap:6px;width:68px;font:12px/1.2 system-ui,sans-serif;text-align:center}
+</style></head><body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<radialGradient id="blush"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient>
+<linearGradient id="bgDark" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B100D"/><stop offset="1" stop-color="#16261C"/></linearGradient>
+<radialGradient id="glowGreen" gradientUnits="userSpaceOnUse" cx="54" cy="52" r="44"><stop offset="0" stop-color="#7CC48A" stop-opacity=".42"/><stop offset=".25" stop-color="#7CC48A" stop-opacity=".34"/><stop offset=".5" stop-color="#7CC48A" stop-opacity=".17"/><stop offset=".75" stop-color="#7CC48A" stop-opacity=".03"/><stop offset="1" stop-color="#7CC48A" stop-opacity="0"/></radialGradient>
+<linearGradient id="bgGreen" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1F4631"/><stop offset="1" stop-color="#3A6A4F"/></linearGradient>
+<radialGradient id="glowMint" gradientUnits="userSpaceOnUse" cx="54" cy="52" r="44"><stop offset="0" stop-color="#BCEFCF" stop-opacity=".40"/><stop offset=".5" stop-color="#BCEFCF" stop-opacity=".15"/><stop offset="1" stop-color="#BCEFCF" stop-opacity="0"/></radialGradient>
+<symbol id="cat" viewBox="0 0 200 200"><path d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/><g><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+<g><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+<path d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+<path d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+<rect x="50" y="114.5" width="100" height="3" fill="#000" fill-opacity="0.06"/>
+<ellipse cx="64" cy="140" rx="4" ry="10" fill="#fff" fill-opacity="0.6"/><g><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+<g><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#blush)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#blush)"/>
+<circle cx="78" cy="82" r="10" fill="#fff"/><circle cx="122" cy="82" r="10" fill="#fff"/>
+<path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="catHead" viewBox="0 0 200 200"><g><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+<g><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+<path d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+<path d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+<rect x="50" y="114.5" width="100" height="3" fill="#000" fill-opacity="0.06"/>
+<ellipse cx="64" cy="140" rx="4" ry="10" fill="#fff" fill-opacity="0.6"/><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#blush)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#blush)"/>
+<circle cx="78" cy="82" r="10" fill="#fff"/><circle cx="122" cy="82" r="10" fill="#fff"/>
+<path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="catTail" viewBox="0 0 200 200"><path d="M146,124 C160,124 168,108 163,88" fill="none" stroke="#E6D3A6" stroke-width="10" stroke-linecap="round"/><g><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+<g><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+<path d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+<path d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+<rect x="50" y="114.5" width="100" height="3" fill="#000" fill-opacity="0.06"/>
+<ellipse cx="64" cy="140" rx="4" ry="10" fill="#fff" fill-opacity="0.6"/><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#blush)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#blush)"/>
+<circle cx="78" cy="82" r="10" fill="#fff"/><circle cx="122" cy="82" r="10" fill="#fff"/>
+<path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<symbol id="catMono" viewBox="0 0 200 200"><path d="M146,124 C160,124 168,108 163,88" fill="none" stroke="currentColor" stroke-width="10" stroke-linecap="round"/><g><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="currentColor"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="var(--hole)"/></g>
+<g><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="currentColor"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="var(--hole)"/></g>
+<path d="M50,85 A50,50 0 0 1 150,85 V135 A50,50 0 0 1 50,135 Z" fill="currentColor"/>
+
+
+
+<circle cx="78" cy="82" r="10" fill="var(--hole)"/><circle cx="122" cy="82" r="10" fill="var(--hole)"/>
+<path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="var(--hole)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+<g id="icFinal"><rect width="108" height="108" fill="url(#bgDark)"/><rect width="108" height="108" fill="url(#glowGreen)"/><use href="#catTail" x="10" y="19.68" width="88" height="88"/></g>
+<g id="icMono" style="--hole:#22352B;color:#BCEFCF"><rect width="108" height="108" fill="#22352B"/><use href="#catMono" x="10" y="19.68" width="88" height="88"/></g>
+<g id="icOriginal"><rect width="108" height="108" fill="#5C6BC0"/><path d="M18,30H90M18,42H90M18,54H90M18,66H90M18,78H90M30,18V90M42,18V90M54,18V90M66,18V90M78,18V90" stroke="#fff" stroke-opacity=".18" stroke-width=".6"/><path d="M36,62 a18,18 0 0 1 36,0 Z" fill="#fff"/><circle cx="46" cy="54" r="2" fill="#5C6BC0"/><circle cx="62" cy="54" r="2" fill="#5C6BC0"/><path d="M41,43 l-4,-6 M67,43 l4,-6" stroke="#fff" stroke-width="2" stroke-linecap="round"/></g>
+<g id="icRequested"><rect width="108" height="108" fill="url(#bgDark)"/><rect width="108" height="108" fill="url(#glowGreen)"/><use href="#cat" x="21.2" y="20.87" width="65.6" height="65.6"/></g>
+<g id="icCloseup"><rect width="108" height="108" fill="url(#bgDark)"/><rect width="108" height="108" fill="url(#glowGreen)"/><use href="#catHead" x="10" y="19.68" width="88" height="88"/></g>
+<g id="icGreen"><rect width="108" height="108" fill="url(#bgGreen)"/><rect width="108" height="108" fill="url(#glowMint)"/><use href="#cat" x="21.2" y="20.87" width="65.6" height="65.6"/></g>
+</defs></svg><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<g id="other1"><rect width="108" height="108" fill="#34A853"/><path d="M44,40 q-4,14 10,26 q12,10 22,6 l-5,-9 l-8,2 q-7,-5 -9,-12 l5,-6 Z" fill="#fff"/></g>
+<g id="other2"><rect width="108" height="108" fill="#1A73E8"/><path d="M36,40 h36 a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h-22 l-10,8 v-8 h-4 a4,4 0 0 1 -4,-4 v-20 a4,4 0 0 1 4,-4 Z" fill="#fff"/></g>
+<g id="other3"><rect width="108" height="108" fill="#ECEFF1"/><rect x="34" y="42" width="40" height="28" rx="5" fill="#455A64"/><circle cx="54" cy="56" r="8" fill="#ECEFF1"/><rect x="46" y="37" width="16" height="7" rx="2" fill="#455A64"/></g>
+</defs></svg>
+<section><h2>Original</h2><p class="lede">The app has no icon, so Android shows its default.</p><div class="shapes"><figure><svg class="ic circle" width="96" height="96" viewBox="18 18 72 72"><use href="#icOriginal"/></svg><figcaption>Circle</figcaption></figure><figure><svg class="ic squircle" width="96" height="96" viewBox="18 18 72 72"><use href="#icOriginal"/></svg><figcaption>Squircle</figcaption></figure><figure><svg class="ic square" width="96" height="96" viewBox="18 18 72 72"><use href="#icOriginal"/></svg><figcaption>Rounded square</figcaption></figure></div><div class="homes"><div class="home wall-dark"><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#icOriginal"/></svg><span>Family Care</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other1"/></svg><span>Phone</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other2"/></svg><span>Messages</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other3"/></svg><span>Camera</span></div></div><div class="home wall-light"><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#icOriginal"/></svg><span>Family Care</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other1"/></svg><span>Phone</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other2"/></svg><span>Messages</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other3"/></svg><span>Camera</span></div></div></div></section>
+<section><h2>Requested</h2><p class="lede">The close-up at its first size, centred, with a short tail peeking out at the seam.</p><div class="shapes"><figure><svg class="ic circle" width="96" height="96" viewBox="18 18 72 72"><use href="#icFinal"/></svg><figcaption>Circle</figcaption></figure><figure><svg class="ic squircle" width="96" height="96" viewBox="18 18 72 72"><use href="#icFinal"/></svg><figcaption>Squircle</figcaption></figure><figure><svg class="ic square" width="96" height="96" viewBox="18 18 72 72"><use href="#icFinal"/></svg><figcaption>Rounded square</figcaption></figure><figure><svg class="ic circle" width="96" height="96" viewBox="18 18 72 72"><use href="#icMono"/></svg><figcaption>Themed icons</figcaption></figure></div><div class="homes"><div class="home wall-dark"><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#icFinal"/></svg><span>Family Care</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other1"/></svg><span>Phone</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other2"/></svg><span>Messages</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other3"/></svg><span>Camera</span></div></div><div class="home wall-light"><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#icFinal"/></svg><span>Family Care</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other1"/></svg><span>Phone</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other2"/></svg><span>Messages</span></div><div class="app"><svg class="ic circle" width="52" height="52" viewBox="18 18 72 72"><use href="#other3"/></svg><span>Camera</span></div></div></div></section>
+</body></html>
