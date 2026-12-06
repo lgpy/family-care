@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.auth.settledState
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -15,8 +16,11 @@ import org.koin.core.context.GlobalContext
  *
  * The plans are computed when the alarms are scheduled, so this needs no
  * database read: the intent already holds the localized text and the route.
- * Signed out means no reminder. An unparsable intent is ignored and never
- * crashes the process.
+ * Signed out means no reminder. The alarm often starts the process, so the
+ * receiver waits for the stored session instead of reading the state at once;
+ * if the session still is not known it reminds, because the alarm exists only
+ * when a signed-in caregiver scheduled it and signing out cancels it. An
+ * unparsable intent is ignored and never crashes the process.
  */
 class AppointmentReminderReceiver : BroadcastReceiver() {
 
@@ -25,12 +29,21 @@ class AppointmentReminderReceiver : BroadcastReceiver() {
         val content = AppointmentReminderContract.contentFrom(intent) ?: return
         val id = AppointmentReminderContract.notificationIdFrom(intent) ?: return
         val koin = GlobalContext.getOrNull() ?: return
-        val signedIn = koin.get<AuthRepository>().state.value is AuthState.SignedIn
-        if (!signedIn) return
-
+        val pending = goAsync()
         val appContext = context.applicationContext
-        AppointmentReminderNotifications.post(appContext, content, id)
-        AppointmentRemindersStore(appContext).addPosted(id)
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val auth = koin.get<AuthRepository>().settledState()
+                if (auth is AuthState.SignedOut) return@launch
+
+                AppointmentReminderNotifications.post(appContext, content, id)
+                AppointmentRemindersStore(appContext).addPosted(id)
+            } catch (_: Exception) {
+                // A receiver must not crash the process.
+            } finally {
+                pending.finish()
+            }
+        }
     }
 }
 
@@ -54,7 +67,8 @@ class AppointmentRescheduleReceiver : BroadcastReceiver() {
                 val koin = GlobalContext.getOrNull()
                 if (koin != null) {
                     // Signed out? reschedule() computes a null plan and cancels
-                    // everything, which is exactly what should happen.
+                    // everything, which is exactly what should happen. A session
+                    // that is not read yet changes nothing.
                     koin.get<AppointmentReminderScheduler>().reschedule()
                 }
             } catch (_: Exception) {

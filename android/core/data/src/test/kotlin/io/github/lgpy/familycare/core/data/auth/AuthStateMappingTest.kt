@@ -67,6 +67,39 @@ class AuthStateMappingTest {
         assertEquals(AuthState.SignedOut, status.toAuthState(storedUser = null))
     }
 
+    @Test
+    fun aSignedInCaregiverStaysSignedInWhenTheLibraryGoesBackToInitializing() {
+        val signedIn = AuthState.SignedIn(userId = "user-1", email = null)
+
+        assertEquals(signedIn, SessionStatus.Initializing.toAuthState(previous = signedIn))
+    }
+
+    @Test
+    fun initializingAfterSignOutIsLoadingAgain() {
+        assertEquals(
+            AuthState.Loading,
+            SessionStatus.Initializing.toAuthState(previous = AuthState.SignedOut),
+        )
+    }
+
+    @Test
+    fun failedRefreshKeepsTheCaregiverWhoWasSignedInWithoutReadingStorage() {
+        val status = SessionStatus.RefreshFailure(RefreshFailureCause.NetworkError(IOException("offline")))
+        val signedIn = AuthState.SignedIn(userId = "user-1", email = "caregiver@example.com")
+
+        assertEquals(signedIn, status.toAuthState(previous = signedIn, storedUser = null))
+    }
+
+    @Test
+    fun signOutEndsTheSessionWhateverCameBefore() {
+        val signedIn = AuthState.SignedIn(userId = "user-1", email = null)
+
+        assertEquals(
+            AuthState.SignedOut,
+            SessionStatus.NotAuthenticated(isSignOut = true).toAuthState(previous = signedIn),
+        )
+    }
+
     private fun session(userId: String?, email: String? = null): UserSession = UserSession(
         accessToken = "access-token",
         refreshToken = "refresh-token",

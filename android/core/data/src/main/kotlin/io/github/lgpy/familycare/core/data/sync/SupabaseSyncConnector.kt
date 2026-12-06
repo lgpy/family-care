@@ -64,6 +64,14 @@ internal class SupabaseSyncConnector(
     override suspend fun uploadData(database: PowerSyncDatabase) {
         while (true) {
             val transaction = database.getNextCrudTransaction() ?: return
+            // Without an access token in memory (the session is still loading,
+            // or a refresh failed) supabase-kt sends the request with the
+            // publishable key alone. The server would refuse that anonymous
+            // write by policy, and the queue would read the refusal as permanent
+            // and drop the change. Throwing leaves it queued for the next retry.
+            check(supabase.auth.currentAccessTokenOrNull() != null) {
+                "No session token yet; the upload is retried"
+            }
             uploadTransaction(
                 // Only the tables this app may write are sent; anything else in
                 // the transaction (a local-only table, a stray memberships write,
