@@ -22,7 +22,16 @@ object SupabaseClientFactory {
             supabaseUrl = supabaseUrl,
             supabaseKey = publishableKey,
         ) {
-            install(Auth)
+            install(Auth) {
+                // By default supabase-kt drops the session from memory (status
+                // back to Initializing) and stops refreshing it whenever the app
+                // leaves the foreground. This app does its most important work
+                // there: alarms are rescheduled, reminders are posted and
+                // "Given ✓" is written and uploaded with no screen open. The
+                // session is still loaded from storage at start and refreshed by
+                // the library; only the foreground/background switch is off.
+                enableLifecycleCallbacks = false
+            }
             // Installed so sync uploads and the core repositories can use this
             // client instead of building a second one.
             install(Postgrest)

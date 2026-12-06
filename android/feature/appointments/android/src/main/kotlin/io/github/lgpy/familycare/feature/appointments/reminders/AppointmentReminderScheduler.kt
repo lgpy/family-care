@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.auth.settledState
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
@@ -25,6 +26,7 @@ import io.github.lgpy.familycare.feature.appointments.domain.AppointmentReminder
 import io.github.lgpy.familycare.feature.appointments.ui.formatAppointmentTime
 import io.github.lgpy.familycare.feature.appointments.ui.labelRes
 import java.time.Instant
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
@@ -45,6 +47,10 @@ import kotlinx.coroutines.flow.first
  *
  * **Signed out, or no circle/role**: the plan is null and everything is
  * cancelled. A receiver must never crash in that state.
+ *
+ * **Not known yet**: when the stored session has not been read (a process that
+ * has just started) or the local data cannot be read, the pass changes nothing.
+ * Only a session that has really ended cancels alarms.
  *
  * **Exactness**: [AlarmManager.setAlarmClock] is used when
  * `canScheduleExactAlarms()` allows it (D25: `USE_EXACT_ALARM`, granted at
@@ -73,7 +79,7 @@ class AppointmentReminderScheduler(
      * cannot see.
      */
     suspend fun currentPlan(): List<AppointmentReminder>? {
-        val inputs = loadInputs() ?: return null
+        val inputs = loadInputs(authRepository.settledState()) ?: return null
         return AppointmentReminderPlanning.plan(
             now = inputs.now,
             appointments = inputs.appointments,
@@ -89,8 +95,7 @@ class AppointmentReminderScheduler(
         val appointments: List<io.github.lgpy.familycare.feature.appointments.domain.Appointment>,
     )
 
-    private suspend fun loadInputs(): PlanInputs? {
-        val auth = authRepository.state.value
+    private suspend fun loadInputs(auth: AuthState): PlanInputs? {
         if (auth !is AuthState.SignedIn) return null
         val role = careCircleRepository.myRole.first() ?: return null
 
@@ -102,18 +107,31 @@ class AppointmentReminderScheduler(
 
     /** Recomputes the plan and rewrites the alarms and shown notifications. */
     suspend fun reschedule() {
-        // Before the fix the whole plan computation was inside runCatching:
-        // a failure there means a null plan.
-        val inputs = runCatching { loadInputs() }.getOrNull()
-        val plan = inputs?.let {
-            runCatching {
+        // The session is not known yet (a process that has just started):
+        // leave every alarm and notification as it is. The coordinator runs
+        // another pass when the state settles.
+        val auth = authRepository.settledState()
+        if (auth is AuthState.Loading) return
+
+        // A null plan means "signed out, or no role in a circle" and cancels
+        // everything. A failure to read the data or to plan is not that: the
+        // pass ends here and the alarms already set stay.
+        val inputs: PlanInputs?
+        val plan: List<AppointmentReminder>?
+        try {
+            inputs = loadInputs(auth)
+            plan = inputs?.let {
                 AppointmentReminderPlanning.plan(
                     now = it.now,
                     appointments = it.appointments,
                     myUserId = it.userId,
                     myRole = it.role,
                 )
-            }.getOrNull()
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            return
         }
         // A posted reminder stays until the appointment's start has passed. When
         // working that out fails (null) no notification is cancelled this pass,

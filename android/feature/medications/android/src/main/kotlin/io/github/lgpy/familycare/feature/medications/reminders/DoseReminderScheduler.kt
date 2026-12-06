@@ -13,6 +13,7 @@ import android.net.Uri
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.auth.settledState
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
@@ -26,6 +27,7 @@ import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.first
 
 /**
@@ -44,6 +46,12 @@ import kotlinx.coroutines.flow.first
  *
  * **Signed out, or no circle/role**: the plan is null and everything is
  * cancelled. A receiver must never crash in that state.
+ *
+ * **Not known yet**: a pass in a process that has just started may run before
+ * the stored session is read. It waits for it ([settledState]); if the session
+ * still is not known, or the local data cannot be read, the pass changes
+ * nothing. Only a session that has really ended cancels alarms: an alarm
+ * cancelled by mistake is a dose nobody is reminded of.
  *
  * **Exactness**: [AlarmManager.setAlarmClock] is used when
  * `canScheduleExactAlarms()` allows it (D25: `USE_EXACT_ALARM`, granted at
@@ -71,7 +79,7 @@ class DoseReminderScheduler(
      * cannot see.
      */
     suspend fun currentPlan(): List<ReminderGroup>? {
-        val inputs = loadInputs() ?: return null
+        val inputs = loadInputs(authRepository.settledState()) ?: return null
         return ReminderPlanning.plan(
             now = inputs.now,
             sources = inputs.sources,
@@ -92,8 +100,7 @@ class DoseReminderScheduler(
         val entries: List<io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry>,
     )
 
-    private suspend fun loadInputs(): PlanInputs? {
-        val auth = authRepository.state.value
+    private suspend fun loadInputs(auth: AuthState): PlanInputs? {
         if (auth !is AuthState.SignedIn) return null
         val role = careCircleRepository.myRole.first() ?: return null
 
@@ -122,11 +129,19 @@ class DoseReminderScheduler(
 
     /** Recomputes the plan and rewrites the alarms and shown notifications. */
     suspend fun reschedule() {
-        // As before the fix: any failure while computing the plan (loading the
-        // inputs or planning) means a null plan.
-        val inputs = runCatching { loadInputs() }.getOrNull()
-        val plan = inputs?.let {
-            runCatching {
+        // The session is not known yet: leave every alarm and notification as
+        // it is. The coordinator runs another pass when the state settles.
+        val auth = authRepository.settledState()
+        if (auth is AuthState.Loading) return
+
+        // A null plan means "signed out, or no role in a circle" and cancels
+        // everything. A failure to read the data or to plan is not that: the
+        // pass ends here and the alarms already set stay.
+        val inputs: PlanInputs?
+        val plan: List<ReminderGroup>?
+        try {
+            inputs = loadInputs(auth)
+            plan = inputs?.let {
                 ReminderPlanning.plan(
                     now = it.now,
                     sources = it.sources,
@@ -135,7 +150,11 @@ class DoseReminderScheduler(
                     myUserId = it.userId,
                     myRole = it.role,
                 )
-            }.getOrNull()
+            }
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (_: Exception) {
+            return
         }
         // Groups already due whose reminder must stand: a dose slot is still
         // unconfirmed and the patient's missed window has not ended. If working

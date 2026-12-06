@@ -14,14 +14,15 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.stateIn
 
 /**
  * Supabase Auth behind [AuthRepository].
  *
  * Session persistence and refresh are supabase-kt's defaults, which is what M1
- * needs (decision 5):
+ * needs (decision 5), except that the session is kept while the app is in the
+ * background (see [io.github.lgpy.familycare.core.data.SupabaseClientFactory]).
  *
  * TODO(T1, security-and-privacy §4): those defaults keep the session, including
  * the refresh token, in app-private storage **unencrypted** (the default
@@ -35,13 +36,43 @@ class SupabaseAuthRepository(
 
     private val auth = supabase.auth
 
-    override val state: StateFlow<AuthState> = auth.sessionStatus
-        .map { it.toAuthState(auth.currentSessionOrNull()?.user) }
-        .stateIn(
-            scope = scope,
-            started = SharingStarted.Eagerly,
-            initialValue = auth.sessionStatus.value.toAuthState(auth.currentSessionOrNull()?.user),
-        )
+    override val state: StateFlow<AuthState> = flow {
+        var previous: AuthState = AuthState.Loading
+        auth.sessionStatus.collect { status ->
+            // Only a failed refresh with nothing known yet (a start with an
+            // expired token and no network) needs the session on disk.
+            val stored = if (status is SessionStatus.RefreshFailure && previous !is AuthState.SignedIn) {
+                storedUser()
+            } else {
+                null
+            }
+            previous = status.toAuthState(previous = previous, storedUser = stored)
+            emit(previous)
+        }
+    }.stateIn(
+        scope = scope,
+        started = SharingStarted.Eagerly,
+        // A failed refresh needs the stored session, which is a suspend read:
+        // the flow above settles it a moment later.
+        initialValue = when (val status = auth.sessionStatus.value) {
+            is SessionStatus.RefreshFailure -> AuthState.Loading
+            else -> status.toAuthState()
+        },
+    )
+
+    /**
+     * The user of the session supabase-kt keeps in storage. During a refresh
+     * failure the library holds no session in memory (`currentSessionOrNull()`
+     * is null unless the status is Authenticated), but it leaves the stored one
+     * in place and keeps retrying.
+     */
+    private suspend fun storedUser(): UserInfo? = try {
+        auth.sessionManager.loadSessionOrNull()?.user
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
+        null
+    }
 
     override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String): Result<Unit> =
         runAuth {
@@ -61,19 +92,31 @@ class SupabaseAuthRepository(
 /**
  * Maps the Supabase session onto the app's own vocabulary.
  *
+ * Only [SessionStatus.NotAuthenticated] ends a session. The two "not usable
+ * right now" statuses keep a caregiver who was signed in ([previous]) signed
+ * in, because the app is offline-first (D3) and must keep working, reminders
+ * included, without a connection:
+ *
  * - a refresh failure is a network or server error while refreshing (an
- *   invalid refresh token ends in NotAuthenticated instead). The stored session
- *   is kept and supabase-kt retries, so the caregiver stays signed in: the app
- *   is offline-first (D3) and must keep working, reminders included, without
- *   a connection. [storedUser] is that stored session's user;
- * - a session without a user id cannot be attributed to a caregiver, so it is
- *   treated as signed out rather than half-signed-in.
+ *   invalid refresh token ends in NotAuthenticated instead). supabase-kt keeps
+ *   the stored session and retries. With no [previous] user (the app started
+ *   with an expired token and no network) [storedUser] is that stored
+ *   session's user;
+ * - initializing is the state at start, before the stored session is read. It
+ *   is Loading then, and never turns a signed-in caregiver back into Loading:
+ *   treating that as "not signed in" once cancelled every dose alarm.
+ *
+ * A session without a user id cannot be attributed to a caregiver, so it is
+ * treated as signed out rather than half-signed-in.
  */
-internal fun SessionStatus.toAuthState(storedUser: UserInfo? = null): AuthState = when (this) {
-    SessionStatus.Initializing -> AuthState.Loading
+internal fun SessionStatus.toAuthState(
+    previous: AuthState = AuthState.Loading,
+    storedUser: UserInfo? = null,
+): AuthState = when (this) {
+    SessionStatus.Initializing -> previous as? AuthState.SignedIn ?: AuthState.Loading
     is SessionStatus.NotAuthenticated -> AuthState.SignedOut
     is SessionStatus.Authenticated -> session.user.toAuthState()
-    is SessionStatus.RefreshFailure -> storedUser.toAuthState()
+    is SessionStatus.RefreshFailure -> previous as? AuthState.SignedIn ?: storedUser.toAuthState()
 }
 
 private fun UserInfo?.toAuthState(): AuthState {
