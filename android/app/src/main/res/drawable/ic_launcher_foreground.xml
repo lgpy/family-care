@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon's foreground: the capsule cat (docs/brand/mascot/capsule-cat.svg) as a
+     close-up, without paws and with a short tail at the seam. Same paths and colours as the
+     mascot; only the tail is drawn for the icon. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="10"
+        android:translateY="19.68"
+        android:scaleX="0.44"
+        android:scaleY="0.44">
+        <path
+            android:pathData="M146,124 C160,124 168,108 163,88"
+            android:strokeColor="#FFE6D3A6"
+            android:strokeWidth="10"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FF7CC48A"
+            android:pathData="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" />
+        <path
+            android:fillColor="#FF5B976C"
+            android:pathData="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" />
+        <path
+            android:fillColor="#FF7CC48A"
+            android:pathData="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" />
+        <path
+            android:fillColor="#FF5B976C"
+            android:pathData="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" />
+        <path
+            android:fillColor="#FF7CC48A"
+            android:pathData="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" />
+        <path
+            android:fillColor="#FFF6EBD0"
+            android:pathData="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" />
+        <path
+            android:fillColor="#0F000000"
+            android:pathData="M50,114.5 H150 V117.5 H50 Z" />
+        <path
+            android:fillColor="#99FFFFFF"
+            android:pathData="M60,140 A4,10 0 1,0 68,140 A4,10 0 1,0 60,140 Z" />
+        <group
+            android:translateX="73"
+            android:translateY="101"
+            android:scaleY="0.5417">
+            <path android:pathData="M-12,0 A12,12 0 1,0 12,0 A12,12 0 1,0 -12,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="0"
+                        android:centerY="0"
+                        android:gradientRadius="12">
+                        <item android:offset="0" android:color="#F2F2A7BD" />
+                        <item android:offset="1" android:color="#00F2A7BD" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+        <group
+            android:translateX="127"
+            android:translateY="101"
+            android:scaleY="0.5417">
+            <path android:pathData="M-12,0 A12,12 0 1,0 12,0 A12,12 0 1,0 -12,0 Z">
+                <aapt:attr name="android:fillColor">
+                    <gradient
+                        android:type="radial"
+                        android:centerX="0"
+                        android:centerY="0"
+                        android:gradientRadius="12">
+                        <item android:offset="0" android:color="#F2F2A7BD" />
+                        <item android:offset="1" android:color="#00F2A7BD" />
+                    </gradient>
+                </aapt:attr>
+            </path>
+        </group>
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M68,82 A10,10 0 1,0 88,82 A10,10 0 1,0 68,82 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M112,82 A10,10 0 1,0 132,82 A10,10 0 1,0 112,82 Z" />
+        <path
+            android:pathData="M92,96 Q96,102 100,96 Q104,102 108,96"
+            android:strokeColor="#FFFFFFFF"
+            android:strokeWidth="3.5"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+    </group>
+</vector>

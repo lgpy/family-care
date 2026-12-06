@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The launcher icon in one colour, for Android's themed icons: the launcher uses only this
+     layer's shape. Eyes, mouth and inner ears are holes; the mouth hole is the outline of the
+     mascot's mouth stroke. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:translateX="10"
+        android:translateY="19.68"
+        android:scaleX="0.44"
+        android:scaleY="0.44">
+        <path
+            android:pathData="M146,124 C160,124 168,108 163,88"
+            android:strokeColor="#FF000000"
+            android:strokeWidth="10"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" />
+        <path
+            android:fillColor="#FF000000"
+            android:fillType="evenOdd"
+            android:pathData="M50,85 A50,50 0 0 1 150,85 V135 A50,50 0 0 1 50,135 Z M68,82 A10,10 0 1,0 88,82 A10,10 0 1,0 68,82 Z M112,82 A10,10 0 1,0 132,82 A10,10 0 1,0 112,82 Z M93.46,95.03 L93.89,95.64 L94.31,96.15 L94.70,96.55 L95.05,96.85 L95.36,97.05 L95.61,97.17 L95.82,97.23 L96.00,97.25 L96.18,97.23 L96.39,97.17 L96.64,97.05 L96.95,96.85 L97.30,96.55 L97.69,96.15 L98.11,95.64 L98.54,95.03 L98.82,94.70 L99.17,94.46 L99.57,94.30 L100.00,94.25 L100.43,94.30 L100.83,94.46 L101.18,94.70 L101.46,95.03 L101.89,95.64 L102.31,96.15 L102.70,96.55 L103.05,96.85 L103.36,97.05 L103.61,97.17 L103.82,97.23 L104.00,97.25 L104.18,97.23 L104.39,97.17 L104.64,97.05 L104.95,96.85 L105.30,96.55 L105.69,96.15 L106.11,95.64 L106.54,95.03 L107.03,94.55 L107.66,94.28 L108.34,94.28 L108.97,94.54 L109.45,95.03 L109.72,95.66 L109.72,96.34 L109.46,96.97 L108.89,97.76 L108.31,98.48 L107.70,99.10 L107.05,99.65 L106.36,100.10 L105.61,100.45 L104.82,100.67 L104.00,100.75 L103.18,100.67 L102.39,100.45 L101.64,100.10 L100.95,99.65 L100.30,99.10 L100.00,98.79 L99.70,99.10 L99.05,99.65 L98.36,100.10 L97.61,100.45 L96.82,100.67 L96.00,100.75 L95.18,100.67 L94.39,100.45 L93.64,100.10 L92.95,99.65 L92.30,99.10 L91.69,98.48 L91.11,97.76 L90.54,96.97 L90.28,96.34 L90.28,95.66 L90.55,95.03 L91.03,94.54 L91.66,94.28 L92.34,94.28 L92.97,94.55 Z" />
+    </group>
+</vector>
