@@ -139,9 +139,7 @@ h2 { font-size: clamp(2rem, 1.2rem + 2.6vw, 3.4rem); line-height: 1.06; letter-s
 h3 { font-size: 1.1875rem; line-height: 1.3; letter-spacing: -.005em; }
 p { margin: 0 0 1em; }
 .lede { font-size: clamp(1.1875rem, 1.05rem + .5vw, 1.4375rem); line-height: 1.5; color: var(--on-surface); max-width: 33em; }
-.body { max-width: 34em; color: var(--on-sv); }
-.body strong, .lede strong { color: var(--on-surface); }
-.ui-word { font-weight: 700; color: var(--on-surface); white-space: nowrap; }
+.lede strong { color: var(--on-surface); }
 
 /* Hero */
 .hero .wrap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .85fr); gap: 48px 72px; align-items: center; padding-block: clamp(48px, 7vw, 96px) clamp(56px, 7vw, 104px); }
@@ -158,15 +156,6 @@ p { margin: 0 0 1em; }
 .cta svg { width: 20px; height: 20px; fill: currentColor; flex: none; }
 .small-print { font-size: .9375rem; color: var(--on-sv); margin: 0; max-width: 36em; }
 
-/* Contents */
-.contents { border-top: 1px solid var(--outline-v); border-bottom: 1px solid var(--outline-v); }
-.contents .wrap { padding-block: 28px; display: grid; grid-template-columns: minmax(0, 12em) minmax(0, 1fr); gap: 16px 40px; align-items: start; }
-.contents h2 { font-size: .875rem; letter-spacing: .12em; text-transform: uppercase; color: var(--on-sv); margin: 12px 0 0; }
-.contents ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 28px; }
-.contents a { display: flex; gap: 12px; align-items: baseline; min-height: 44px; padding: 10px 0; text-decoration: none; color: var(--on-surface); font-weight: 600; line-height: 1.3; border-bottom: 1px solid transparent; }
-.contents a:hover { border-bottom-color: var(--outline); }
-.contents a span:first-child { color: var(--primary); font-weight: 700; font-size: .9375rem; flex: none; }
-
 /* Story sections */
 .story { border-bottom: 1px solid var(--outline-v); }
 .story > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 48px 80px; align-items: center; padding-block: clamp(64px, 8vw, 120px); }
@@ -179,10 +168,6 @@ figure { margin: 0; }
 .plate > .app { width: 100%; max-width: 384px; }
 figcaption { font-size: .9375rem; color: var(--on-sv); margin-top: 14px; line-height: 1.5; max-width: 30em; }
 figcaption::before { content: ""; display: inline-block; width: 18px; height: 1px; background: var(--outline); vertical-align: middle; margin-right: 10px; }
-.morning { list-style: none; margin: 28px 0 0; padding: 0; max-width: 32em; }
-.morning li { display: grid; grid-template-columns: 4.2em minmax(0, 1fr); gap: 16px; padding: 12px 0; border-top: 1px solid var(--outline-v); color: var(--on-sv); font-size: 1.0625rem; line-height: 1.5; }
-.morning li:last-child { border-bottom: 1px solid var(--outline-v); }
-.morning time { font-weight: 700; color: var(--on-surface); font-size: 1.1875rem; letter-spacing: -.02em; line-height: 1.35; }
 
 /* Privacy */
 .privacy > .wrap { display: block; }
@@ -192,7 +177,6 @@ figcaption::before { content: ""; display: inline-block; width: 18px; height: 1p
 .principles li { border-top: 1px solid var(--outline-v); padding: 22px 0 30px; }
 .principles h3 { margin-bottom: 8px; }
 .principles p { color: var(--on-sv); margin: 0; font-size: 1.0625rem; }
-.privacy-fig { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px 80px; margin-top: 40px; align-items: center; }
 
 /* Colophon */
 .colophon > .wrap { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px 80px; padding-block: clamp(64px, 8vw, 120px); align-items: start; }
@@ -321,17 +305,6 @@ footer a { display: inline-flex; align-items: center; min-height: 44px; }
 .missed-card .acts { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
 .missed-card .acts .btn { flex: 1 1 8em; }
 
-.lock { background: var(--c-highest); border-radius: 30px; padding: 26px 16px 20px; }
-.lock .clock { text-align: center; font-size: 56px; font-weight: 600; letter-spacing: -.03em; line-height: 1; }
-.lock .date { text-align: center; font-size: 14px; color: var(--on-sv); margin: 8px 0 22px; }
-.notif { background: var(--surface); border-radius: 22px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; margin-top: 8px; }
-.notif .nic { width: 32px; height: 32px; border-radius: 50%; background: var(--pc); color: var(--on-pc); display: grid; place-items: center; flex: none; }
-.notif .nic svg { width: 18px; height: 18px; fill: currentColor; }
-.notif .tx { flex: 1; min-width: 0; }
-.notif .app-n { font-size: 12px; color: var(--on-sv); display: flex; gap: 6px; }
-.notif b { display: block; font-size: 15px; margin-top: 2px; }
-
-
 /* ---------- Merge additions ---------- */
 [hidden] { display: none !important; }
 .nav-primary { display: flex; flex-wrap: wrap; gap: 4px 6px; }
@@ -351,49 +324,7 @@ button.btn { cursor: pointer; }
 .attn button.btn:focus-visible { outline-color: var(--on-attn-c); }
 .attn .row[hidden] + .row { border-top: 0; }
 
-/* Section 01: pill amounts */
-.pill-strip { grid-column: 1 / -1; order: 3; border-top: 1px solid var(--outline-v); padding-top: 36px; }
-.pill-strip h3, .esc-flow h3 { font-size: 1.5rem; margin-bottom: 8px; }
-.pill-strip > p, .esc-flow > p { max-width: 40em; color: var(--on-sv); margin-bottom: 0; }
-.amts { list-style: none; margin: 24px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 32px; }
-.amts li { display: flex; align-items: center; gap: 16px; background: var(--c-low); border-radius: 20px; padding: 14px 18px; }
-.amts .pr { display: flex; align-items: center; gap: 2px; flex: none; background: var(--c-high); border-radius: 14px; padding: 6px; }
-.amts .pr svg, .amts .pa { width: 40px; height: 40px; }
-.amts .pa { position: relative; display: block; }
-.amts .pa svg { position: absolute; inset: 0; }
-.amts .gh { opacity: .5; }
-.amts .n { white-space: nowrap; font-size: 2rem; font-weight: 700; letter-spacing: -.02em; line-height: 1; min-width: 1.1em; }
-.amts .d { display: block; font-size: .9375rem; color: var(--on-sv); line-height: 1.35; min-width: 0; }
-.amts .d b { display: block; color: var(--on-surface); }
-
-/* Section 02: escalation panels */
-.esc-flow { grid-column: 1 / -1; order: 3; border-top: 1px solid var(--outline-v); padding-top: 36px; }
-.esc-panels { margin: 28px 0 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
-.esc-panels figure { background: var(--c-low); border-radius: 28px; padding: 20px; height: 100%; display: flex; flex-direction: column; }
-.esc-panels .lbl { font-size: .875rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--on-sv); margin: 0 0 14px; }
-.esc-panels .lock { padding: 16px; border-radius: 24px; }
-.esc-panels .notif { margin-top: 0; }
-.dlg { background: var(--surface); border: 1px solid var(--outline-v); border-radius: 24px; padding: 20px; }
-.dlg b { display: block; font-size: 19px; margin-bottom: 8px; }
-.dlg p { margin: 0 0 16px; font-size: 15px; line-height: 1.4; color: var(--on-sv); }
-.dlg .da { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
-.dlg .da span { font-weight: 700; color: var(--primary); padding: 8px 12px; }
-.esc-panels figcaption { margin-top: auto; padding-top: 12px; }
 .attn button.btn { min-height: 44px; }
-
-/* Section 08: reliability checklist */
-.reliable { margin-top: 32px; border: 1px solid var(--outline-v); border-radius: 24px; padding: 22px 24px; max-width: 34em; }
-.reliable h3 { margin-bottom: 8px; }
-.reliable p { color: var(--on-sv); font-size: 1.0625rem; margin-bottom: 14px; }
-.reliable ul { list-style: none; margin: 0; padding: 0; }
-.reliable li { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--outline-v); font-weight: 600; }
-.reliable li svg { width: 22px; height: 22px; fill: var(--on-sv); flex: none; }
-
-/* Privacy: wide item and honest limit */
-.principles li.wide { grid-column: 1 / -1; }
-.principles li.wide p { max-width: 44em; }
-.aside p { margin: 0 0 .7em; }
-.aside p:last-child { margin-bottom: 0; }
 
 /* Profile tab row scrolls instead of breaking words */
 .tabs { overflow-x: auto; scrollbar-width: thin; }
@@ -401,30 +332,24 @@ button.btn { cursor: pointer; }
 
 /* ---------- Responsive ---------- */
 @media (max-width: 1040px) {
-  .esc-panels { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .amts { grid-template-columns: minmax(0, 1fr); }
-  .contents ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .nav-primary { display: none; }
 }
 @media (max-width: 880px) {
-  .hero .wrap, .story > .wrap, .privacy .head, .privacy-fig, .colophon > .wrap, .contents .wrap { grid-template-columns: minmax(0, 1fr); }
+  .hero .wrap, .story > .wrap, .privacy .head, .colophon > .wrap { grid-template-columns: minmax(0, 1fr); }
   .story.flip .text, .story.flip figure { order: 0; }
   .story > .wrap { gap: 40px; }
-  .contents h2 { margin: 0; }
 }
 @media (max-width: 560px) {
   .facts li { grid-template-columns: minmax(0, 1fr); }
-  .contents ol { grid-template-columns: minmax(0, 1fr); }
   .principles { grid-template-columns: minmax(0, 1fr); }
   .spec { grid-template-columns: minmax(0, 1fr); }
   .spec dt { border-bottom: 0; padding-bottom: 0; }
   .spec dd { padding-top: 4px; }
   .plate { border-radius: 24px; padding: 12px; }
   .cta { width: 100%; }
-  .esc-panels { grid-template-columns: minmax(0, 1fr); }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
@@ -468,6 +393,16 @@ section[id], main[id] { scroll-margin-top: 76px; }
 footer .wrap { align-items: center; }
 footer .cat { width: 96px; height: 96px; flex: none; }
 footer .sign { display: flex; align-items: center; gap: 16px; }
+
+/* ---------- Short page: one line per fact, one sentence per feature ---------- */
+.facts li { display: flex; align-items: center; gap: 12px; }
+.facts svg { width: 22px; height: 22px; fill: var(--primary); flex: none; }
+.story .text .lede { margin-bottom: 0; }
+.privacy .head { display: block; margin-bottom: 40px; }
+.privacy .head h2 { max-width: 16em; }
+.principles li { padding-bottom: 26px; }
+.aside.limit { margin-top: 12px; max-width: 40em; }
+.colophon .lede { margin-bottom: 0; }
 </style>
 </head>
 <body>
@@ -573,15 +508,12 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="en">A private Android app for family caregivers</span><span class="pt" lang="pt-PT">Uma app Android privada para quem cuida da família</span></p>
       <h1 id="hero-title"><span class="en">The family’s care, shared in one calm place.</span><span class="pt" lang="pt-PT">Os cuidados da família, partilhados num só lugar tranquilo.</span></h1>
-      <p class="lede en">Family Care helps the people who look after their relatives share the work: medicines and their reminders, appointments, stock and allergies, for several people at once. The relatives themselves need no account.</p>
-      <p class="lede pt" lang="pt-PT">A Family Care ajuda quem cuida dos seus familiares a partilhar o trabalho: medicamentos e os seus lembretes, consultas, stock e alergias, de várias pessoas ao mesmo tempo. Os próprios familiares não precisam de conta.</p>
+      <p class="lede en">Medicines, reminders, appointments, stock and allergies for the relatives you look after, shared between everyone who helps.</p>
+      <p class="lede pt" lang="pt-PT">Medicamentos, lembretes, consultas, stock e alergias dos familiares de quem cuida, partilhados entre todos os que ajudam.</p>
       <ul class="facts">
-        <li><b><span class="en">Reminders reach the right person</span><span class="pt" lang="pt-PT">Os lembretes chegam à pessoa certa</span></b>
-            <span><span class="en">One caregiver is reminded first. If the dose isn’t confirmed, the others are alerted.</span><span class="pt" lang="pt-PT">Um cuidador é lembrado primeiro. Se a toma não for confirmada, os outros são avisados.</span></span></li>
-        <li><b><span class="en">Works without a connection</span><span class="pt" lang="pt-PT">Funciona sem ligação</span></b>
-            <span><span class="en">Reminders are alarms on the phone, and everything stays on it to read offline.</span><span class="pt" lang="pt-PT">Os lembretes são alarmes no telemóvel, e tudo fica lá para consultar sem internet.</span></span></li>
-        <li><b><span class="en">Private to your family</span><span class="pt" lang="pt-PT">Privada para a sua família</span></b>
-            <span><span class="en">Shared only inside your family circle. No analytics, no tracking.</span><span class="pt" lang="pt-PT">Partilhada só dentro do círculo familiar. Sem estatísticas de utilização nem rastreio.</span></span></li>
+        <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><b><span class="en">Reminders reach the right person</span><span class="pt" lang="pt-PT">Os lembretes chegam à pessoa certa</span></b></li>
+        <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><b><span class="en">Works without a connection</span><span class="pt" lang="pt-PT">Funciona sem ligação</span></b></li>
+        <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><b><span class="en">Private to your family</span><span class="pt" lang="pt-PT">Privada para a sua família</span></b></li>
       </ul>
       <div class="ctas">
         <a class="cta primary" href="#doses"><span class="en">See how a day looks</span><span class="pt" lang="pt-PT">Ver como é um dia</span><svg aria-hidden="true"><use href="#i-chevron_right"/></svg></a>
@@ -666,7 +598,7 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
           <div><span class="pillx"><svg class="ic"><use href="#i-menu"/></svg></span><span class="en">More</span><span class="pt" lang="pt-PT">Mais</span></div>
         </div>
       </div>
-      <figcaption><span class="en">Today, at 09:12 on a Thursday. Amber marks what needs doing; doses already given turn grey, never green.</span><span class="pt" lang="pt-PT">O ecrã Hoje, às 09:12 de uma quinta-feira. O âmbar marca o que é preciso fazer; as tomas já dadas ficam a cinzento, nunca a verde.</span></figcaption>
+      <figcaption><span class="en">Today, at 09:12. Amber marks what needs doing.</span><span class="pt" lang="pt-PT">O ecrã Hoje, às 09:12. O âmbar marca o que é preciso fazer.</span></figcaption>
       <div class="demo-ui" data-demo-ui>
         <p class="demo-hint" data-demo-hint><span class="en">Try it: tap “Give all 4” on the phone.</span><span class="pt" lang="pt-PT">Experimente: toque em «Dar todos 4» no telemóvel.</span></p>
         <button type="button" class="tbtn" data-demo-reset hidden><span class="en">Reset</span><span class="pt" lang="pt-PT">Repor</span></button>
@@ -676,35 +608,14 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
   </div>
 </section>
 
-<!-- ============ CONTENTS ============ -->
-<nav class="contents" aria-labelledby="contents-title">
-  <div class="wrap">
-    <h2 id="contents-title"><span class="en">In this issue</span><span class="pt" lang="pt-PT">Nesta edição</span></h2>
-    <ol>
-      <li><a href="#doses"><span>01</span><span><span class="en">One tap for the whole time</span><span class="pt" lang="pt-PT">Um toque para toda a toma</span></span></a></li>
-      <li><a href="#escalation"><span>02</span><span><span class="en">When nobody confirms</span><span class="pt" lang="pt-PT">Quando ninguém confirma</span></span></a></li>
-      <li><a href="#missed"><span>03</span><span><span class="en">Missed doses</span><span class="pt" lang="pt-PT">Tomas em falta</span></span></a></li>
-      <li><a href="#stock"><span>04</span><span><span class="en">Stock and shopping</span><span class="pt" lang="pt-PT">Stock e compras</span></span></a></li>
-      <li><a href="#appointments"><span>05</span><span><span class="en">Appointments</span><span class="pt" lang="pt-PT">Consultas</span></span></a></li>
-      <li><a href="#allergies"><span>06</span><span><span class="en">Allergies in sight</span><span class="pt" lang="pt-PT">Alergias à vista</span></span></a></li>
-      <li><a href="#privacy"><span>07</span><span><span class="en">Privacy</span><span class="pt" lang="pt-PT">Privacidade</span></span></a></li>
-      <li><a href="#colophon"><span>08</span><span><span class="en">How it’s installed</span><span class="pt" lang="pt-PT">Como se instala</span></span></a></li>
-    </ol>
-  </div>
-</nav>
-
 <!-- ============ 01 DOSES ============ -->
 <section class="story" id="doses" aria-labelledby="doses-title">
   <div class="wrap">
     <div class="text">
       <p class="kicker"><span class="num">01</span><span class="en">Doses</span><span class="pt" lang="pt-PT">Tomas</span></p>
       <h2 id="doses-title"><span class="en">One tap for everything due at 13:00.</span><span class="pt" lang="pt-PT">Um toque para tudo o que é às 13:00.</span></h2>
-      <p class="lede en">When a time comes round, the reminder already carries <span class="ui-word">Given ✓</span> and <span class="ui-word">Snooze 15 min</span>, so you can answer it without opening the app.</p>
-      <p class="lede pt" lang="pt-PT">Quando chega a hora, o lembrete já traz <span class="ui-word">Dada ✓</span> e <span class="ui-word">Adiar 15 min</span>, para responder sem abrir a app.</p>
-      <p class="body en">In the app, <strong>Give all</strong> confirms every medicine of that person’s time in one tap. If a pill was refused, open the time and untick it; you can also record that someone else gave the dose.</p>
-      <p class="body pt" lang="pt-PT">Na app, <strong>Dar todos</strong> confirma num só toque todos os medicamentos dessa pessoa a essa hora. Se um comprimido foi recusado, abra a toma dessa hora e desmarque-o; também pode registar que foi outra pessoa a dar a toma.</p>
-      <p class="aside en"><b>Two people, one dose?</b> Before saving, the app checks: “Already given by Mom at 08:04. Did you give another one?”</p>
-      <p class="aside pt" lang="pt-PT"><b>Duas pessoas, a mesma toma?</b> Antes de guardar, a app verifica: «Já foi dada pela Mãe às 08:04. Deu outra?»</p>
+      <p class="lede en"><strong>Give all</strong> confirms every medicine due at that time. Untick any pill that was refused.</p>
+      <p class="lede pt" lang="pt-PT"><strong>Dar todos</strong> confirma todos os medicamentos dessa hora. Desmarque o comprimido que foi recusado.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -725,17 +636,7 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
         <div class="chips"><span class="chip"><svg class="ic s" aria-hidden="true"><use href="#i-person"/></svg><span class="en">Given by me</span><span class="pt" lang="pt-PT">Dada por mim</span></span><span class="chip"><svg class="ic s" aria-hidden="true"><use href="#i-schedule"/></svg><span class="en">At 13:02</span><span class="pt" lang="pt-PT">Às 13:02</span></span></div>
         <div style="margin-top:14px"><span class="btn filled block"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span class="en">Give 2 · skip 1</span><span class="pt" lang="pt-PT">Dar 2 · não dar 1</span></span></div>
       </div></div>
-      <figcaption><span class="en">The Give screen. Each medicine is drawn as its own pill, to match against the box.</span><span class="pt" lang="pt-PT">O ecrã de dar a toma. Cada medicamento aparece desenhado como o seu comprimido, para comparar com a caixa.</span></figcaption>
     </figure>
-    <div class="pill-strip">
-      <h3><span class="en">Pills drawn as they look in the box</span><span class="pt" lang="pt-PT">Comprimidos desenhados como são na caixa</span></h3>
-      <p><span class="en">Each medicine gets its own picture: shape, one or two colours, a score line, a size. A dose is then drawn as the pills it is, so one and a quarter shows as one pill and a quarter. Above six whole pills the number stays as text.</span><span class="pt" lang="pt-PT">Cada medicamento tem o seu desenho: forma, uma ou duas cores, ranhura, tamanho. Cada toma é desenhada com os comprimidos que a compõem, por isso um e um quarto aparece como um comprimido e um quarto. Acima de seis comprimidos inteiros fica só o número.</span></p>
-      <ul class="amts">
-        <li><span class="pr"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-round"/></svg><span class="pa"><svg class="gh" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-round"/></svg><svg viewBox="0 0 40 40" style="clip-path:inset(65% 0 0 0)" aria-hidden="true" focusable="false"><use href="#p-round"/></svg></span></span><span class="n">1¼</span><span class="d"><b>Losartan 50 mg</b><span class="en">one and a quarter tablets</span><span class="pt" lang="pt-PT">um comprimido e um quarto</span></span></li>
-        <li><span class="pr"><span class="pa"><svg class="gh" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-oblong"/></svg><svg viewBox="0 0 40 40" style="clip-path:inset(50% 0 0 0)" aria-hidden="true" focusable="false"><use href="#p-oblong"/></svg></span></span><span class="n">½</span><span class="d"><b><span class="en">Metformin 850 mg</span><span class="pt" lang="pt-PT">Metformina 850 mg</span></b><span class="en">half a tablet</span><span class="pt" lang="pt-PT">meio comprimido</span></span></li>
-        <li><span class="pr"><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-small"/></svg><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-small"/></svg><svg viewBox="0 0 40 40" aria-hidden="true" focusable="false"><use href="#p-small"/></svg></span><span class="n">3</span><span class="d"><b>Bisoprolol 5&nbsp;mg</b><span class="en">three tablets</span><span class="pt" lang="pt-PT">três comprimidos</span></span></li>
-      </ul>
-    </div>
   </div>
 </section>
 
@@ -745,14 +646,8 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="num">02</span><span class="en">Reminders</span><span class="pt" lang="pt-PT">Lembretes</span></p>
       <h2 id="esc-title"><span class="en">If nobody confirms, the next person hears.</span><span class="pt" lang="pt-PT">Se ninguém confirmar, a pessoa seguinte é avisada.</span></h2>
-      <p class="body en">Each relative has a reminder policy. Usually one caregiver is reminded first. If the dose is still unconfirmed after the escalation delay, 30 minutes unless you change it, the other caregivers get an alert. The check runs on the server, so it works even when the first phone is switched off.</p>
-      <p class="body pt" lang="pt-PT">Cada familiar tem a sua política de lembretes. Normalmente, um cuidador é lembrado primeiro. Se a toma continuar por confirmar ao fim do atraso de escalonamento, 30 minutos salvo se o alterar, os outros cuidadores recebem um alerta. A verificação é feita no servidor, por isso funciona mesmo com o primeiro telemóvel desligado.</p>
-      <ol class="morning" aria-label="One morning" data-aria-en="One morning" data-aria-pt="Uma manhã">
-        <li><time>08:00</time><span><span class="en">Maria’s four medicines are due. Only Mom’s phone reminds her, and she is out.</span><span class="pt" lang="pt-PT">Chega a hora dos quatro medicamentos da Maria. Só o telemóvel da Mãe toca, e ela está fora.</span></span></li>
-        <li><time>08:30</time><span><span class="en">Still unconfirmed. Your phone gets “A dose needs attention”.</span><span class="pt" lang="pt-PT">Continua por confirmar. O seu telemóvel recebe «Uma toma precisa de atenção».</span></span></li>
-        <li><time>08:35</time><span><span class="en">You give three; Maria refuses one. The stock goes down by three.</span><span class="pt" lang="pt-PT">Dá três; a Maria recusa um. O stock desce três unidades.</span></span></li>
-        <li><time>09:10</time><span><span class="en">Mom opens the app. Her reminder is gone, and Today shows who gave the dose and when.</span><span class="pt" lang="pt-PT">A Mãe abre a app. O lembrete já desapareceu, e o Hoje mostra quem deu a toma e a que horas.</span></span></li>
-      </ol>
+      <p class="lede en">One caregiver is reminded first. If the dose is still unconfirmed after 30 minutes, the others get an alert.</p>
+      <p class="lede pt" lang="pt-PT">Um cuidador é lembrado primeiro. Se a toma continuar por confirmar ao fim de 30 minutos, os outros recebem um alerta.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -774,13 +669,7 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
           </div>
         </div>
       </div></div>
-      <figcaption><span class="en">Today’s attention card, and the per-person setting behind it.</span><span class="pt" lang="pt-PT">O cartão de atenção do Hoje e a definição, pessoa a pessoa, que está por trás dele.</span></figcaption>
     </figure>
-    <div class="esc-flow">
-      <h3><span class="en">What each phone shows</span><span class="pt" lang="pt-PT">O que mostra cada telemóvel</span></h3>
-      <p><span class="en">Mom’s reminder at 08:00, your alert at 08:30, and the check that stops a dose being recorded twice.</span><span class="pt" lang="pt-PT">O lembrete da Mãe às 08:00, o seu alerta às 08:30, e a verificação que impede que uma toma seja registada duas vezes.</span></p>
-      <ul class="esc-panels"><li><figure><p class="lbl"><span class="en">Mom’s phone · 08:00</span><span class="pt" lang="pt-PT">Telemóvel da Mãe · 08:00</span></p><div class="app"><div class="lock"><div class="notif"><span class="nic" aria-hidden="true"><svg><use href="#i-medication_fill1"/></svg></span><div class="tx"><div class="app-n">Family Care · 08:00</div><b><span class="en">A dose is due</span><span class="pt" lang="pt-PT">Há uma toma para dar</span></b></div></div></div></div><figcaption><span class="en">Her reminder. Nothing says who or what, and she is out.</span><span class="pt" lang="pt-PT">O lembrete dela: não diz quem nem o quê, e ela está fora.</span></figcaption></figure></li><li><figure><p class="lbl"><span class="en">Your phone · 08:30</span><span class="pt" lang="pt-PT">O seu telemóvel · 08:30</span></p><div class="app"><div class="lock"><div class="notif"><span class="nic" aria-hidden="true"><svg><use href="#i-notifications_active"/></svg></span><div class="tx"><div class="app-n">Family Care · 08:30</div><b><span class="en">A dose needs attention</span><span class="pt" lang="pt-PT">Uma toma precisa de atenção</span></b></div></div></div><div class="attn" style="margin-top:12px"><div class="row"><span class="aic" aria-hidden="true"><svg class="ic"><use href="#i-medication_fill1"/></svg></span><div class="tx"><b><span class="en">Maria’s 08:00 not confirmed</span><span class="pt" lang="pt-PT">Maria às 08:00 por confirmar</span></b><small><span class="en">4 medicines</span><span class="pt" lang="pt-PT">4 medicamentos</span></small></div><span class="btn sm attn-b"><span class="en">Give all 4</span><span class="pt" lang="pt-PT">Dar todos 4</span></span></div></div></div><figcaption><span class="en">The alert, then Today on opening.</span><span class="pt" lang="pt-PT">O alerta e, ao abrir, o Hoje.</span></figcaption></figure></li><li><figure><p class="lbl"><span class="en">Your phone · 08:06</span><span class="pt" lang="pt-PT">O seu telemóvel · 08:06</span></p><div class="app"><div class="dlg" role="group" aria-label="Double-dose check" data-aria-en="Double-dose check" data-aria-pt="Verificação de toma repetida"><b><span class="en">Already given</span><span class="pt" lang="pt-PT">Já foi dada</span></b><p><span class="en">Already given by Mom at 08:04. Did you give another one?</span><span class="pt" lang="pt-PT">Já foi dada pela Mãe às 08:04. Deu outra?</span></p><div class="da" aria-hidden="true"><span><span class="en">Cancel</span><span class="pt" lang="pt-PT">Cancelar</span></span><span><span class="en">Give anyway</span><span class="pt" lang="pt-PT">Dar mesmo assim</span></span></div></div></div><figcaption><span class="en">António’s 08:00: Mom had already given it, so the app asks first.</span><span class="pt" lang="pt-PT">A toma das 08:00 do António: a Mãe já a tinha dado, por isso a app pergunta primeiro.</span></figcaption></figure></li></ul>
-    </div>
   </div>
 </section>
 
@@ -790,10 +679,8 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="num">03</span><span class="en">Missed doses</span><span class="pt" lang="pt-PT">Tomas em falta</span></p>
       <h2 id="missed-title"><span class="en">A forgotten tick isn’t lost.</span><span class="pt" lang="pt-PT">Um registo esquecido não se perde.</span></h2>
-      <p class="body en">Doses from the last 7 days that nobody recorded wait in one list, reached from a single row on Today. Mark each one <strong>It was given</strong> or <strong>Not given</strong>.</p>
-      <p class="body pt" lang="pt-PT">As tomas dos últimos 7 dias que ninguém registou ficam à espera numa só lista, a que se chega por uma linha no Hoje. Marque cada uma como <strong>Foi dada</strong> ou <strong>Não foi dada</strong>.</p>
-      <p class="body en">A dose marked as given is saved at its scheduled time unless you pick another, so a box you have counted since is not counted down twice.</p>
-      <p class="body pt" lang="pt-PT">Uma toma marcada como dada fica registada à hora prevista, a menos que escolha outra, para que uma caixa contada entretanto não seja descontada duas vezes.</p>
+      <p class="lede en">Doses nobody recorded in the last 7 days wait in one list. Mark each one <strong>It was given</strong> or <strong>Not given</strong>.</p>
+      <p class="lede pt" lang="pt-PT">As tomas que ninguém registou nos últimos 7 dias ficam numa só lista. Marque cada uma como <strong>Foi dada</strong> ou <strong>Não foi dada</strong>.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -823,7 +710,6 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
           </div></div>
         </div>
       </div></div>
-      <figcaption><span class="en">Missed doses: the last 7 days, newest first.</span><span class="pt" lang="pt-PT">Tomas em falta: os últimos 7 dias, dos mais recentes para os mais antigos.</span></figcaption>
     </figure>
   </div>
 </section>
@@ -834,10 +720,8 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="num">04</span><span class="en">Stock and shopping</span><span class="pt" lang="pt-PT">Stock e compras</span></p>
       <h2 id="stock-title"><span class="en">Count the box once. It counts down from there.</span><span class="pt" lang="pt-PT">Conte a caixa uma vez. A partir daí, desconta sozinha.</span></h2>
-      <p class="body en">Every dose given takes its share, and each medicine shows about how many days are left. When one reaches its warning point, 7 days unless you change it, it appears on Today and on the shopping list.</p>
-      <p class="body pt" lang="pt-PT">Cada toma dada desconta a sua parte, e cada medicamento mostra, aproximadamente, quantos dias faltam. Quando um chega ao limite de stock, 7 dias salvo se o alterar, aparece no Hoje e na lista de compras.</p>
-      <p class="body en">If the prescription is missing or has expired, it waits under <strong>Ask for a prescription first</strong>. Tick it when you buy it, say how many, and the stock is topped up.</p>
-      <p class="body pt" lang="pt-PT">Se a receita faltar ou tiver expirado, fica em <strong>Peça primeiro uma receita</strong>. Quando comprar o medicamento, marque-o, indique quantas unidades comprou e o stock é reposto.</p>
+      <p class="lede en">Every dose given counts the box down. When about 7 days are left, the medicine shows on Today and on the shopping list.</p>
+      <p class="lede pt" lang="pt-PT">Cada toma dada desconta da caixa. Quando restam cerca de 7 dias, o medicamento aparece em Hoje e na lista de compras.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -859,7 +743,6 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
               <div class="shop-actions"><span class="btn sm tonal"><svg class="ic" aria-hidden="true"><use href="#i-add_shopping_cart"/></svg><span class="en">Bought</span><span class="pt" lang="pt-PT">Comprado</span></span></div></div></div>
         </div>
       </div></div>
-      <figcaption><span class="en">The shopping list, grouped by what to do first.</span><span class="pt" lang="pt-PT">A lista de compras, agrupada pelo que é preciso fazer primeiro.</span></figcaption>
     </figure>
   </div>
 </section>
@@ -870,10 +753,8 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="num">05</span><span class="en">Appointments</span><span class="pt" lang="pt-PT">Consultas</span></p>
       <h2 id="appt-title"><span class="en">Every appointment, and what to bring.</span><span class="pt" lang="pt-PT">Todas as consultas, e o que levar.</span></h2>
-      <p class="body en">The Agenda lists everyone’s appointments together, or one person’s at a time, with the place and how to prepare: fasting, results to bring, the SNS card.</p>
-      <p class="body pt" lang="pt-PT">A Agenda junta as consultas de todos, ou mostra as de uma pessoa de cada vez, com o local e a preparação: jejum, resultados a levar, o cartão SNS.</p>
-      <p class="body en">A reminder comes at 20:00 the evening before and again an hour before, on the phone of whoever is going with them, or on every caregiver’s phone if nobody is set.</p>
-      <p class="body pt" lang="pt-PT">Chega um lembrete às 20:00 da véspera e outro uma hora antes, no telemóvel de quem vai acompanhar ou, se ninguém estiver indicado, no de todos os cuidadores.</p>
+      <p class="lede en">Everyone’s appointments in one list, with the place and what to bring. A reminder comes the evening before and an hour before.</p>
+      <p class="lede pt" lang="pt-PT">As consultas de todos numa só lista, com o local e o que levar. Chega um lembrete na véspera à noite e outro uma hora antes.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -904,7 +785,6 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
           </div>
         </div>
       </div></div>
-      <figcaption><span class="en">The Agenda, for everyone or one person at a time.</span><span class="pt" lang="pt-PT">A Agenda, para todos ou uma pessoa de cada vez.</span></figcaption>
     </figure>
   </div>
 </section>
@@ -915,10 +795,8 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div class="text">
       <p class="kicker"><span class="num">06</span><span class="en">Patient information</span><span class="pt" lang="pt-PT">Informação da pessoa</span></p>
       <h2 id="allergy-title"><span class="en">Allergies stay in sight.</span><span class="pt" lang="pt-PT">As alergias ficam sempre à vista.</span></h2>
-      <p class="body en">On each person’s profile, allergies sit in a red banner above everything else, never cut short. Red is how allergies are marked: a missed or overdue dose is never red.</p>
-      <p class="body pt" lang="pt-PT">No perfil de cada pessoa, as alergias aparecem numa faixa vermelha por cima de tudo, nunca cortadas. O vermelho é a cor das alergias: uma toma em falta ou atrasada nunca aparece a vermelho.</p>
-      <p class="body en">Conditions, the SNS number, the family doctor and emergency contacts are a tab away, with a tap to call.</p>
-      <p class="body pt" lang="pt-PT">As doenças, o número de utente, o médico de família e os contactos de emergência estão no separador ao lado, com um toque para ligar.</p>
+      <p class="lede en">Allergies sit in a red banner at the top of each person’s profile, never cut short.</p>
+      <p class="lede pt" lang="pt-PT">As alergias aparecem numa faixa vermelha no topo do perfil de cada pessoa, nunca cortadas.</p>
     </div>
     <figure>
       <div class="plate"><div class="app">
@@ -937,7 +815,6 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
           <div class="li"><span class="tile" aria-hidden="true"><svg class="ic"><use href="#i-stethoscope"/></svg></span><div class="tx"><b><span class="en">Family doctor</span><span class="pt" lang="pt-PT">Médico de família</span></b><span><span class="en">Health centre</span><span class="pt" lang="pt-PT">Centro de saúde</span></span></div><span class="iconbtn" style="color:var(--primary)" aria-hidden="true"><svg class="ic"><use href="#i-call"/></svg></span></div>
         </div>
       </div></div>
-      <figcaption><span class="en">A profile. Allergies get the red banner.</span><span class="pt" lang="pt-PT">Um perfil. As alergias ficam na faixa vermelha.</span></figcaption>
     </figure>
   </div>
 </section>
@@ -950,48 +827,22 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
         <p class="kicker"><span class="num">07</span><span class="en">Privacy</span><span class="pt" lang="pt-PT">Privacidade</span></p>
         <h2 id="privacy-title" style="margin:0"><span class="en">Private, the way health information should be.</span><span class="pt" lang="pt-PT">Privada, como deve ser a informação de saúde.</span></h2>
       </div>
-      <p class="lede en">Health data is sensitive, so protecting it was part of the design from the start, not added later. In plain terms:</p>
-      <p class="lede pt" lang="pt-PT">Os dados de saúde são sensíveis, por isso protegê-los fez parte da conceção desde o início, e não foi acrescentado depois. Em termos simples:</p>
     </div>
     <ul class="principles">
       <li><h3><span class="en">Only your circle</span><span class="pt" lang="pt-PT">Só o seu círculo</span></h3>
-        <p><span class="en">A family circle sees only its own people. Caregivers join with a one-time invite code and their Google account.</span><span class="pt" lang="pt-PT">Um círculo familiar só vê as suas pessoas. Os cuidadores entram com um código de convite de utilização única e a sua conta Google.</span></p></li>
+        <p><span class="en">Caregivers join with a one-time invite code.</span><span class="pt" lang="pt-PT">Os cuidadores entram com um código de convite de utilização única.</span></p></li>
       <li><h3><span class="en">Relatives need no account</span><span class="pt" lang="pt-PT">Os familiares não precisam de conta</span></h3>
-        <p><span class="en">The people you look after never have to install anything or sign in.</span><span class="pt" lang="pt-PT">As pessoas de quem cuida nunca têm de instalar nada nem iniciar sessão.</span></p></li>
+        <p><span class="en">Nothing to install, nothing to sign in to.</span><span class="pt" lang="pt-PT">Nada para instalar, nenhuma sessão para iniciar.</span></p></li>
       <li><h3><span class="en">Encrypted on the phone</span><span class="pt" lang="pt-PT">Cifrada no telemóvel</span></h3>
-        <p><span class="en">The app’s local database is encrypted, with its key kept in the Android Keystore.</span><span class="pt" lang="pt-PT">A base de dados local da app é cifrada, e a chave fica guardada no Android Keystore.</span></p></li>
+        <p><span class="en">The key stays in the Android Keystore.</span><span class="pt" lang="pt-PT">A chave fica guardada no Android Keystore.</span></p></li>
       <li><h3><span class="en">Quiet on the lock screen</span><span class="pt" lang="pt-PT">Discreta com o ecrã bloqueado</span></h3>
-        <p><span class="en">The app marks its reminders as private: when Android is set to hide sensitive content on the lock screen, they show only that a dose is due, not which medicine or for whom.</span><span class="pt" lang="pt-PT">A app marca os seus lembretes como privados: quando o Android está definido para ocultar conteúdo sensível no ecrã bloqueado, mostram apenas que há uma toma para dar, não qual o medicamento nem para quem.</span></p></li>
+        <p><span class="en">With sensitive content hidden, a locked phone shows only that a dose is due.</span><span class="pt" lang="pt-PT">Com o conteúdo sensível oculto, o telemóvel bloqueado mostra apenas que há uma toma para dar.</span></p></li>
       <li><h3><span class="en">No tracking</span><span class="pt" lang="pt-PT">Sem rastreio</span></h3>
-        <p><span class="en">No analytics or tracking tools. Health details are kept out of the app’s logs by design.</span><span class="pt" lang="pt-PT">Sem ferramentas de estatísticas ou de rastreio. Por conceção, os dados de saúde ficam fora dos registos técnicos da app.</span></p></li>
+        <p><span class="en">No analytics or tracking tools.</span><span class="pt" lang="pt-PT">Sem ferramentas de estatísticas ou de rastreio.</span></p></li>
       <li><h3><span class="en">The family stays in control</span><span class="pt" lang="pt-PT">A família mantém o controlo</span></h3>
-        <p><span class="en">Export a person’s data as a PDF for the doctor or as JSON, archive them, or delete them: the data is erased from the app and the server, and backups keep it until they expire, within a year. The owner can see who changed what.</span><span class="pt" lang="pt-PT">Exporte os dados de uma pessoa em PDF para o médico ou em JSON, arquive-a ou apague-a: os dados são apagados da app e do servidor, e as cópias de segurança guardam-nos até expirarem, no prazo de um ano. O proprietário do círculo pode ver quem alterou o quê.</span></p></li>
-      <li class="wide"><h3><span class="en">Backups that the app cannot delete</span><span class="pt" lang="pt-PT">Cópias de segurança que a app não consegue apagar</span></h3>
-        <p><span class="en">Every night, an encrypted copy of the whole database goes to a second provider in the EU. The app’s own accounts cannot delete it. Restores are meant to be tested every quarter.</span><span class="pt" lang="pt-PT">Todas as noites, uma cópia cifrada de toda a base de dados vai para um segundo fornecedor na UE. As contas da própria app não a conseguem apagar. Os restauros devem ser testados todos os trimestres.</span></p></li>
+        <p><span class="en">Export, archive or delete a person’s data.</span><span class="pt" lang="pt-PT">Exporte, arquive ou apague os dados de uma pessoa.</span></p></li>
     </ul>
-    <div class="privacy-fig">
-      <figure>
-        <div class="plate"><div class="app" style="max-width:360px;width:100%">
-          <div class="lock">
-            <div class="clock">08:30</div>
-            <div class="date"><span class="en">Thursday 19 November</span><span class="pt" lang="pt-PT">quinta-feira, 19 de novembro</span></div>
-            <div class="notif"><span class="nic" aria-hidden="true"><svg><use href="#i-medication_fill1"/></svg></span><div class="tx"><div class="app-n">Family Care · 08:00</div><b><span class="en">Family Care · A dose is due</span><span class="pt" lang="pt-PT">Family Care · Há uma toma para dar</span></b></div></div>
-            <div class="notif"><span class="nic" aria-hidden="true"><svg><use href="#i-notifications_active"/></svg></span><div class="tx"><div class="app-n">Family Care · 08:30</div><b><span class="en">Family Care · A dose is due</span><span class="pt" lang="pt-PT">Family Care · Há uma toma para dar</span></b></div></div>
-          </div>
-        </div></div>
-        <figcaption><span class="en">On a locked phone that hides sensitive content, nothing says who or what.</span><span class="pt" lang="pt-PT">Com o ecrã bloqueado a ocultar conteúdo sensível, nada diz quem nem o quê.</span></figcaption>
-      </figure>
-      <div>
-        <p class="body en">The dose reminder you see once the phone is unlocked names the person and the time, so you know where to go. Anyone glancing at the phone on a table does not.</p>
-        <p class="body pt" lang="pt-PT">Depois de desbloquear o telemóvel, o lembrete da toma indica a pessoa e a hora, para saber para onde ir. Quem olhar de relance para o telemóvel em cima da mesa não fica a saber.</p>
-        <div class="aside en"><p><b>An honest limit.</b> Because everything works offline, the server never sees who reads what on a phone. Changes are logged; reading is not.</p>
-          <p><b>What we will not oversell.</b> So that every caregiver sees the same thing, the data is synced through a server in the EU. It is not end-to-end encrypted.</p>
-          <p>The app also cannot enforce 2-Step Verification on your Google account. That account is the key to the data, so it is worth turning on.</p></div>
-        <div class="aside pt" lang="pt-PT"><p><b>Um limite, para sermos francos.</b> Como tudo funciona sem ligação, o servidor nunca vê quem lê o quê no telemóvel. As alterações ficam registadas; a simples leitura, não.</p>
-          <p><b>O que não vamos prometer a mais.</b> Para que todos os cuidadores vejam o mesmo, os dados são sincronizados através de um servidor na UE. Não estão cifrados de ponta a ponta.</p>
-          <p>A app também não consegue impor a verificação em dois passos na conta Google. Essa conta é a chave dos dados, por isso vale a pena ativá-la.</p></div>
-      </div>
-    </div>
+    <p class="aside limit"><span class="en"><b>An honest limit.</b> The data syncs through a server in the EU. It is not end-to-end encrypted.</span><span class="pt" lang="pt-PT"><b>Um limite, para sermos francos.</b> Os dados são sincronizados através de um servidor na UE. Não estão cifrados de ponta a ponta.</span></p>
   </div>
 </section>
 
@@ -1001,29 +852,14 @@ footer .sign { display: flex; align-items: center; gap: 16px; }
     <div>
       <p class="kicker"><span class="num">08</span><span class="en">Colophon</span><span class="pt" lang="pt-PT">Ficha técnica</span></p>
       <h2 id="colophon-title"><span class="en">Made for one family, installed by hand.</span><span class="pt" lang="pt-PT">Feita para uma família, instalada manualmente.</span></h2>
-      <p class="body en">Family Care isn’t in any app store, and there is nothing to download from this page. It is a private app, installed from a signed APK on the caregivers’ own Android phones.</p>
-      <p class="body pt" lang="pt-PT">A Family Care não está em nenhuma loja de aplicações, e não há nada para descarregar nesta página. É uma app privada, instalada a partir de um APK assinado nos próprios telemóveis Android dos cuidadores.</p>
-      <p class="body en">It is set in Atkinson Hyperlegible Next, a typeface made to be easy to read, and it grows with the phone’s font size up to 200% without cutting anything off.</p>
-      <p class="body pt" lang="pt-PT">Usa a letra Atkinson Hyperlegible Next, desenhada para ser fácil de ler, e acompanha o tamanho de letra do telemóvel até 200% sem cortar nada.</p>
-      <div class="reliable">
-        <h3><span class="en">Make reminders reliable</span><span class="pt" lang="pt-PT">Tornar os lembretes fiáveis</span></h3>
-        <p><span class="en">Some phone makers stop apps in the background. Under More, “Make reminders reliable” checks this phone and walks through the fixes, with steps for Samsung and Honor.</span><span class="pt" lang="pt-PT">Alguns fabricantes fecham aplicações em segundo plano. Em Mais, «Tornar os lembretes fiáveis» verifica este telemóvel e mostra como corrigir, com passos para Samsung e Honor.</span></p>
-        <ul>
-          <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><span><span class="en">Notifications: allowed</span><span class="pt" lang="pt-PT">Notificações: permitidas</span></span></li>
-          <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><span><span class="en">Exact alarms: allowed</span><span class="pt" lang="pt-PT">Alarmes exatos: permitidos</span></span></li>
-          <li><svg aria-hidden="true"><use href="#i-check_circle"/></svg><span><span class="en">Battery optimisation: off</span><span class="pt" lang="pt-PT">Otimização da bateria: desligada</span></span></li>
-        </ul>
-      </div>
+      <p class="lede en">Family Care isn’t in any app store. It is installed from a signed APK on the caregivers’ own Android phones.</p>
+      <p class="lede pt" lang="pt-PT">A Family Care não está em nenhuma loja de aplicações. É instalada a partir de um APK assinado nos próprios telemóveis Android dos cuidadores.</p>
     </div>
     <dl class="spec">
       <dt><span class="en">Version</span><span class="pt" lang="pt-PT">Versão</span></dt><dd>0.9.0</dd>
-      <dt><span class="en">Platform</span><span class="pt" lang="pt-PT">Plataforma</span></dt><dd><span class="en">Android only</span><span class="pt" lang="pt-PT">Apenas Android</span></dd>
-      <dt><span class="en">Languages</span><span class="pt" lang="pt-PT">Idiomas</span></dt><dd><span class="en">English and Português (Portugal), chosen in More or taken from the phone</span><span class="pt" lang="pt-PT">Português (Portugal) e English, escolhidos em Mais ou seguindo o telemóvel</span></dd>
-      <dt><span class="en">Who signs in</span><span class="pt" lang="pt-PT">Quem inicia sessão</span></dt><dd><span class="en">Caregivers, with Google. Relatives are profiles, not accounts.</span><span class="pt" lang="pt-PT">Os cuidadores, com a conta Google. Os familiares são perfis, não contas.</span></dd>
+      <dt><span class="en">Languages</span><span class="pt" lang="pt-PT">Idiomas</span></dt><dd><span class="en">English and Português (Portugal)</span><span class="pt" lang="pt-PT">Português (Portugal) e English</span></dd>
+      <dt><span class="en">Who signs in</span><span class="pt" lang="pt-PT">Quem inicia sessão</span></dt><dd><span class="en">Caregivers, with Google</span><span class="pt" lang="pt-PT">Os cuidadores, com a conta Google</span></dd>
       <dt><span class="en">Requires</span><span class="pt" lang="pt-PT">Requer</span></dt><dd><span class="en">Android 13 or newer</span><span class="pt" lang="pt-PT">Android 13 ou mais recente</span></dd>
-      <dt><span class="en">Invitations</span><span class="pt" lang="pt-PT">Convites</span></dt><dd><span class="en">A code works once and expires after seven days</span><span class="pt" lang="pt-PT">O código funciona uma vez e expira ao fim de sete dias</span></dd>
-      <dt><span class="en">Works offline</span><span class="pt" lang="pt-PT">Sem ligação</span></dt><dd><span class="en">Yes. Changes sync when the phone is back online.</span><span class="pt" lang="pt-PT">Funciona. As alterações sincronizam quando o telemóvel volta a ter rede.</span></dd>
-      <dt><span class="en">Distribution</span><span class="pt" lang="pt-PT">Distribuição</span></dt><dd><span class="en">Private: a signed APK, installed by hand</span><span class="pt" lang="pt-PT">Privada: um APK assinado, instalado manualmente</span></dd>
     </dl>
   </div>
 </section>
