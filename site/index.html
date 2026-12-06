@@ -6,6 +6,10 @@
 <title>Family Care: a private Android app for family caregivers</title>
 <meta name="description" content="Family Care is a private Android app that helps a family share the care of their relatives: medicines with reminders, missed doses, stock, appointments and allergies. Offline-first, in English and Portuguese (Portugal).">
 <meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#F6FBF4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0F1511" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/atkinson_hyperlegible_next.woff2" as="font" type="font/woff2" crossorigin>
 <script>
 (function () {
   var d = document.documentElement;
@@ -30,7 +34,8 @@
 <style>
 @font-face {
   font-family: "Atkinson Hyperlegible Next";
-  src: url("fonts/atkinson_hyperlegible_next.ttf") format("truetype");
+  src: url("fonts/atkinson_hyperlegible_next.woff2") format("woff2"),
+       url("fonts/atkinson_hyperlegible_next.ttf") format("truetype");
   font-weight: 400 700;
   font-style: normal;
   font-display: swap;
@@ -424,6 +429,45 @@ button.btn { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* ---------- Sticky masthead and phone menu ---------- */
+.masthead { position: sticky; top: 0; z-index: 20; background: var(--surface); }
+.masthead .wrap { padding-block: 8px; }
+section[id], main[id] { scroll-margin-top: 76px; }
+.menu-btn, .nav-all { display: none; }
+.menu-panel { display: contents; }
+.menu-btn .x, .masthead.open .menu-btn .m { display: none; }
+.masthead.open .menu-btn .x { display: inline; }
+.menu-btn svg.x, .masthead.open .menu-btn svg.m { display: none; }
+.masthead.open .menu-btn svg.x { display: block; }
+@media (max-width: 1200px) {
+  .masthead .wrap { flex-wrap: nowrap; }
+  .js .nav-primary { display: none; }
+  .js .menu-btn { display: inline-flex; }
+  .js .menu-panel { display: none; position: absolute; left: 0; right: 0; top: 100%; background: var(--surface); border-top: 1px solid var(--outline-v); border-bottom: 1px solid var(--outline-v); box-shadow: 0 18px 30px rgba(0,0,0,.14); padding: 4px clamp(20px, 5vw, 64px) 18px; max-height: calc(100vh - 64px); overflow-y: auto; }
+  .js .masthead.open .menu-panel { display: block; }
+  .js .nav-all { display: block; }
+  .js .nav-all ol { list-style: none; margin: 0; padding: 0; }
+  .js .nav-all a { display: flex; gap: 14px; align-items: baseline; min-height: 48px; padding: 12px 0; border-bottom: 1px solid var(--outline-v); text-decoration: none; color: var(--on-surface); font-weight: 600; line-height: 1.3; }
+  .js .nav-all a span:first-child { color: var(--primary); font-weight: 700; font-size: .9375rem; flex: none; }
+  .js .menu-panel .controls { margin-top: 16px; }
+}
+@media (max-width: 560px) {
+  .js .brand small { display: none; }
+}
+
+/* ---------- Phone hero: the app comes before the fact list ---------- */
+@media (max-width: 880px) {
+  .hero .wrap { row-gap: 0; }
+  .hero .text { display: contents; }
+  .hero figure { order: 1; margin-bottom: 44px; }
+  .hero .facts, .hero .ctas, .hero .small-print { order: 2; }
+}
+
+/* ---------- Footer mascot ---------- */
+footer .wrap { align-items: center; }
+footer .cat { width: 96px; height: 96px; flex: none; }
+footer .sign { display: flex; align-items: center; gap: 16px; }
 </style>
 </head>
 <body>
@@ -485,6 +529,23 @@ button.btn { cursor: pointer; }
       <span class="brand-mark" aria-hidden="true"><svg><use href="#i-medication_fill1"/></svg></span>
       <span>Family Care <small><span class="en">Version 0.9.0</span><span class="pt" lang="pt-PT">Versão 0.9.0</span></small></span>
     </a>
+    <button type="button" class="tbtn menu-btn" data-menu-btn aria-expanded="false" aria-controls="menu-panel">
+      <svg class="m" aria-hidden="true"><use href="#i-menu"/></svg><svg class="x" aria-hidden="true"><use href="#i-close"/></svg>
+      <span class="m">Menu</span><span class="x"><span class="en">Close</span><span class="pt" lang="pt-PT">Fechar</span></span>
+    </button>
+    <div class="menu-panel" id="menu-panel">
+      <nav class="nav-all" aria-label="Sections" data-aria-en="Sections" data-aria-pt="Secções">
+        <ol>
+        <li><a href="#doses"><span>01</span><span><span class="en">One tap for the whole time</span><span class="pt" lang="pt-PT">Um toque para toda a toma</span></span></a></li>
+        <li><a href="#escalation"><span>02</span><span><span class="en">When nobody confirms</span><span class="pt" lang="pt-PT">Quando ninguém confirma</span></span></a></li>
+        <li><a href="#missed"><span>03</span><span><span class="en">Missed doses</span><span class="pt" lang="pt-PT">Tomas em falta</span></span></a></li>
+        <li><a href="#stock"><span>04</span><span><span class="en">Stock and shopping</span><span class="pt" lang="pt-PT">Stock e compras</span></span></a></li>
+        <li><a href="#appointments"><span>05</span><span><span class="en">Appointments</span><span class="pt" lang="pt-PT">Consultas</span></span></a></li>
+        <li><a href="#allergies"><span>06</span><span><span class="en">Allergies in sight</span><span class="pt" lang="pt-PT">Alergias à vista</span></span></a></li>
+        <li><a href="#privacy"><span>07</span><span><span class="en">Privacy</span><span class="pt" lang="pt-PT">Privacidade</span></span></a></li>
+        <li><a href="#colophon"><span>08</span><span><span class="en">How it’s installed</span><span class="pt" lang="pt-PT">Como se instala</span></span></a></li>
+        </ol>
+      </nav>
     <nav class="nav-primary" aria-label="Sections" data-aria-en="Sections" data-aria-pt="Secções">
       <a href="#doses"><span class="en">How it works</span><span class="pt" lang="pt-PT">Como funciona</span></a>
       <a href="#privacy"><span class="en">Privacy</span><span class="pt" lang="pt-PT">Privacidade</span></a>
@@ -499,6 +560,7 @@ button.btn { cursor: pointer; }
         <svg aria-hidden="true"><use href="#i-contrast"/></svg>
         <span class="en">Dark theme</span><span class="pt" lang="pt-PT">Tema escuro</span>
       </button>
+    </div>
     </div>
   </div>
 </header>
@@ -968,9 +1030,9 @@ button.btn { cursor: pointer; }
 
 </main>
 
-<footer>
+<footer id="foot">
   <div class="wrap">
-    <span><span class="en">Family Care · Version 0.9.0 · A private app for family caregivers</span><span class="pt" lang="pt-PT">Family Care · Versão 0.9.0 · Uma app privada para quem cuida da família</span></span>
+    <span class="sign"><svg class="cat" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><defs><radialGradient id="cat-blush"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient></defs><path d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/><g><g><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g><g><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g><path d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/><path d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/><rect x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/><ellipse cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/><g><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g><g><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g><g><g><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#cat-blush)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#cat-blush)"/></g><g fill="#FFFFFF"><path d="M70,81 Q78,88 86,81 M114,81 Q122,88 130,81" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g><g fill="#FFFFFF"><circle cx="100" cy="98" r="3"/></g></g></g><g fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g></svg><span><span class="en">Family Care · Version 0.9.0 · A private app for family caregivers</span><span class="pt" lang="pt-PT">Family Care · Versão 0.9.0 · Uma app privada para quem cuida da família</span></span></span>
     <a href="#top"><span class="en">Back to top</span><span class="pt" lang="pt-PT">Voltar ao início</span></a>
   </div>
 </footer>
@@ -1039,6 +1101,15 @@ button.btn { cursor: pointer; }
   new MutationObserver(function () { if (last) quiet(last === 'reset' ? null : last); }).observe(d, { attributes: true, attributeFilter: ['lang'] });
   var q = null; try { q = new URLSearchParams(location.search); } catch (e) {}
   if (q && q.get('demo') === 'given') set(true, false);
+})();
+(function () {
+  var h = document.querySelector('.masthead'), b = document.querySelector('[data-menu-btn]');
+  if (!h || !b) return;
+  function set(o) { h.classList.toggle('open', o); b.setAttribute('aria-expanded', String(o)); }
+  b.addEventListener('click', function () { set(!h.classList.contains('open')); });
+  h.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('.menu-panel a')) set(false); });
+  document.addEventListener('click', function (e) { if (!h.contains(e.target)) set(false); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && h.classList.contains('open')) { set(false); b.focus(); } });
 })();
 </script>
 </body>
