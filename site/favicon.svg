@@ -1,1 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="18" fill="#BCEFCF"/><svg x="13" y="13" width="38" height="38" viewBox="0 0 960 960" fill="#00210F"><path d="M420,600L420,640Q420,665 437.5,682.5Q455,700 480,700Q505,700 522.5,682.5Q540,665 540,640L540,600L580,600Q605,600 622.5,582.5Q640,565 640,540Q640,515 622.5,497.5Q605,480 580,480L540,480L540,440Q540,415 522.5,397.5Q505,380 480,380Q455,380 437.5,397.5Q420,415 420,440L420,480L380,480Q355,480 337.5,497.5Q320,515 320,540Q320,565 337.5,582.5Q355,600 380,600L420,600ZM280,840Q247,840 223.5,816.5Q200,793 200,760L200,320Q200,287 223.5,263.5Q247,240 280,240L680,240Q713,240 736.5,263.5Q760,287 760,320L760,760Q760,793 736.5,816.5Q713,840 680,840L280,840ZM280,200Q263,200 251.5,188.5Q240,177 240,160Q240,143 251.5,131.5Q263,120 280,120L680,120Q697,120 708.5,131.5Q720,143 720,160Q720,177 708.5,188.5Q697,200 680,200L280,200Z"/></svg></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- The app's launcher icon (capsule cat on the dark backdrop, lit from behind) as the page icon. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0F1511"/>
+      <stop offset="1" stop-color="#0A100C"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="42%" r="55%">
+      <stop offset="0" stop-color="#7CC48A" stop-opacity=".45"/>
+      <stop offset="1" stop-color="#7CC48A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="blush">
+      <stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="64" height="64" rx="18" fill="url(#bg)"/>
+  <rect width="64" height="64" rx="18" fill="url(#glow)"/>
+  <svg x="2" y="2" width="60" height="60" viewBox="0 0 200 200">
+    <path d="M142,150 C176,150 182,112 162,104" fill="none" stroke="#E6D3A6" stroke-width="13" stroke-linecap="round"/>
+    <g>
+      <g>
+        <path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/>
+        <path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/>
+      </g>
+      <g>
+        <path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/>
+        <path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/>
+      </g>
+      <path d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+      <path d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+      <rect x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+      <ellipse cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+      <g>
+        <ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/>
+        <path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g>
+        <ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/>
+        <path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/>
+      </g>
+      <g>
+        <g>
+          <ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#blush)"/>
+          <ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#blush)"/>
+        </g>
+        <g fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round">
+          <path d="M70,81 Q78,88 86,81 M114,81 Q122,88 130,81"/>
+        </g>
+        <g fill="#FFFFFF"><circle cx="100" cy="98" r="3"/></g>
+      </g>
+    </g>
+  </svg>
+</svg>
