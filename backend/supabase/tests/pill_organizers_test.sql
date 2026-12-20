@@ -29,7 +29,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(72);
+select plan(73);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Circle A: Alice owner, Bob caregiver, Carol viewer. Circle B: Dave owner.
@@ -480,6 +480,13 @@ select throws_ok(
       where id = '40000000-0000-4000-8000-000000000002' $$,
   '42501', 'filled_by must be the signed-in user',
   'a client cannot mark the organizer filled as another user');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set filled_by = '10000000-0000-4000-8000-000000000002'
+      where id = '40000000-0000-4000-8000-000000000002' $$,
+  '42501', 'filled_by must be the signed-in user',
+  'a client cannot rewrite who filled the organizer without changing filled_at');
 
 select results_eq(
   $$ update meds.pill_organizers

@@ -231,10 +231,18 @@ object OrganizerRules {
      */
     fun defaultFillFrom(organizer: PillOrganizer, today: LocalDate): LocalDate {
         val tomorrow = today.plusDays(1)
-        if (organizer.days == 7) {
-            return tomorrow.with(TemporalAdjusters.previousOrSame(organizer.weekStart))
-        }
         val through = organizer.filledThrough
+        if (organizer.days == 7) {
+            val week = tomorrow.with(TemporalAdjusters.previousOrSame(organizer.weekStart))
+            // A week that is already filled is not offered again: the next
+            // unfilled week, still aligned on the week start, comes first.
+            return if (through != null && !through.isBefore(organizer.fillThrough(week))) {
+                through.plusDays(1).with(TemporalAdjusters.previousOrSame(organizer.weekStart))
+                    .let { if (it.isAfter(through)) it else it.plusWeeks(1) }
+            } else {
+                week
+            }
+        }
         return if (through != null && !through.isBefore(today)) through.plusDays(1) else tomorrow
     }
 

@@ -177,7 +177,8 @@ begin
     end if;
 
     -- A fill stamped on insert is still a fill: the filler is the caller.
-    if new.filled_at is not null and v_user is not null
+    if v_user is not null
+       and (new.filled_at is not null or new.filled_by is not null)
        and new.filled_by is distinct from v_user then
       raise exception 'filled_by must be the signed-in user'
         using errcode = '42501';
@@ -194,8 +195,12 @@ begin
     end if;
 
     -- Marking filled (or changing the fill) records who did it.
-    if new.filled_at is distinct from old.filled_at
-       and v_user is not null
+    -- Any change to the fill stamp, including filled_by alone, is the caller
+    -- stamping it as themselves; clearing both is the one other change allowed.
+    if v_user is not null
+       and (new.filled_at is distinct from old.filled_at
+            or new.filled_by is distinct from old.filled_by)
+       and not (new.filled_at is null and new.filled_by is null)
        and new.filled_by is distinct from v_user then
       raise exception 'filled_by must be the signed-in user'
         using errcode = '42501';

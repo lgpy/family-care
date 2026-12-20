@@ -266,6 +266,27 @@ class OrganizerRulesTest {
     }
 
     @Test
+    fun `a week organizer that is already filled offers the next week`() {
+        val today = LocalDate.of(2026, 12, 21) // Monday, the week filled the day before
+
+        assertEquals(
+            LocalDate.of(2026, 12, 28),
+            OrganizerRules.defaultFillFrom(
+                organizer(days = 7, filledThrough = LocalDate.of(2026, 12, 27)),
+                today,
+            ),
+        )
+        // A stale fill does not push the start forward.
+        assertEquals(
+            LocalDate.of(2026, 12, 21),
+            OrganizerRules.defaultFillFrom(
+                organizer(days = 7, filledThrough = LocalDate.of(2026, 12, 13)),
+                LocalDate.of(2026, 12, 20),
+            ),
+        )
+    }
+
+    @Test
     fun `a week organizer follows its own week start`() {
         val sundayStart = organizer(days = 7, weekStart = DayOfWeek.SUNDAY)
         val today = LocalDate.of(2026, 12, 19) // Saturday
