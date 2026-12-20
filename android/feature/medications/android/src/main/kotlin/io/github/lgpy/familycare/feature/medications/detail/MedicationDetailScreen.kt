@@ -182,13 +182,19 @@ fun MedicationDetailScreen(
                 )
 
                 uiState.stock?.let { overview ->
-                    StockSection(
-                        summary = overview.summary,
-                        stockUnit = medication.stockUnit,
-                        canWrite = canAct,
-                        onRefill = viewModel::requestRefill,
-                        onCount = viewModel::requestRecount,
-                    )
+                    // An untracked ledger has no stock state to show; a reader
+                    // who cannot record the first movement gets no empty
+                    // section either (StockOverview.tracked).
+                    if (overview.tracked || canAct) {
+                        StockSection(
+                            summary = overview.summary,
+                            tracked = overview.tracked,
+                            stockUnit = medication.stockUnit,
+                            canWrite = canAct,
+                            onRefill = viewModel::requestRefill,
+                            onCount = viewModel::requestRecount,
+                        )
+                    }
                 }
 
                 if (medication.requiresPrescription || medication.prescriptionValidUntil != null) {
@@ -490,11 +496,17 @@ private fun WhenSection(
  * **Stock**: the count and unit large, the days left in [StockMeter], and the
  * two common movements as buttons — "Bought" (one refill) and "Count" (one
  * recount). Discarding stays in the overflow, since it is rare.
+ *
+ * While the ledger is untracked ([tracked] false) no stock state is shown: the
+ * domain starts an uncounted ledger at 0, which would read as "0 tablets,
+ * 0 days left", but the app was never told what is in the box. The buttons
+ * stay, since they are how tracking starts.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StockSection(
     summary: StockSummary,
+    tracked: Boolean,
     stockUnit: String,
     canWrite: Boolean,
     onRefill: () -> Unit,
@@ -506,37 +518,39 @@ private fun StockSection(
         title = stringResource(R.string.meds_step_stock),
     )
     SectionCard {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Text(
-                text = formatQuantity(summary.displayStock),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stockUnitLabel(
-                    unit = stockUnit,
-                    count = summary.displayStock.max(BigDecimal.ZERO).toInt(),
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(bottom = 4.dp),
-            )
-        }
+        if (tracked) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Text(
+                    text = formatQuantity(summary.displayStock),
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    text = stockUnitLabel(
+                        unit = stockUnit,
+                        count = summary.displayStock.max(BigDecimal.ZERO).toInt(),
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
 
-        if (days != null) {
-            StockMeter(
-                daysLeft = pluralStringResource(R.plurals.meds_stock_days_left, days, days),
-                fraction = stockMeterFraction(days),
-                low = summary.low,
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.meds_stock_no_schedule),
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            if (days != null) {
+                StockMeter(
+                    daysLeft = pluralStringResource(R.plurals.meds_stock_days_left, days, days),
+                    fraction = stockMeterFraction(days),
+                    low = summary.low,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.meds_stock_no_schedule),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
         }
 
         if (canWrite) {

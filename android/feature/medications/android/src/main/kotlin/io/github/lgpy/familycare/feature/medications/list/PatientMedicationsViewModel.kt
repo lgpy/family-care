@@ -22,8 +22,9 @@ import kotlinx.coroutines.flow.update
  * One medication row of a patient's list, with the stock the meter shows.
  *
  * [daysRemaining] is the domain's derived number (null when no schedule
- * consumes it), and [low] is the same flag the shopping list uses, so the row
- * never recounts the ledger.
+ * consumes it, and null while the ledger is untracked — an untracked ledger
+ * starts at 0, which must not read as "0 days left"), and [low] is the same
+ * flag the shopping list uses, so the row never recounts the ledger.
  */
 data class PatientMedicationUi(
     val item: MedicationWithRegimens,
@@ -69,11 +70,18 @@ class PatientMedicationsViewModel(
     ) { medications, overviews, patient, role, state ->
         val stock = overviews.associateBy { it.medication.id.value }
 
-        fun row(item: MedicationWithRegimens) = PatientMedicationUi(
-            item = item,
-            daysRemaining = stock[item.medication.id.value]?.summary?.daysRemaining,
-            low = stock[item.medication.id.value]?.low == true,
-        )
+        fun row(item: MedicationWithRegimens): PatientMedicationUi {
+            val overview = stock[item.medication.id.value]
+            return PatientMedicationUi(
+                item = item,
+                // An untracked ledger starts at 0, which the meter would read
+                // as "0 days left"; the app was never told what is in the box
+                // (StockOverview.tracked), so the row shows no stock state
+                // until the first count, refill or discard.
+                daysRemaining = overview?.takeIf { it.tracked }?.summary?.daysRemaining,
+                low = overview?.low == true,
+            )
+        }
 
         val at = now()
         val active = medications

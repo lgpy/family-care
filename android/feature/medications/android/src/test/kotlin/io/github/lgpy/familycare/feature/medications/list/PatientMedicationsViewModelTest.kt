@@ -11,6 +11,8 @@ import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.medication
 import io.github.lgpy.familycare.feature.medications.patient
 import io.github.lgpy.familycare.feature.medications.regimen
+import io.github.lgpy.familycare.feature.medications.stockOverview
+import io.github.lgpy.familycare.feature.medications.stockSummary
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.withRegimens
 import java.time.Instant
@@ -163,6 +165,32 @@ class PatientMedicationsViewModelTest {
         viewModel().uiState.test {
             val state = awaitWhere { it.loaded }
             assertNull(state.patientName)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `an untracked ledger shows no days left, a counted one does`() = runTest {
+        patients.setPatient(patient())
+        val untracked = withRegimens(medication(id = "med-1", name = "Untracked"))
+        val counted = withRegimens(medication(id = "med-2", name = "Counted"))
+        meds.setPatientMedications(testPatientId, listOf(untracked, counted))
+        stock.overviewsFlow.value = listOf(
+            // The domain starts an uncounted ledger at 0, which must not reach
+            // the row as "0 days left" (StockOverview.tracked).
+            stockOverview(
+                item = untracked,
+                summary = stockSummary(daysRemaining = 0),
+                movements = emptyList(),
+            ),
+            stockOverview(item = counted, summary = stockSummary(daysRemaining = 12)),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.active.size == 2 }
+            val byName = state.active.associateBy { it.medication.name }
+            assertNull(byName.getValue("Untracked").daysRemaining)
+            assertEquals(12, byName.getValue("Counted").daysRemaining)
             cancelAndIgnoreRemainingEvents()
         }
     }
