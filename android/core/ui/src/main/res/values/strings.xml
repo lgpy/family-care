@@ -933,6 +933,9 @@
     <string name="activity_removed_patient">%1$s removed %2$s</string>
     <string name="activity_changed_circle">%1$s changed the family circle</string>
     <string name="activity_changed_invitations">%1$s changed the invitations</string>
+    <string name="activity_updated_profile">%1$s updated their profile</string>
+    <string name="activity_changed_schedule">%1$s changed the schedule of %2$s for %3$s</string>
+    <string name="activity_updated_stock">%1$s updated the stock of %2$s for %3$s</string>
     <string name="activity_signed_in">%1$s signed in</string>
     <string name="activity_signed_out">%1$s signed out</string>
     <string name="activity_erased_patient">%1$s erased a patient</string>

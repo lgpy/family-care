@@ -6,6 +6,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.time.Instant
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The `(table_name, action)` → sentence mapping of the activity feed (D30). */
@@ -16,7 +17,7 @@ class ActivitySentencesTest {
         val sentence = activitySentence(
             event(table = "medications", action = "insert", label = "Metformin"),
             someone = SOMEONE,
-        )
+        )!!
 
         assertEquals(R.string.activity_added_medication, sentence.template)
         assertEquals(listOf("Rita", "Metformin", "Avó"), sentence.args)
@@ -27,7 +28,7 @@ class ActivitySentencesTest {
         val sentence = activitySentence(
             event(table = "meds.medications", action = "delete", label = "Metformin"),
             someone = SOMEONE,
-        )
+        )!!
 
         assertEquals(R.string.activity_removed_medication, sentence.template)
     }
@@ -37,7 +38,7 @@ class ActivitySentencesTest {
         val sentence = activitySentence(
             event(table = "dose_log", action = "insert", label = "Metformin"),
             someone = SOMEONE,
-        )
+        )!!
 
         assertEquals(R.string.activity_recorded_dose, sentence.template)
         assertEquals(listOf("Rita", "Metformin", "Avó"), sentence.args)
@@ -47,21 +48,21 @@ class ActivitySentencesTest {
     fun appointmentsDistinguishInsertUpdateAndDelete() {
         assertEquals(
             R.string.activity_added_appointment,
-            activitySentence(event(table = "appointments", action = "insert"), SOMEONE).template,
+            activitySentence(event(table = "appointments", action = "insert"), SOMEONE)!!.template,
         )
         assertEquals(
             R.string.activity_updated_appointment,
-            activitySentence(event(table = "appointments", action = "update"), SOMEONE).template,
+            activitySentence(event(table = "appointments", action = "update"), SOMEONE)!!.template,
         )
         assertEquals(
             R.string.activity_removed_appointment,
-            activitySentence(event(table = "appointments", action = "delete"), SOMEONE).template,
+            activitySentence(event(table = "appointments", action = "delete"), SOMEONE)!!.template,
         )
     }
 
     @Test
     fun aPatientInfoUpdateHasTwoArguments() {
-        val sentence = activitySentence(event(table = "patient_info", action = "update"), SOMEONE)
+        val sentence = activitySentence(event(table = "patient_info", action = "update"), SOMEONE)!!
 
         assertEquals(R.string.activity_updated_patient_info, sentence.template)
         assertEquals(listOf("Rita", "Avó"), sentence.args)
@@ -69,7 +70,7 @@ class ActivitySentencesTest {
 
     @Test
     fun aPatientUpdateUsesThePatientName() {
-        val sentence = activitySentence(event(table = "patients", action = "update"), SOMEONE)
+        val sentence = activitySentence(event(table = "patients", action = "update"), SOMEONE)!!
 
         assertEquals(R.string.activity_updated_patient, sentence.template)
         assertEquals(listOf("Rita", "Avó"), sentence.args)
@@ -79,21 +80,21 @@ class ActivitySentencesTest {
     fun securityEventsMapToTheirOwnSentences() {
         assertEquals(
             R.string.activity_signed_in,
-            activitySentence(event(table = "auth.sessions", action = "auth.sign_in"), SOMEONE).template,
+            activitySentence(event(table = "auth.sessions", action = "auth.sign_in"), SOMEONE)!!.template,
         )
         assertEquals(
             R.string.activity_signed_out,
-            activitySentence(event(table = "auth.sessions", action = "auth.session_ended"), SOMEONE).template,
+            activitySentence(event(table = "auth.sessions", action = "auth.session_ended"), SOMEONE)!!.template,
         )
         assertEquals(
             R.string.activity_erased_patient,
-            activitySentence(event(table = "patients", action = "patient.erased"), SOMEONE).template,
+            activitySentence(event(table = "patients", action = "patient.erased"), SOMEONE)!!.template,
         )
 
         val exported = activitySentence(
             event(table = "patients", action = "patient.exported", label = null),
             SOMEONE,
-        )
+        )!!
         assertEquals(R.string.activity_exported_patient_data, exported.template)
         assertEquals(listOf("Rita", "Avó"), exported.args)
     }
@@ -102,20 +103,73 @@ class ActivitySentencesTest {
     fun membershipsAndInvitationsAreTheCircleSentence() {
         assertEquals(
             R.string.activity_changed_circle,
-            activitySentence(event(table = "memberships", action = "insert"), SOMEONE).template,
+            activitySentence(event(table = "memberships", action = "insert"), SOMEONE)!!.template,
         )
         assertEquals(
             R.string.activity_changed_invitations,
-            activitySentence(event(table = "invitations", action = "insert"), SOMEONE).template,
+            activitySentence(event(table = "invitations", action = "insert"), SOMEONE)!!.template,
         )
     }
 
     @Test
+    fun careCirclesAndProfilesHaveTheirOwnSentences() {
+        assertEquals(
+            R.string.activity_changed_circle,
+            activitySentence(event(table = "care_circles", action = "update", label = null), SOMEONE)!!.template,
+        )
+        val profile = activitySentence(
+            event(table = "profiles", action = "update", label = null, patientName = null),
+            SOMEONE,
+        )!!
+        assertEquals(R.string.activity_updated_profile, profile.template)
+        assertEquals(listOf("Rita"), profile.args)
+    }
+
+    @Test
+    fun aRegimenInsertIsAScheduleChangeButTheEndDateUpdateIsBookkeeping() {
+        val inserted = activitySentence(
+            event(table = "regimens", action = "insert", label = "Metformin"),
+            SOMEONE,
+        )!!
+        assertEquals(R.string.activity_changed_schedule, inserted.template)
+        assertEquals(listOf("Rita", "Metformin", "Avó"), inserted.args)
+
+        // One change writes the insert plus the update that closes the previous
+        // version's end_date; only the insert may reach the feed.
+        assertNull(activitySentence(event(table = "regimens", action = "update"), SOMEONE))
+        assertNull(activitySentence(event(table = "regimens", action = "delete"), SOMEONE))
+    }
+
+    @Test
+    fun aStockMovementNamesTheMedicineAndThePatient() {
+        val sentence = activitySentence(
+            event(table = "meds.stock_movements", action = "insert", label = "Metformin"),
+            SOMEONE,
+        )!!
+
+        assertEquals(R.string.activity_updated_stock, sentence.template)
+        assertEquals(listOf("Rita", "Metformin", "Avó"), sentence.args)
+    }
+
+    @Test
     fun anUnknownTableFallsBackToTheGenericSentence() {
-        val sentence = activitySentence(event(table = "meds.stock_movements", action = "insert"), SOMEONE)
+        val sentence = activitySentence(event(table = "meds.escalations", action = "insert"), SOMEONE)!!
 
         assertEquals(R.string.activity_changed, sentence.template)
         assertEquals(listOf("Rita", "Metformin"), sentence.args)
+    }
+
+    @Test
+    fun theFallbackNeverLeaksARawTableName() {
+        // No label and no patient name: the old fallback rendered the table
+        // name itself ("changed care_circles"); now it uses the placeholder.
+        val sentence = activitySentence(
+            event(table = "core.audit_log", action = "update", label = null, patientName = null),
+            SOMEONE,
+        )!!
+
+        assertEquals(R.string.activity_changed, sentence.template)
+        assertEquals(listOf("Rita", SOMEONE), sentence.args)
     }
 
     @Test
@@ -123,7 +177,7 @@ class ActivitySentencesTest {
         val sentence = activitySentence(
             event(table = "medications", action = "insert", actorName = null),
             someone = "Alguém",
-        )
+        )!!
 
         assertEquals(listOf("Alguém", "Metformin", "Avó"), sentence.args)
     }
@@ -133,7 +187,7 @@ class ActivitySentencesTest {
         val sentence = activitySentence(
             event(table = "patient_info", action = "update", patientName = "  "),
             someone = SOMEONE,
-        )
+        )!!
 
         assertEquals(listOf("Rita", SOMEONE), sentence.args)
     }

@@ -72,6 +72,7 @@ fun ActivityScreen(
                 )
             }
         } else {
+            val someone = stringResource(R.string.activity_someone)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -80,6 +81,14 @@ fun ActivityScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 activityDays(uiState.events, java.time.ZoneId.systemDefault()).forEach { day ->
+                    // Rows without a sentence are bookkeeping (a regimen
+                    // version's end_date close-out); a day with nothing
+                    // visible left gets no date header either.
+                    val visible = day.events.mapNotNull { event ->
+                        activitySentence(event = event, someone = someone)
+                            ?.let { sentence -> event to sentence }
+                    }
+                    if (visible.isEmpty()) return@forEach
                     item(key = day.date.toString()) {
                         Text(
                             text = dateFormat.format(day.date),
@@ -87,11 +96,7 @@ fun ActivityScreen(
                             modifier = Modifier.padding(top = 12.dp, bottom = 4.dp),
                         )
                     }
-                    items(day.events, key = { it.id }) { event ->
-                        val sentence = activitySentence(
-                            event = event,
-                            someone = stringResource(R.string.activity_someone),
-                        )
+                    items(visible, key = { it.first.id }) { (event, sentence) ->
                         Column(modifier = Modifier.fillMaxWidth()) {
                             Text(
                                 text = stringResource(

@@ -939,6 +939,9 @@
     <string name="activity_removed_patient">%1$s removeu %2$s</string>
     <string name="activity_changed_circle">%1$s alterou o círculo familiar</string>
     <string name="activity_changed_invitations">%1$s alterou os convites</string>
+    <string name="activity_updated_profile">%1$s alterou o seu perfil</string>
+    <string name="activity_changed_schedule">%1$s alterou o horário de %2$s de %3$s</string>
+    <string name="activity_updated_stock">%1$s alterou o stock de %2$s de %3$s</string>
     <string name="activity_signed_in">%1$s iniciou sessão</string>
     <string name="activity_signed_out">%1$s terminou sessão</string>
     <string name="activity_erased_patient">%1$s apagou uma pessoa</string>

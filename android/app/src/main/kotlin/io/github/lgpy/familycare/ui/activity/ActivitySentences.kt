@@ -19,7 +19,8 @@ data class ActivityDay(
 )
 
 /**
- * Turns one audit row into the sentence the feed shows (D30).
+ * Turns one audit row into the sentence the feed shows (D30), or null when the
+ * row is bookkeeping the feed should not show.
  *
  * The mapping is `(table_name, action)` to a template, exactly as
  * docs/domain/patient-lifecycle.md §Activity describes it: the server sends a
@@ -27,13 +28,20 @@ data class ActivityDay(
  * leak into the sentence. [someone] is the already-localized fallback for a
  * name the row no longer resolves ("Someone"/"Alguém").
  *
+ * A regimen change writes two audit rows in one transaction: the insert of the
+ * new version and the update that sets the previous version's end_date. Only
+ * end_date ever changes on an update (meds.check_regimen), so the update row is
+ * bookkeeping and returns null — the feed shows the change once, on the insert.
+ *
  * This is a pure function so the mapping is testable without Compose.
  */
-fun activitySentence(event: ActivityEvent, someone: String): ActivitySentence {
+fun activitySentence(event: ActivityEvent, someone: String): ActivitySentence? {
     val actor = event.actorName.orPlaceholder(someone)
     val patient = event.patientName.orPlaceholder(someone)
     val label = event.label.orPlaceholder(someone)
-    val thing = event.label ?: event.patientName ?: event.tableName
+    // Never the raw table name: an unmapped table falls back to a name
+    // placeholder, so a table name can never leak into the feed.
+    val thing = event.label ?: event.patientName ?: someone
 
     return when (event.action) {
         ACTION_SIGN_IN -> ActivitySentence(R.string.activity_signed_in, listOf(actor))
@@ -112,6 +120,28 @@ fun activitySentence(event: ActivityEvent, someone: String): ActivitySentence {
             TABLE_INVITATIONS ->
                 ActivitySentence(R.string.activity_changed_invitations, listOf(actor))
 
+            TABLE_CARE_CIRCLES ->
+                ActivitySentence(R.string.activity_changed_circle, listOf(actor))
+
+            TABLE_PROFILES ->
+                ActivitySentence(R.string.activity_updated_profile, listOf(actor))
+
+            TABLE_REGIMENS -> when (event.action) {
+                ACTION_INSERT -> ActivitySentence(
+                    R.string.activity_changed_schedule,
+                    listOf(actor, label, patient),
+                )
+
+                // The update that closes the previous version's end_date is
+                // bookkeeping of the same change; the feed shows it once.
+                else -> null
+            }
+
+            TABLE_STOCK_MOVEMENTS -> ActivitySentence(
+                R.string.activity_updated_stock,
+                listOf(actor, label, patient),
+            )
+
             else -> ActivitySentence(R.string.activity_changed, listOf(actor, thing))
         }
 
@@ -151,3 +181,7 @@ private const val TABLE_PATIENT_INFO = "patient_info"
 private const val TABLE_PATIENTS = "patients"
 private const val TABLE_MEMBERSHIPS = "memberships"
 private const val TABLE_INVITATIONS = "invitations"
+private const val TABLE_CARE_CIRCLES = "care_circles"
+private const val TABLE_PROFILES = "profiles"
+private const val TABLE_REGIMENS = "regimens"
+private const val TABLE_STOCK_MOVEMENTS = "stock_movements"
