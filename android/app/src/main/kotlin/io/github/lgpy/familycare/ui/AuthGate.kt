@@ -18,6 +18,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import io.github.lgpy.familycare.BackendRuntime
+import io.github.lgpy.familycare.core.data.backend.BackendSettings
+import io.github.lgpy.familycare.ui.backend.BackendSetupScreen
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
@@ -35,12 +44,72 @@ fun AuthGate(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
+    // D36: the server comes first. Without one (the public build on first
+    // launch) the setup screen is shown and nothing below it is composed.
+    val backendSettings = koinInject<BackendSettings>()
+    val backend by backendSettings.current.collectAsState()
+
+    val config = backend
+    if (config == null) {
+        BackendSetupScreen(
+            initial = null,
+            isChange = false,
+            onSaved = { BackendRuntime.startServices() },
+            modifier = modifier,
+        )
+        return
+    }
+
+    // Keyed by the server: switching servers builds a fresh session state for
+    // the new one instead of reusing the old AuthRepository.
+    key(config.storageKey) {
+        AuthContent(
+            activity = activity,
+            config = config,
+            isCustom = backendSettings.isCustom,
+            onServerSaved = { BackendRuntime.startServices() },
+            modifier = modifier,
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun AuthContent(
+    activity: Activity,
+    config: BackendConfig,
+    isCustom: Boolean,
+    onServerSaved: () -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
     val authRepository = koinInject<AuthRepository>()
     val authState by authRepository.state.collectAsState()
+    var changingServer by rememberSaveable { mutableStateOf(false) }
+
+    if (changingServer) {
+        BackendSetupScreen(
+            initial = config,
+            isChange = true,
+            onCancel = { changingServer = false },
+            onSaved = {
+                changingServer = false
+                onServerSaved()
+            },
+            modifier = modifier,
+        )
+        return
+    }
 
     when (authState) {
         AuthState.Loading -> LoadingScreen(modifier = modifier)
-        AuthState.SignedOut -> SignInScreen(activity = activity, modifier = modifier)
+        AuthState.SignedOut -> SignInScreen(
+            activity = activity,
+            modifier = modifier,
+            config = config,
+            isCustom = isCustom,
+            onChangeServer = { changingServer = true },
+        )
         is AuthState.SignedIn -> content()
     }
 }

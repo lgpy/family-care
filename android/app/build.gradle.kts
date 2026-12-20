@@ -19,7 +19,8 @@ plugins {
  * (security-and-privacy §3, §4).
  *
  * Each build type has its own default environment: debug builds talk to dev,
- * release builds to prod (the real data). `-Pfamilycare.env=<name>` overrides
+ * release builds to prod (the real data). The "public" environment (D36) has
+ * no server compiled in: the user enters their own on first launch. `-Pfamilycare.env=<name>` overrides
  * both, e.g. `-Pfamilycare.env=dev` for a release build against dev. Release
  * once defaulted to dev too, and a 0.9.0 APK built without the flag reached the
  * family's phones showing dev test data; a release must never pick dev silently.
@@ -66,6 +67,10 @@ fun com.android.build.api.dsl.ApplicationBuildType.environmentFields(environment
     field("SUPABASE_PUBLISHABLE_KEY", "supabase.publishableKey")
     field("GOOGLE_WEB_CLIENT_ID", "google.webClientId")
     field("POWERSYNC_URL", "powersync.url")
+    // Whether this build registers for FCM push (see PushAwareAuthRepository).
+    // Optional in the file: absent means on, for the family's environments.
+    val pushEnabled = values["push.enabled"]?.trim()?.lowercase() != "false"
+    buildConfigField("boolean", "PUSH_ENABLED", pushEnabled.toString())
 }
 
 /** A Java/Kotlin string literal safe to embed in generated BuildConfig code. */

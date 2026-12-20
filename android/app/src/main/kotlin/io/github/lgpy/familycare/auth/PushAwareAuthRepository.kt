@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.auth
 
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.auth.EmailSignUpOutcome
 import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.notifications.PushSession
@@ -23,6 +24,13 @@ import kotlinx.coroutines.flow.StateFlow
 class PushAwareAuthRepository(
     private val delegate: AuthRepository,
     private val push: PushSession,
+    /**
+     * Whether this build registers for push notifications. False on the
+     * public build, which has no Firebase project of its own: the server push
+     * functions would have nowhere to send to. Local dose reminders do not
+     * depend on it.
+     */
+    private val pushEnabled: Boolean = true,
 ) : AuthRepository {
 
     override val state: StateFlow<AuthState> get() = delegate.state
@@ -32,13 +40,19 @@ class PushAwareAuthRepository(
         rawNonce: String,
     ): Result<Unit> = delegate.signInWithGoogleIdToken(idToken, rawNonce)
 
+    override suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
+        delegate.signInWithEmail(email, password)
+
+    override suspend fun signUpWithEmail(email: String, password: String): Result<EmailSignUpOutcome> =
+        delegate.signUpWithEmail(email, password)
+
     override suspend fun signOut(): Result<Unit> {
-        push.unregisterForSignOut()
+        if (pushEnabled) push.unregisterForSignOut()
         return delegate.signOut()
     }
 
     override suspend fun signOutEverywhere(): Result<Unit> {
-        push.unregisterForSignOut()
+        if (pushEnabled) push.unregisterForSignOut()
         return delegate.signOutEverywhere()
     }
 }

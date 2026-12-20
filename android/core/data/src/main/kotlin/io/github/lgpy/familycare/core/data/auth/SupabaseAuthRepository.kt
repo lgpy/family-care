@@ -2,6 +2,9 @@ package io.github.lgpy.familycare.core.data.auth
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.SignOutScope
+import io.github.jan.supabase.auth.exception.AuthErrorCode
+import io.github.jan.supabase.auth.exception.AuthRestException
+import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
@@ -83,6 +86,30 @@ class SupabaseAuthRepository(
             }
         }
 
+    override suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
+        runEmailAuth {
+            auth.signInWith(Email) {
+                this.email = email
+                this.password = password
+            }
+        }
+
+    override suspend fun signUpWithEmail(email: String, password: String): Result<EmailSignUpOutcome> =
+        runEmailAuth {
+            auth.signUpWith(Email) {
+                this.email = email
+                this.password = password
+            }
+            // With "Confirm email" off the server returns a session and the
+            // library stores it; with it on there is no session until the user
+            // opens the link in the email.
+            if (auth.currentSessionOrNull() != null) {
+                EmailSignUpOutcome.SignedIn
+            } else {
+                EmailSignUpOutcome.ConfirmationRequired
+            }
+        }
+
     override suspend fun signOut(): Result<Unit> = runAuth { auth.signOut() }
 
     override suspend fun signOutEverywhere(): Result<Unit> =
@@ -125,6 +152,36 @@ private fun UserInfo?.toAuthState(): AuthState {
         userId = userId,
         email = email?.takeIf(String::isNotBlank),
     )
+}
+
+private suspend fun <T> runEmailAuth(block: suspend () -> T): Result<T> = try {
+    Result.success(block())
+} catch (cancellation: CancellationException) {
+    throw cancellation
+} catch (error: Exception) {
+    Result.failure(emailAuthException(error))
+}
+
+/** Maps a supabase-kt email auth error onto the app's [EmailAuthFailure]. */
+internal fun emailAuthException(error: Throwable): EmailAuthException {
+    if (error is EmailAuthException) return error
+    val code = (error as? AuthRestException)?.errorCode
+    val failure = when (code) {
+        AuthErrorCode.InvalidCredentials -> EmailAuthFailure.InvalidCredentials
+        AuthErrorCode.EmailNotConfirmed -> EmailAuthFailure.EmailNotConfirmed
+        AuthErrorCode.WeakPassword -> EmailAuthFailure.WeakPassword
+        AuthErrorCode.EmailExists -> EmailAuthFailure.EmailAlreadyExists
+        AuthErrorCode.OverEmailSendRateLimit, AuthErrorCode.OverRequestRateLimit ->
+            EmailAuthFailure.RateLimited
+
+        AuthErrorCode.SignupDisabled -> EmailAuthFailure.SignUpDisabled
+        AuthErrorCode.EmailProviderDisabled -> EmailAuthFailure.EmailProviderDisabled
+        AuthErrorCode.EmailAddressInvalid, AuthErrorCode.ValidationFailed ->
+            EmailAuthFailure.InvalidInput
+
+        else -> EmailAuthFailure.Unknown
+    }
+    return EmailAuthException(failure, error)
 }
 
 private suspend fun <T> runAuth(block: suspend () -> T): Result<T> = try {

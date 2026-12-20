@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.ui
 
 import app.cash.turbine.TurbineTestContext
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.auth.EmailSignUpOutcome
 import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.CareCircle
@@ -271,6 +272,26 @@ class FakeAuthRepository : AuthRepository {
 
     override suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String): Result<Unit> =
         Result.success(Unit)
+
+    var emailSignInResult: Result<Unit> = Result.success(Unit)
+    var emailSignUpResult: Result<EmailSignUpOutcome> = Result.success(EmailSignUpOutcome.SignedIn)
+    var lastEmailSignIn: Pair<String, String>? = null
+    var lastEmailSignUp: Pair<String, String>? = null
+
+    override suspend fun signInWithEmail(email: String, password: String): Result<Unit> {
+        lastEmailSignIn = email to password
+        if (emailSignInResult.isSuccess) _state.value = AuthState.SignedIn(userId = "u2", email = email)
+        return emailSignInResult
+    }
+
+    override suspend fun signUpWithEmail(email: String, password: String): Result<EmailSignUpOutcome> {
+        lastEmailSignUp = email to password
+        val outcome = emailSignUpResult
+        if (outcome.isSuccess && outcome.getOrNull() == EmailSignUpOutcome.SignedIn) {
+            _state.value = AuthState.SignedIn(userId = "u2", email = email)
+        }
+        return outcome
+    }
 
     override suspend fun signOut(): Result<Unit> {
         signOutCount += 1

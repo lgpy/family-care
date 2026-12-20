@@ -1,0 +1,160 @@
+package io.github.lgpy.familycare.ui.backend
+
+import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendConfigDraft
+import io.github.lgpy.familycare.core.data.backend.BackendConfigStore
+import io.github.lgpy.familycare.core.data.backend.BackendField
+import io.github.lgpy.familycare.core.data.backend.BackendSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+
+private const val TEST_KEY = "sb_publishable_testtesttesttesttest"
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class BackendSetupViewModelTest {
+
+    private val validDraft = BackendConfigDraft(
+        supabaseUrl = "https://abc.supabase.co",
+        supabasePublishableKey = TEST_KEY,
+        powerSyncUrl = "https://abc.powersync.journeyapps.com",
+    )
+
+    private class MemoryStore(var saved: BackendConfig? = null) : BackendConfigStore {
+        override fun load(): BackendConfig? = saved
+        override fun save(config: BackendConfig) { saved = config }
+        override fun clear() { saved = null }
+    }
+
+    private class FakeProbe(var result: BackendProbeResult = BackendProbeResult.Reachable) : BackendProbe {
+        var calls = 0
+        override suspend fun check(config: BackendConfig): BackendProbeResult {
+            calls += 1
+            return result
+        }
+    }
+
+    private lateinit var store: MemoryStore
+    private lateinit var probe: FakeProbe
+
+    @Before
+    fun setUp() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+        store = MemoryStore()
+        probe = FakeProbe()
+    }
+
+    @After
+    fun tearDown() {
+        Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `an invalid form is not sent to the server`() {
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onDraftChange(BackendConfigDraft(supabaseUrl = "nope"))
+        vm.submit()
+
+        assertEquals(
+            setOf(BackendField.SUPABASE_URL, BackendField.SUPABASE_KEY, BackendField.POWERSYNC_URL),
+            vm.uiState.value.errors,
+        )
+        assertEquals(0, probe.calls)
+        assertFalse(vm.uiState.value.saved)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `a valid form is checked and then saved as the active server`() = runTest {
+        val settings = BackendSettings(store, null)
+        val vm = BackendSetupViewModel(null, settings, probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+
+        assertEquals(1, probe.calls)
+        assertTrue(vm.uiState.value.saved)
+        assertFalse(vm.uiState.value.needsRestart)
+        assertEquals("https://abc.supabase.co", store.saved?.supabaseUrl)
+        assertEquals(store.saved, settings.current.value)
+        assertTrue(settings.isCustom)
+    }
+
+    @Test
+    fun `an unreachable server is reported and nothing is saved`() = runTest {
+        probe.result = BackendProbeResult.Unreachable
+        val settings = BackendSettings(store, null)
+        val vm = BackendSetupViewModel(null, settings, probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+
+        assertEquals(BackendSaveProblem.UNREACHABLE, vm.uiState.value.problem)
+        assertFalse(vm.uiState.value.saved)
+        assertFalse(vm.uiState.value.checking)
+        assertNull(store.saved)
+        assertNull(settings.current.value)
+    }
+
+    @Test
+    fun `a refused key is reported`() = runTest {
+        probe.result = BackendProbeResult.InvalidKey
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+
+        assertEquals(BackendSaveProblem.INVALID_KEY, vm.uiState.value.problem)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `changing a custom server wipes the old one and asks for a restart`() = runTest {
+        val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
+        store.saved = old
+        val wiped = mutableListOf<String>()
+        val settings = BackendSettings(store, null)
+        val vm = BackendSetupViewModel(old, settings, probe, wipe = { wiped += it })
+        vm.onDraftChange(validDraft)
+        vm.submit()
+
+        assertEquals(listOf(old.storageKey), wiped)
+        assertEquals("https://abc.supabase.co", store.saved?.supabaseUrl)
+        assertTrue(vm.uiState.value.saved)
+        assertTrue(vm.uiState.value.needsRestart)
+    }
+
+    @Test
+    fun `the form starts prefilled when changing a server`() {
+        val current = BackendConfig(
+            "https://old.supabase.co",
+            "k".repeat(30),
+            "https://p.example.com",
+            "123.apps.googleusercontent.com",
+        )
+        val vm = BackendSetupViewModel(current, BackendSettings(store, null), probe)
+
+        assertEquals("https://old.supabase.co", vm.uiState.value.draft.supabaseUrl)
+        assertEquals("123.apps.googleusercontent.com", vm.uiState.value.draft.googleWebClientId)
+    }
+
+    @Test
+    fun `saving the same server again is not a restart`() = runTest {
+        val current = BackendConfig("https://abc.supabase.co", TEST_KEY, "https://abc.powersync.journeyapps.com")
+        store.saved = current
+        val settings = BackendSettings(store, null)
+        val vm = BackendSetupViewModel(current, settings, probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+
+        assertTrue(vm.uiState.value.saved)
+        assertFalse(vm.uiState.value.needsRestart)
+    }
+}

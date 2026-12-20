@@ -11,6 +11,7 @@ googleid = "1.2.1"
 koin = "4.2.2"
 ktor = "3.5.1"
 supabase = "3.8.0"
+multiplatform-settings = "1.3.0"
 # Newest PowerSync release whose AARs still accept compileSdk 36: 1.15.0 and
 # later declare minCompileSdk=37 (the build's compileSdk is fixed at 36).
 powersync = "1.14.1"
@@ -70,6 +71,8 @@ androidx-work-runtime-ktx = { module = "androidx.work:work-runtime-ktx", version
 supabase-bom = { module = "io.github.jan-tennert.supabase:bom", version.ref = "supabase" }
 supabase-auth = { module = "io.github.jan-tennert.supabase:auth-kt" }
 supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
+# Session storage name for custom servers (transitive dependency of supabase-auth).
+multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
 # The `android` engine (HttpURLConnection) rather than OkHttp: Ktor 3.6.0's
 # OkHttp engine pulls okhttp-android 5.5.0, which requires compileSdk 37.
 ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }

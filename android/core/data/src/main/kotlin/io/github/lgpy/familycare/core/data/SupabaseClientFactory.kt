@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.core.data
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.Auth
+import io.github.jan.supabase.auth.SessionManager
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 
@@ -14,7 +15,16 @@ import io.github.jan.supabase.postgrest.Postgrest
  */
 object SupabaseClientFactory {
 
-    fun create(supabaseUrl: String, publishableKey: String): SupabaseClient {
+    /**
+     * @param sessionManager where the session is kept; null uses the library's
+     *   default (the built-in family servers). A custom server passes its own
+     *   so two servers on one phone never share a session.
+     */
+    fun create(
+        supabaseUrl: String,
+        publishableKey: String,
+        sessionManager: SessionManager? = null,
+    ): SupabaseClient {
         require(supabaseUrl.isNotBlank()) { "A Supabase URL is required" }
         require(publishableKey.isNotBlank()) { "A Supabase publishable key is required" }
 
@@ -31,6 +41,7 @@ object SupabaseClientFactory {
                 // session is still loaded from storage at start and refreshed by
                 // the library; only the foreground/background switch is off.
                 enableLifecycleCallbacks = false
+                if (sessionManager != null) this.sessionManager = sessionManager
             }
             // Installed so sync uploads and the core repositories can use this
             // client instead of building a second one.

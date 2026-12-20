@@ -33,6 +33,8 @@ sourceSets {
         kotlin.exclude(
             "**/core/data/DataLayer.kt",
             "**/core/data/sync/AndroidDatabaseKey.kt",
+            "**/core/data/backend/SharedPreferencesBackendConfigStore.kt",
+            "**/core/data/backend/AndroidBackendStorage.kt",
         )
     }
 }

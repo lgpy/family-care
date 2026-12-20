@@ -1133,4 +1133,46 @@
     <string name="meds_by_time_weekday_sun_plural">Domingos</string>
     <string name="organizer_more">Mais opções</string>
     <string name="organizer_fill_empty_action">Configurar</string>
+
+    <!-- D36: bring your own backend (public build). -->
+    <string name="backend_setup_title">Ligue o seu servidor</string>
+    <string name="backend_setup_body">A Family Care guarda os dados da sua família num servidor à sua escolha. Introduza os dados dos seus próprios projetos Supabase e PowerSync. O guia explica como os criar.</string>
+    <string name="backend_change_title">Mudar de servidor</string>
+    <string name="backend_change_body">Introduza os dados do servidor a usar neste telemóvel.</string>
+    <string name="backend_change_warning">Este telemóvel vai terminar a sessão. Os dados do servidor antigo que já estão no telemóvel são apagados da próxima vez que a app arrancar.</string>
+    <string name="backend_supabase_url">URL do Supabase</string>
+    <string name="backend_supabase_url_hint">https://&lt;projeto&gt;.supabase.co</string>
+    <string name="backend_supabase_key">Chave publicável do Supabase</string>
+    <string name="backend_supabase_key_hint">sb_publishable_…</string>
+    <string name="backend_powersync_url">URL do PowerSync</string>
+    <string name="backend_powersync_url_hint">https://&lt;instância&gt;.powersync.journeyapps.com</string>
+    <string name="backend_google_client">ID de cliente Google para início de sessão</string>
+    <string name="backend_google_client_hint">Opcional</string>
+    <string name="backend_google_client_helper">Opcional. Sem ele, inicia sessão apenas com email e palavra-passe.</string>
+    <string name="backend_error_url">Introduza o endereço completo, começado por https://</string>
+    <string name="backend_error_key">Introduza a chave publicável do seu projeto Supabase</string>
+    <string name="backend_error_google">Introduza um ID de cliente Google terminado em .apps.googleusercontent.com, ou deixe vazio</string>
+    <string name="backend_error_unreachable">Não foi possível contactar esse servidor. Verifique o endereço e a ligação.</string>
+    <string name="backend_error_invalid_key">Esse servidor recusou a chave. Verifique a chave publicável.</string>
+    <string name="backend_guide_link">Como consigo estes dados? Leia o guia de alojamento próprio</string>
+    <string name="backend_checking">A verificar o servidor…</string>
+    <string name="backend_connect">Ligar</string>
+    <string name="backend_save">Guardar</string>
+    <string name="backend_cancel">Cancelar</string>
+    <string name="sign_in_or">ou</string>
+    <string name="sign_in_email">Email</string>
+    <string name="sign_in_password">Palavra-passe</string>
+    <string name="sign_in_action">Iniciar sessão</string>
+    <string name="sign_in_create_account">Novo por aqui? Criar conta</string>
+    <string name="sign_in_confirmation_sent">Enviámos uma ligação de confirmação para %1$s. Abra-a e depois inicie sessão.</string>
+    <string name="sign_in_server">Servidor: %1$s</string>
+    <string name="sign_in_change_server">Mudar de servidor</string>
+    <string name="sign_in_error_invalid_input">Introduza o email e a palavra-passe.</string>
+    <string name="sign_in_error_invalid_credentials">Não foi possível iniciar sessão. Verifique o email e a palavra-passe.</string>
+    <string name="sign_in_error_email_not_confirmed">Confirme primeiro o endereço de email: abra a ligação que enviámos.</string>
+    <string name="sign_in_error_weak_password">Use pelo menos 6 caracteres na palavra-passe.</string>
+    <string name="sign_in_error_email_exists">Já existe uma conta com este email. Inicie sessão.</string>
+    <string name="sign_in_error_rate_limited">Demasiadas tentativas. Aguarde um pouco e tente novamente.</string>
+    <string name="sign_in_error_signup_disabled">Este servidor não aceita novas contas.</string>
+    <string name="sign_in_error_provider_disabled">Este servidor não tem o início de sessão por email ativado.</string>
 </resources>

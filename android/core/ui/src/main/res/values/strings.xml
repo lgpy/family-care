@@ -1129,4 +1129,46 @@
     <string name="meds_by_time_weekday_sun_plural">Sundays</string>
     <string name="organizer_more">More options</string>
     <string name="organizer_fill_empty_action">Set up</string>
+
+    <!-- D36: bring your own backend (public build). -->
+    <string name="backend_setup_title">Connect your server</string>
+    <string name="backend_setup_body">Family Care keeps your family’s data on a server you choose. Enter the details of your own Supabase and PowerSync projects. The guide walks you through creating them.</string>
+    <string name="backend_change_title">Change server</string>
+    <string name="backend_change_body">Enter the details of the server to use on this phone.</string>
+    <string name="backend_change_warning">This phone will be signed out. Data already on this phone from the old server is cleared the next time the app starts.</string>
+    <string name="backend_supabase_url">Supabase URL</string>
+    <string name="backend_supabase_url_hint">https://&lt;project&gt;.supabase.co</string>
+    <string name="backend_supabase_key">Supabase publishable key</string>
+    <string name="backend_supabase_key_hint">sb_publishable_…</string>
+    <string name="backend_powersync_url">PowerSync URL</string>
+    <string name="backend_powersync_url_hint">https://&lt;instance&gt;.powersync.journeyapps.com</string>
+    <string name="backend_google_client">Google sign-in client ID</string>
+    <string name="backend_google_client_hint">Optional</string>
+    <string name="backend_google_client_helper">Optional. Without it you sign in with email and password only.</string>
+    <string name="backend_error_url">Enter the full address, starting with https://</string>
+    <string name="backend_error_key">Enter the publishable key from your Supabase project</string>
+    <string name="backend_error_google">Enter a Google client ID ending in .apps.googleusercontent.com, or leave empty</string>
+    <string name="backend_error_unreachable">Could not reach that server. Check the address and your connection.</string>
+    <string name="backend_error_invalid_key">That server refused the key. Check the publishable key.</string>
+    <string name="backend_guide_link">How do I get these? Read the self-hosting guide</string>
+    <string name="backend_checking">Checking the server…</string>
+    <string name="backend_connect">Connect</string>
+    <string name="backend_save">Save</string>
+    <string name="backend_cancel">Cancel</string>
+    <string name="sign_in_or">or</string>
+    <string name="sign_in_email">Email</string>
+    <string name="sign_in_password">Password</string>
+    <string name="sign_in_action">Sign in</string>
+    <string name="sign_in_create_account">New here? Create an account</string>
+    <string name="sign_in_confirmation_sent">We sent a confirmation link to %1$s. Open it, then sign in.</string>
+    <string name="sign_in_server">Server: %1$s</string>
+    <string name="sign_in_change_server">Change server</string>
+    <string name="sign_in_error_invalid_input">Enter your email and password.</string>
+    <string name="sign_in_error_invalid_credentials">Could not sign in. Check your email and password.</string>
+    <string name="sign_in_error_email_not_confirmed">Confirm your email address first: open the link we sent you.</string>
+    <string name="sign_in_error_weak_password">Use at least 6 characters for the password.</string>
+    <string name="sign_in_error_email_exists">There is already an account with this email. Sign in instead.</string>
+    <string name="sign_in_error_rate_limited">Too many attempts. Wait a little and try again.</string>
+    <string name="sign_in_error_signup_disabled">This server does not accept new accounts.</string>
+    <string name="sign_in_error_provider_disabled">This server does not have email sign-in turned on.</string>
 </resources>

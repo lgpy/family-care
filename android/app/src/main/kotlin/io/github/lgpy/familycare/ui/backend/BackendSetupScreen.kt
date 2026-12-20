@@ -1,0 +1,271 @@
+package io.github.lgpy.familycare.ui.backend
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendField
+import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
+import org.koin.compose.viewmodel.koinViewModel
+import org.koin.core.parameter.parametersOf
+
+/** Where the self-hosting guide lives (docs/self-hosting.md in the repository). */
+private const val SELF_HOSTING_GUIDE_URL = "https://github.com/lgpy/family-care/blob/main/docs/self-hosting.md"
+
+/**
+ * "Connect your server" (D36): the first screen of the public build, which
+ * ships with no server. The user enters their own Supabase project (URL and
+ * publishable key), their PowerSync instance URL and optionally a Google
+ * sign-in client id. The server is checked before it is saved.
+ *
+ * Also used from the sign-in screen as "Change server" ([isChange]): it warns
+ * that switching signs this phone out, and once saved the app restarts so the
+ * new server's data layer is built from scratch.
+ */
+@Composable
+fun BackendSetupScreen(
+    initial: BackendConfig?,
+    isChange: Boolean,
+    onSaved: () -> Unit,
+    modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
+) {
+    val viewModel = koinViewModel<BackendSetupViewModel>(parameters = { parametersOf(initial) })
+    val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
+
+    LaunchedEffect(state.saved) {
+        if (state.saved) {
+            if (state.needsRestart) RestartApp.restart(context) else onSaved()
+        }
+    }
+
+    Surface(modifier = modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp, vertical = 32.dp),
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(
+                text = stringResource(R.string.app_name),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Text(
+                text = stringResource(
+                    if (isChange) R.string.backend_change_title else R.string.backend_setup_title,
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = stringResource(
+                    if (isChange) R.string.backend_change_body else R.string.backend_setup_body,
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            if (isChange) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Surface(
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.tertiaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                ) {
+                    Text(
+                        text = stringResource(R.string.backend_change_warning),
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(18.dp))
+
+            SetupField(
+                label = stringResource(R.string.backend_supabase_url),
+                value = state.draft.supabaseUrl,
+                onValueChange = { viewModel.onDraftChange(state.draft.copy(supabaseUrl = it)) },
+                placeholder = stringResource(R.string.backend_supabase_url_hint),
+                error = stringResource(R.string.backend_error_url)
+                    .takeIf { BackendField.SUPABASE_URL in state.errors },
+                keyboardType = KeyboardType.Uri,
+                enabled = !state.checking,
+            )
+            SetupField(
+                label = stringResource(R.string.backend_supabase_key),
+                value = state.draft.supabasePublishableKey,
+                onValueChange = { viewModel.onDraftChange(state.draft.copy(supabasePublishableKey = it)) },
+                placeholder = stringResource(R.string.backend_supabase_key_hint),
+                error = stringResource(R.string.backend_error_key)
+                    .takeIf { BackendField.SUPABASE_KEY in state.errors },
+                keyboardType = KeyboardType.Password,
+                enabled = !state.checking,
+            )
+            SetupField(
+                label = stringResource(R.string.backend_powersync_url),
+                value = state.draft.powerSyncUrl,
+                onValueChange = { viewModel.onDraftChange(state.draft.copy(powerSyncUrl = it)) },
+                placeholder = stringResource(R.string.backend_powersync_url_hint),
+                error = stringResource(R.string.backend_error_url)
+                    .takeIf { BackendField.POWERSYNC_URL in state.errors },
+                keyboardType = KeyboardType.Uri,
+                enabled = !state.checking,
+            )
+            SetupField(
+                label = stringResource(R.string.backend_google_client),
+                value = state.draft.googleWebClientId,
+                onValueChange = { viewModel.onDraftChange(state.draft.copy(googleWebClientId = it)) },
+                placeholder = stringResource(R.string.backend_google_client_hint),
+                error = stringResource(R.string.backend_error_google)
+                    .takeIf { BackendField.GOOGLE_CLIENT_ID in state.errors },
+                helper = stringResource(R.string.backend_google_client_helper),
+                keyboardType = KeyboardType.Uri,
+                enabled = !state.checking,
+            )
+
+            state.problem?.let { problem ->
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = stringResource(
+                        when (problem) {
+                            BackendSaveProblem.UNREACHABLE -> R.string.backend_error_unreachable
+                            BackendSaveProblem.INVALID_KEY -> R.string.backend_error_invalid_key
+                        },
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+            TextButton(
+                onClick = { uriHandler.openUri(SELF_HOSTING_GUIDE_URL) },
+                modifier = Modifier.align(Alignment.CenterHorizontally),
+            ) {
+                Text(
+                    text = stringResource(R.string.backend_guide_link),
+                    textAlign = TextAlign.Center,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(10.dp))
+            if (state.checking) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CapsuleCatLoader()
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = stringResource(R.string.backend_checking),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            } else if (isChange && onCancel != null) {
+                Row(modifier = Modifier.fillMaxWidth()) {
+                    OutlinedButton(
+                        onClick = onCancel,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = stringResource(R.string.backend_cancel))
+                    }
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Button(
+                        onClick = viewModel::submit,
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Text(text = stringResource(R.string.backend_save))
+                    }
+                }
+            } else {
+                Button(
+                    onClick = viewModel::submit,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(text = stringResource(R.string.backend_connect))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SetupField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    error: String?,
+    keyboardType: KeyboardType,
+    enabled: Boolean,
+    helper: String? = null,
+) {
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        label = { Text(text = label) },
+        placeholder = { Text(text = placeholder) },
+        singleLine = true,
+        enabled = enabled,
+        isError = error != null,
+        supportingText = (error ?: helper)?.let { text -> { Text(text = text) } },
+        keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 6.dp),
+    )
+}
+
+/**
+ * Restarts the app after the active server changed: the process is replaced
+ * so the data layer, session and sync are built for the new server, never
+ * carrying anything from the old one.
+ */
+object RestartApp {
+    fun restart(context: Context) {
+        val intent: Intent? = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        intent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        if (intent != null) context.startActivity(intent)
+        Runtime.getRuntime().exit(0)
+    }
+}

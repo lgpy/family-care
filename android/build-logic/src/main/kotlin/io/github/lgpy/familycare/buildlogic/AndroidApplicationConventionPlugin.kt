@@ -23,8 +23,8 @@ class AndroidApplicationConventionPlugin : Plugin<Project> {
                 defaultConfig {
                     minSdk = 33
                     targetSdk = 36
-                    versionCode = 12
-                    versionName = "0.10.0"
+                    versionCode = 13
+                    versionName = "0.11.0"
                 }
                 compileOptions {
                     sourceCompatibility = JavaVersion.VERSION_17

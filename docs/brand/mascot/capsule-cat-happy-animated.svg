@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" aria-label="Capsule cat, happy, animated">
+  <title>Capsule cat, happy, animated</title>
+  <defs><radialGradient id="blush"><stop offset="0" stop-color="#F2A7BD" stop-opacity="0.95"/><stop offset="1" stop-color="#F2A7BD" stop-opacity="0"/></radialGradient></defs>
+  <style>
+    #body{transform-box:view-box;transform-origin:100px 186px;animation:breathe 3.4s ease-in-out infinite}
+    @keyframes breathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.022)}}
+    #ear-right{transform-box:view-box;transform-origin:129px 68px;animation:twitch 7s ease-in-out infinite}
+    @keyframes twitch{0%,88%,100%{transform:rotate(0deg)}90%{transform:rotate(-7deg)}93%{transform:rotate(3deg)}96%{transform:rotate(0deg)}}
+    #eyes{transform-box:view-box;transform-origin:100px 82px;animation:blink 4.6s ease-in-out infinite}
+    @keyframes blink{0%,91%,100%{transform:scaleY(1)}94%{transform:scaleY(.08)}97%{transform:scaleY(1)}}
+    @media (prefers-reduced-motion:reduce){*{animation:none!important}}
+    #body{animation:happy-bounce 1.6s ease-in-out infinite}
+    @keyframes happy-bounce{0%,100%{transform:translateY(0) scale(1,1)}40%{transform:translateY(-5px) scale(.99,1.03)}60%{transform:translateY(0) scale(1.02,.98)}}
+    #eyes{animation:none}
+    #paw-right{transform-box:view-box;transform-origin:120px 168px;animation:wave 1.6s ease-in-out infinite}
+    @keyframes wave{0%,100%{transform:rotate(0deg)}50%{transform:rotate(-14deg)}}
+  </style>
+  <g id="body">
+    <path id="tail" d="M145.5,159.3L151.6,157.7L157.9,154.5L163.3,150.3L168.1,145.1L171.9,139.3L175.1,133.0L177.6,126.3L179.2,119.3L180.1,112.2L180.2,105.0L179.2,98.1L177.0,91.6L173.7,85.8L169.7,80.9L166.9,80.3L166.3,83.1L168.9,88.4L170.4,93.8L171.0,99.5L171.2,105.2L170.7,111.2L169.4,117.1L167.4,122.7L164.9,128.0L161.9,132.9L158.5,137.1L154.9,140.3L151.1,142.7L147.2,144.1L142.5,144.7Z" fill="#E6D3A6" stroke="#E6D3A6" stroke-width="1.5" stroke-linejoin="round"><animate attributeName="d" dur="1.6s" repeatCount="indefinite" calcMode="spline" keySplines="0.33 0 0.2 1;0.33 0 0.2 1" values="M145.5,159.3L151.6,157.7L157.9,154.5L163.3,150.3L168.1,145.1L171.9,139.3L175.1,133.0L177.6,126.3L179.2,119.3L180.1,112.2L180.2,105.0L179.2,98.1L177.0,91.6L173.7,85.8L169.7,80.9L166.9,80.3L166.3,83.1L168.9,88.4L170.4,93.8L171.0,99.5L171.2,105.2L170.7,111.2L169.4,117.1L167.4,122.7L164.9,128.0L161.9,132.9L158.5,137.1L154.9,140.3L151.1,142.7L147.2,144.1L142.5,144.7Z;M144.8,159.4L151.2,158.4L157.9,156.0L163.9,152.6L169.1,148.3L173.7,143.2L177.5,137.6L180.6,131.6L182.9,125.3L184.5,118.8L185.2,112.3L185.0,105.9L183.5,99.7L181.1,94.0L177.8,89.1L175.1,88.2L174.2,90.9L175.9,96.0L176.7,101.1L176.6,106.3L176.2,111.5L175.1,116.8L173.3,121.9L171.0,127.0L168.1,131.4L164.7,135.4L160.9,138.9L156.9,141.6L152.7,143.4L148.4,144.4L143.2,144.6Z;M145.5,159.3L151.6,157.7L157.9,154.5L163.3,150.3L168.1,145.1L171.9,139.3L175.1,133.0L177.6,126.3L179.2,119.3L180.1,112.2L180.2,105.0L179.2,98.1L177.0,91.6L173.7,85.8L169.7,80.9L166.9,80.3L166.3,83.1L168.9,88.4L170.4,93.8L171.0,99.5L171.2,105.2L170.7,111.2L169.4,117.1L167.4,122.7L164.9,128.0L161.9,132.9L158.5,137.1L154.9,140.3L151.1,142.7L147.2,144.1L142.5,144.7Z"/></path>
+    <g id="ear-left"><path d="M65.4,62.8 Q58,68 57,59.1 L53,24.9 Q52,16 60,20.2 L90,35.8 Q98,40 90.6,45.2 Z" fill="#7CC48A"/><path d="M67.2,53.3 Q63,56 62.3,51.1 L59.7,33.9 Q59,29 63.5,31.2 L80.5,39.8 Q85,42 80.8,44.7 Z" fill="#5B976C"/></g>
+    <g id="ear-right"><path d="M134.6,62.8 Q142,68 143,59.1 L147,24.9 Q148,16 140,20.2 L110,35.8 Q102,40 109.4,45.2 Z" fill="#7CC48A"/><path d="M132.8,53.3 Q137,56 137.7,51.1 L140.3,33.9 Q141,29 136.5,31.2 L119.5,39.8 Q115,42 119.2,44.7 Z" fill="#5B976C"/></g>
+    <path id="top" d="M50,116 V85 A50,50 0 0 1 150,85 V116 Z" fill="#7CC48A"/>
+    <path id="bottom" d="M50,116 V135 A50,50 0 0 0 150,135 V116 Z" fill="#F6EBD0"/>
+    <rect id="seam" x="50" y="114.5" width="100" height="3" fill="#000000" fill-opacity="0.06"/>
+    <ellipse id="shine" cx="64" cy="140" rx="4" ry="10" fill="#FFFFFF" fill-opacity="0.6"/>
+    <g id="paw-left"><ellipse cx="80" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M76,178 v4 M84,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g id="paw-right"><ellipse cx="120" cy="177" rx="14" ry="9.5" fill="#E2CB98"/><path d="M116,178 v4 M124,178 v4" fill="none" stroke="#C2A86F" stroke-width="2" stroke-linecap="round"/></g>
+    <g id="face">
+      <g id="blush-cheeks"><ellipse cx="73" cy="101" rx="12" ry="6.5" fill="url(#blush)"/><ellipse cx="127" cy="101" rx="12" ry="6.5" fill="url(#blush)"/></g>
+      <g id="eyes" fill="#FFFFFF"><path d="M70,85 Q78,75 86,85 M114,85 Q122,75 130,85" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round"/></g>
+      <g id="mouth" fill="#FFFFFF"><path d="M92,96 Q96,102 100,96 Q104,102 108,96" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></g>
+    </g>
+  </g>
+
+</svg>

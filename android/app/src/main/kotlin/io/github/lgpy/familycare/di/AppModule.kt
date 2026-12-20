@@ -7,6 +7,10 @@ import io.github.lgpy.familycare.auth.PushAwareAuthRepository
 import io.github.lgpy.familycare.core.data.DataLayer
 import io.github.lgpy.familycare.core.data.activity.ActivityRepository
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendSettings
+import io.github.lgpy.familycare.core.data.backend.AndroidBackendStorage
+import io.github.lgpy.familycare.core.data.backend.SharedPreferencesBackendConfigStore
 import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
@@ -77,6 +81,8 @@ import io.github.lgpy.familycare.feature.patientinfo.profile.PatientInfoAlerts
 import io.github.lgpy.familycare.feature.patientinfo.profile.PatientInfoPatientSummarySource
 import io.github.lgpy.familycare.ui.MoreViewModel
 import io.github.lgpy.familycare.ui.SignInViewModel
+import io.github.lgpy.familycare.ui.backend.BackendSetupViewModel
+import io.github.lgpy.familycare.ui.backend.HttpBackendProbe
 import io.github.lgpy.familycare.ui.activity.ActivityViewModel
 import io.github.lgpy.familycare.ui.circle.CircleGateViewModel
 import io.github.lgpy.familycare.ui.circle.FamilyCircleViewModel
@@ -123,11 +129,18 @@ val appModule: Module = module {
     // module adds `medications`, `regimens` and `dose_log` with their upload
     // rules, patient-info adds `info.patient_info`, and core/data merges them
     // with the core's own tables.
-    single { DataLayer.create(
+    single {
+        val settings = get<BackendSettings>()
+        val config = settings.current.value
+        // Only reachable after BackendGate (or Application.startServices) has
+        // confirmed a server is configured.
+        checkNotNull(config) { "No server is configured" }
+        DataLayer.create(
             context = androidContext(),
-            supabaseUrl = BuildConfig.SUPABASE_URL,
-            publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
-            powerSyncUrl = BuildConfig.POWERSYNC_URL,
+            supabaseUrl = config.supabaseUrl,
+            publishableKey = config.supabasePublishableKey,
+            powerSyncUrl = config.powerSyncUrl,
+            storageScope = if (settings.isCustom) config.storageKey else null,
             featureTables = listOf(
                 MedicationsData.syncedTables,
                 PatientInfoData.syncedTables,
@@ -141,6 +154,7 @@ val appModule: Module = module {
         PushAwareAuthRepository(
             delegate = get<DataLayer>().authRepository,
             push = get(),
+            pushEnabled = BuildConfig.PUSH_ENABLED,
         )
     }
     single<SyncService> { get<DataLayer>().sync }
@@ -365,9 +379,31 @@ val appModule: Module = module {
     // this phone. The types and the jobs live in :core:notifications. The token
     // is fetched by Firebase and never logged; the registration is retried by
     // WorkManager while offline, and the session (above) is what triggers it.
-    single<PushDeviceRepository> { get<DataLayer>().pushDeviceRepository }
+    // D36: the public build (no compiled-in environment) has no Firebase
+    // project of its own; its push collaborators do nothing, so no token is
+    // registered anywhere and the server-side push jobs are never triggered.
+    // Local dose and appointment reminders are unaffected.
+    single<PushDeviceRepository> {
+        if (BuildConfig.PUSH_ENABLED) {
+            get<DataLayer>().pushDeviceRepository
+        } else {
+            object : PushDeviceRepository {
+                override suspend fun register(token: String): Result<Unit> = Result.success(Unit)
+                override suspend fun unregister(token: String): Result<Unit> = Result.success(Unit)
+            }
+        }
+    }
     single<PushRegistrationStore> { SharedPreferencesPushRegistrationStore(androidContext()) }
-    single<FcmTokenSource> { FirebaseTokenSource() }
+    single<FcmTokenSource> {
+        if (BuildConfig.PUSH_ENABLED) {
+            FirebaseTokenSource()
+        } else {
+            object : FcmTokenSource {
+                override suspend fun token(): String? = null
+                override suspend fun deleteToken(): Boolean = false
+            }
+        }
+    }
     single {
         PushTokenRegistrar(
             repository = get(),
@@ -386,10 +422,20 @@ val appModule: Module = module {
     }
 
     // Needs an Activity at call time, so it is a plain collaborator rather than
-    // a singleton holding one.
-    single { GoogleSignIn(webClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID) }
+    // a singleton holding one. The client id comes from the active server: the
+    // compiled-in environment, or the one the user entered (empty hides Google).
+    single { GoogleSignIn(webClientId = get<BackendSettings>().current.value?.googleWebClientId.orEmpty()) }
 
     viewModel { SignInViewModel(get()) }
+    viewModel { (initial: BackendConfig?) ->
+        BackendSetupViewModel(
+            initial = initial,
+            settings = get(),
+            probe = get(),
+            wipe = { scope -> AndroidBackendStorage.wipe(androidContext(), scope) },
+        )
+    }
+    single { HttpBackendProbe() }
 
     // M2 screens. Each view model exposes a StateFlow of UI state and takes the
     // domain interfaces, so the unit tests run against fakes.
@@ -438,4 +484,24 @@ val appModule: Module = module {
     // App shell: the message about a change the server refused. It only needs
     // the sync state, which is a domain type.
     viewModel { UploadRejectionViewModel(syncService = get()) }
+}
+
+/**
+ * The server compiled into this build from `android/environments/`, or null
+ * when the environment has none (the public build). All three values must be
+ * present for it to count as a server.
+ */
+private fun builtInBackend(): BackendConfig? {
+    if (BuildConfig.SUPABASE_URL.isBlank() ||
+        BuildConfig.SUPABASE_PUBLISHABLE_KEY.isBlank() ||
+        BuildConfig.POWERSYNC_URL.isBlank()
+    ) {
+        return null
+    }
+    return BackendConfig(
+        supabaseUrl = BuildConfig.SUPABASE_URL,
+        supabasePublishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
+        powerSyncUrl = BuildConfig.POWERSYNC_URL,
+        googleWebClientId = BuildConfig.GOOGLE_WEB_CLIENT_ID.ifBlank { null },
+    )
 }

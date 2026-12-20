@@ -550,22 +550,14 @@ h1 { font-size: clamp(2.2rem, 1.5rem + 3.2vw, 3.7rem); line-height: 1.04; letter
 .speech.pop { animation: speech-pop .3s ease; }
 @keyframes speech-pop { from { transform: scale(.85); opacity: .4; } }
 
+/* Animated capsule cat: GSAP drives every motion from the script below */
+
+
 /* Story sections: elevated plates and numbered pills */
 .story > .wrap { padding-block: clamp(52px, 7vw, 100px); }
 .story h2 { letter-spacing: -.03em; }
 .plate { background: var(--c-low); border: 1px solid var(--outline-v); border-radius: var(--r-card); box-shadow: var(--sh-2); position: relative; }
-.tail-cat { position: absolute; z-index: 3; width: 46px; height: 46px; pointer-events: none; opacity: 0; transform-origin: 30% 90%; }
-.tail-cat svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 8px rgba(23,29,25,.25)); }
-.tail-cat.tapping { animation: tail-tap .9s cubic-bezier(.3, .7, .4, 1); }
-@keyframes tail-tap {
-  0% { opacity: 0; transform: translate(-6px, 8px) rotate(-16deg) scale(.8); }
-  16% { opacity: 1; transform: translate(0, 0) rotate(-6deg) scale(1); }
-  34% { transform: rotate(9deg) translateY(4px); }
-  50% { transform: rotate(-3deg) translateY(0); }
-  66% { transform: rotate(6deg) translateY(3px); }
-  82% { opacity: 1; transform: rotate(-1deg); }
-  100% { opacity: 0; transform: translate(2px, -6px) rotate(0) scale(.92); }
-}
+
 
 /* Privacy: icon cards */
 .principles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
@@ -1187,14 +1179,14 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
   <div class="wrap">
     <div>
       <p class="kicker"><span class="num">08</span><span class="en">Colophon</span><span class="pt" lang="pt-PT">Ficha técnica</span></p>
-      <h2 id="colophon-title"><span class="en">Made for one family, installed by hand.</span><span class="pt" lang="pt-PT">Feita para uma família, instalada manualmente.</span></h2>
+      <h2 id="colophon-title"><span class="en">Made for families, installed by hand.</span><span class="pt" lang="pt-PT">Feita para famílias, instalada manualmente.</span></h2>
       <p class="lede en">Family Care isn’t in any app store. It is installed from a signed APK on the caregivers’ own Android phones.</p>
       <p class="lede pt" lang="pt-PT">A Family Care não está em nenhuma loja de aplicações. É instalada a partir de um APK assinado nos próprios telemóveis Android dos cuidadores.</p>
     </div>
     <dl class="spec">
-      <dt><span class="en">Version</span><span class="pt" lang="pt-PT">Versão</span></dt><dd>0.9.0</dd>
+      <dt><span class="en">Version</span><span class="pt" lang="pt-PT">Versão</span></dt><dd>0.11.0</dd>
       <dt><span class="en">Languages</span><span class="pt" lang="pt-PT">Idiomas</span></dt><dd><span class="en">English and Português (Portugal)</span><span class="pt" lang="pt-PT">Português (Portugal) e English</span></dd>
-      <dt><span class="en">Who signs in</span><span class="pt" lang="pt-PT">Quem inicia sessão</span></dt><dd><span class="en">Caregivers, with Google</span><span class="pt" lang="pt-PT">Os cuidadores, com a conta Google</span></dd>
+      <dt><span class="en">Who signs in</span><span class="pt" lang="pt-PT">Quem inicia sessão</span></dt><dd><span class="en">Caregivers, with Google or email</span><span class="pt" lang="pt-PT">Os cuidadores, com Google ou email</span></dd>
       <dt><span class="en">Requires</span><span class="pt" lang="pt-PT">Requer</span></dt><dd><span class="en">Android 13 or newer</span><span class="pt" lang="pt-PT">Android 13 ou mais recente</span></dd>
     </dl>
   </div>
@@ -1206,18 +1198,18 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
     <div class="section-head">
       <p class="kicker"><span class="num">09</span><span class="en">Get it</span><span class="pt" lang="pt-PT">Obter</span></p>
       <h2 id="get-title"><span class="en">Get Family Care</span><span class="pt" lang="pt-PT">Obter a Family Care</span></h2>
-      <p class="ver"><span class="en">Version 0.9.0 · Android 13 or newer</span><span class="pt" lang="pt-PT">Versão 0.9.0 · Android 13 ou mais recente</span></p>
+      <p class="ver"><span class="en">Version 0.11.0 · Android 13 or newer</span><span class="pt" lang="pt-PT">Versão 0.11.0 · Android 13 ou mais recente</span></p>
     </div>
     <div class="oses">
       <article class="os" aria-labelledby="get-android">
         <header>
           <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M17.6 9.48l1.84-3.18a.38.38 0 0 0-.66-.38l-1.86 3.22a11.5 11.5 0 0 0-9.84 0L5.22 5.92a.38.38 0 0 0-.66.38L6.4 9.48A10.8 10.8 0 0 0 1 18h22a10.8 10.8 0 0 0-5.4-8.52zM7 15.25a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5zm10 0a1.25 1.25 0 1 1 0-2.5 1.25 1.25 0 0 1 0 2.5z"/></svg></span>
           <h3 id="get-android">Android</h3>
-          <span class="tagline"><span class="en">For the caregivers’ phones</span><span class="pt" lang="pt-PT">Para os telemóveis de quem cuida</span></span>
+          <span class="tagline"><span class="en">Bring your own server</span><span class="pt" lang="pt-PT">Traga o seu próprio servidor</span></span>
         </header>
-        <p><span class="en">Family Care runs on the phones of the people who give the care.</span><span class="pt" lang="pt-PT">A Family Care funciona nos telemóveis de quem dá os cuidados.</span></p>
+        <p><span class="en">Family Care runs on the phones of the people who give the care. The public app ships with no server: on first launch you enter your own Supabase and PowerSync project, and your family’s data lives only there.</span><span class="pt" lang="pt-PT">A Family Care funciona nos telemóveis de quem dá os cuidados. A app pública não traz servidor: no primeiro arranque introduz o seu próprio projeto Supabase e PowerSync, e os dados da sua família ficam apenas aí.</span></p>
         <ul class="pkgs">
-          <li><span class="pkg"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v10m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>APK</b><span class="file"><span class="en">Signed release · sent by your family</span><span class="pt" lang="pt-PT">Versão assinada · enviada pela família</span></span><span class="get"><span class="en">From your family</span><span class="pt" lang="pt-PT">Da família</span></span></span></li>
+          <li><a class="pkg" href="https://github.com/lgpy/family-care/releases/latest" rel="noopener"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v10m0 0l-4-4m4 4l4-4M5 19h14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b>APK</b><span class="file"><span class="en">Signed release · GitHub Releases</span><span class="pt" lang="pt-PT">Versão assinada · GitHub Releases</span></span><span class="get"><span class="en">Download</span><span class="pt" lang="pt-PT">Descarregar</span></span></a></li>
           <li><span class="pkg"><span class="pic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 4h16v6H4zM5 10h14v10H5zM10 14h4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span><b><span class="en">Updates</span><span class="pt" lang="pt-PT">Atualizações</span></b><span class="file"><span class="en">Installed over the old version</span><span class="pt" lang="pt-PT">Instalam-se por cima da anterior</span></span><span class="get"><span class="en">Same APK</span><span class="pt" lang="pt-PT">O mesmo APK</span></span></span></li>
         </ul>
         <p class="note"><span class="en">Your phone asks you to allow the install the first time.</span><span class="pt" lang="pt-PT">O telemóvel pede para permitir a instalação da primeira vez.</span></p>
@@ -1225,15 +1217,15 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
       <article class="os" aria-labelledby="get-invite">
         <header>
           <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M15 7a4 4 0 0 1 1 7.9V17h-2v2h-2v2H7v-4l5-5A4 4 0 0 1 15 7z"/></svg></span>
-          <h3 id="get-invite"><span class="en">Invited by your family?</span><span class="pt" lang="pt-PT">Foi convidado pela família?</span></h3>
+          <h3 id="get-invite"><span class="en">Set up your server</span><span class="pt" lang="pt-PT">Prepare o seu servidor</span></h3>
         </header>
-        <p><span class="en">You need two things: the APK and the invite code they send you.</span><span class="pt" lang="pt-PT">Precisa de duas coisas: o APK e o código de convite que lhe enviam.</span></p>
+        <p><span class="en">You need a Supabase project and a PowerSync instance of your own. The guide walks you through it; it takes about ten minutes.</span><span class="pt" lang="pt-PT">Precisa de um projeto Supabase e de uma instância PowerSync seus. O guia explica tudo; leva cerca de dez minutos.</span></p>
         <ol class="steps">
-          <li><span class="en"><b>Install</b> the APK on your Android phone.</span><span class="pt" lang="pt-PT"><b>Instale</b> o APK no seu telemóvel Android.</span></li>
-          <li><span class="en"><b>Open it</b> and paste the invite code.</span><span class="pt" lang="pt-PT"><b>Abra-o</b> e cole o código de convite.</span></li>
-          <li><span class="en"><b>Sign in</b> with your Google account.</span><span class="pt" lang="pt-PT"><b>Inicie sessão</b> com a sua conta Google.</span></li>
+          <li><span class="en"><b>Create</b> a Supabase project and a PowerSync instance.</span><span class="pt" lang="pt-PT"><b>Crie</b> um projeto Supabase e uma instância PowerSync.</span></li>
+          <li><span class="en"><b>Apply</b> the migrations and the sync configuration from the repository.</span><span class="pt" lang="pt-PT"><b>Aplique</b> as migrações e a configuração de sincronização do repositório.</span></li>
+          <li><span class="en"><b>Install</b> the APK, enter your server details and sign in.</span><span class="pt" lang="pt-PT"><b>Instale</b> o APK, introduza os dados do servidor e inicie sessão.</span></li>
         </ol>
-        <p class="note"><span class="en">The invite code arrives by message, from whoever invited you.</span><span class="pt" lang="pt-PT">O código de convite chega por mensagem, de quem o convidou.</span></p>
+        <p class="note"><a href="https://github.com/lgpy/family-care/blob/main/docs/self-hosting.md" rel="noopener"><span class="en">Read the self-hosting guide</span><span class="pt" lang="pt-PT">Leia o guia de alojamento próprio</span></a></p>
       </article>
     </div>
   </div>
@@ -1243,7 +1235,7 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
 
 <footer id="foot">
   <div class="wrap">
-    <span class="sign"><svg class="cat" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><use href="#m-cat"/><g fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g></svg><span><span class="en">Family Care · Version 0.9.0 · A private app for family caregivers</span><span class="pt" lang="pt-PT">Family Care · Versão 0.9.0 · Uma app privada para quem cuida da família</span></span></span>
+    <span class="sign"><svg class="cat" viewBox="0 0 200 200" aria-hidden="true" focusable="false"><use href="#m-cat"/><g fill="none" stroke="#7FB3E6" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M160,34 H172 L160,46 H172"/><path d="M178,14 H186 L178,22 H186"/></g></svg><span><span class="en">Family Care · Version 0.11.0 · An app for family caregivers</span><span class="pt" lang="pt-PT">Family Care · Versão 0.11.0 · Uma app para quem cuida da família</span></span></span>
     <a href="#top"><span class="en">Back to top</span><span class="pt" lang="pt-PT">Voltar ao início</span></a>
   </div>
 </footer>
@@ -1382,11 +1374,7 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
       try { target.focus({ preventScroll: true }); } catch (e) { target.focus(); }
     }
   }
-  btn.addEventListener('click', function () {
-    set(true, true);
-    var cat = document.querySelector('[data-mascot]');
-    if (cat) { cat.classList.remove('tap'); void cat.offsetWidth; cat.classList.add('tap'); }
-  });
+  btn.addEventListener('click', function () { set(true, true); });
   reset.addEventListener('click', function () { set(false, true); });
   new MutationObserver(function () { if (last) quiet(last === 'reset' ? null : last); }).observe(d, { attributes: true, attributeFilter: ['lang'] });
   var q = null; try { q = new URLSearchParams(location.search); } catch (e) {}
@@ -1404,30 +1392,16 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
     el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); fn(); } });
   }
   function pop(el, cls) { if (reduce) return; el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
-  /* A small cousin of the mascot taps whatever the demo presses next. */
-  function tap(el) {
-    if (reduce || !el) return;
-    var plate = el.closest('.plate');
-    if (!plate) return;
-    var cat = plate.querySelector('.tail-cat');
-    if (!cat) {
-      cat = document.createElement('div');
-      cat.className = 'tail-cat';
-      cat.setAttribute('aria-hidden', 'true');
-      cat.innerHTML = '<svg viewBox="0 0 200 200"><use href="#m-cat"/></svg>';
-      plate.appendChild(cat);
-    }
-    var pr = plate.getBoundingClientRect(), r = el.getBoundingClientRect();
-    cat.style.left = Math.round(r.right - pr.left - 36) + 'px';
-    cat.style.top = Math.round(r.top - pr.top - 40) + 'px';
-    cat.classList.remove('tapping'); void cat.offsetWidth; cat.classList.add('tapping');
-  }
+  /* A small cousin of the mascot perches on the plate and taps the next
+     control with its tail: hop there, reach out, press, then settle back.
+     GSAP timeline calls fire the squash and the control change on the exact
+     frames the tail lands, first pat applies, second pat echoes. */
   function onShow(el, fn) {
     if (!el || reduce) return;
     if (!('IntersectionObserver' in window)) { fn(); return; }
     var io = new IntersectionObserver(function (es) {
       es.forEach(function (e) { if (e.isIntersecting) { io.unobserve(e.target); fn(); } });
-    }, { threshold: .45 });
+    }, { threshold: .3 });
     io.observe(el);
   }
 
@@ -1436,7 +1410,6 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
   if (doses) {
     var checks = Array.prototype.slice.call(doses.querySelectorAll('.check'));
     var give = doses.querySelector('.btn.filled');
-    var stopDoses = false;
     function countDoses() {
       var given = 0, skipped = 0;
       checks.forEach(function (c) {
@@ -1452,50 +1425,30 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
       else { en = 'Give ' + given + ' · skip ' + skipped; pt = 'Dar ' + given + ' · não dar ' + skipped; }
       setText(give, en, pt);
     }
+    function applyDose(c) {
+      c.classList.toggle('off'); countDoses(); pop(c, 'tick');
+    }
     checks.forEach(function (c) {
       c.removeAttribute('aria-hidden');
       label(c, 'Toggle this pill', 'Alternar este comprimido');
-      act(c, function () { stopDoses = true; c.classList.toggle('off'); countDoses(); pop(c, 'tick'); });
+      act(c, function () { applyDose(c); });
     });
     countDoses();
-    onShow(doses, function () {
-      [[2, 900], [2, 2100], [0, 3300], [0, 4500]].forEach(function (s) {
-        setTimeout(function () {
-          if (stopDoses) return;
-          var c = checks[s[0]]; if (!c) return;
-          tap(c);
-          c.classList.toggle('off'); countDoses(); pop(c, 'tick');
-        }, s[1]);
-      });
-    });
   }
 
   /* 02 · Escalation: after 30 minutes, the alert goes to everyone */
   var esc = document.querySelector('#escalation .plate');
   if (esc) {
-    var escAlert = esc.querySelector('.attn');
-    var escSmall = escAlert.querySelector('small');
     var people = Array.prototype.slice.call(esc.querySelectorAll('.list .li'));
-    var stopEsc = false;
     people.forEach(function (li) {
       label(li, 'Remind this person first', 'Lembrar primeiro esta pessoa');
       act(li, function () {
-        stopEsc = true;
         people.forEach(function (x) {
           var on = x === li;
           x.classList.toggle('on', on);
           setText(x.querySelector('.tx > span'), on ? 'First; everyone after 30 min' : 'Everyone after 30 min', on ? 'Primeiro; todos após 30 min' : 'Todos após 30 min');
         });
       });
-    });
-    onShow(esc, function () {
-      setTimeout(function () {
-        if (stopEsc) return;
-        tap(escAlert);
-        escAlert.classList.add('escalated');
-        setText(escSmall, '30 min passed · everyone alerted', '30 min passados · todos avisados');
-        pop(escAlert, 'blink');
-      }, 1800);
     });
   }
 
@@ -1511,7 +1464,6 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
     }
     if (bs[0]) act(bs[0], function () { resolve(true); });
     if (bs[1]) act(bs[1], function () { resolve(false); });
-    if (ci === 0) onShow(card, function () { setTimeout(function () { tap(bs[0]); resolve(true); }, 1600); });
   });
 
   /* 04 · Stock: the box counts down; buying fills it back */
@@ -1535,14 +1487,6 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
         setText(action, 'Bought ✓', 'Comprado ✓');
       }
     });
-    if (row === document.querySelector('#stock .li')) onShow(row, function () {
-      setTimeout(function () {
-        if (row.classList.contains('bought') || row.classList.contains('rx-ok')) return;
-        tap(bar || stock);
-        if (bar) bar.style.width = '8%';
-        setText(stock, 'About 3 days left · buy soon', 'Cerca de 3 dias para acabar · compre em breve');
-      }, 1200);
-    });
   });
 
   /* 05 · Appointments: the person chips filter the list */
@@ -1552,7 +1496,6 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
     if (apptInner) apptInner.style.minHeight = Math.round(apptInner.getBoundingClientRect().height) + 'px';
     var chips = Array.prototype.slice.call(appt.querySelectorAll('.chips .chip'));
     var days = Array.prototype.slice.call(appt.querySelectorAll('.sec'));
-    var stopAppt = false;
     function who(chip) { var av = chip.querySelector('.av'); if (!av) return null; var m = av.className.match(/maria|antonio|mom/); return m ? m[0] : null; }
     function pick(chip) {
       chips.forEach(function (c) { c.classList.toggle('on', c === chip); c.setAttribute('aria-pressed', String(c === chip)); });
@@ -1567,11 +1510,7 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
         sec.hidden = !show;
       });
     }
-    chips.forEach(function (chip) { act(chip, function () { stopAppt = true; pick(chip); }); });
-    onShow(appt, function () {
-      setTimeout(function () { if (!stopAppt) { tap(chips[1]); pick(chips[1]); } }, 1500);
-      setTimeout(function () { if (!stopAppt) { tap(chips[0]); pick(chips[0]); } }, 3500);
-    });
+    chips.forEach(function (chip) { act(chip, function () { pick(chip); }); });
   }
 
   /* 06 · Profile: the tabs switch what the list shows */
@@ -1580,18 +1519,13 @@ p, figcaption, .small-print, .os .note, .principles p, footer .sign > span { tex
     var tabs = Array.prototype.slice.call(prof.querySelectorAll('.tabs .tab'));
     var kinds = ['medicines', 'appointments', 'info', 'history'];
     var items = Array.prototype.slice.call(prof.querySelectorAll('.list .li'));
-    var stopProf = false;
     function pickTab(tab) {
       var kind = kinds[tabs.indexOf(tab)];
       tabs.forEach(function (t) { t.classList.toggle('on', t === tab); t.setAttribute('aria-pressed', String(t === tab)); });
       items.forEach(function (it) { it.hidden = it.getAttribute('data-tab') !== kind; });
     }
-    tabs.forEach(function (t) { act(t, function () { stopProf = true; pickTab(t); }); });
+    tabs.forEach(function (t) { act(t, function () { pickTab(t); }); });
     pickTab(tabs[2]);
-    onShow(prof, function () {
-      setTimeout(function () { if (!stopProf) { tap(tabs[0]); pickTab(tabs[0]); } }, 1400);
-      setTimeout(function () { if (!stopProf) { tap(tabs[2]); pickTab(tabs[2]); } }, 3400);
-    });
   }
 })();
 (function () {

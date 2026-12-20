@@ -6,7 +6,10 @@ import com.powersync.PowerSyncDatabase
 import com.powersync.encryption.AndroidEncryptedDatabaseFactory
 import com.powersync.encryption.Key
 import com.powersync.sync.configureSyncHttpClient
+import com.russhwolf.settings.SharedPreferencesSettings
+import io.github.jan.supabase.auth.SettingsSessionManager
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.lgpy.familycare.core.data.backend.BackendStorage
 import io.github.lgpy.familycare.core.data.activity.ActivityRepository
 import io.github.lgpy.familycare.core.data.activity.SupabaseActivityRepository
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
@@ -19,7 +22,6 @@ import io.github.lgpy.familycare.core.data.circle.SupabasePatientRpc
 import io.github.lgpy.familycare.core.data.push.SupabasePushDeviceRepository
 import io.github.lgpy.familycare.core.data.sync.AndroidKeystoreCipher
 import io.github.lgpy.familycare.core.data.sync.CoreSyncedTables
-import io.github.lgpy.familycare.core.data.sync.DATABASE_FILE_NAME
 import io.github.lgpy.familycare.core.data.sync.FileKeyBlobStore
 import io.github.lgpy.familycare.core.data.sync.FileLocalOwnerStore
 import io.github.lgpy.familycare.core.data.sync.PowerSyncSyncService
@@ -84,15 +86,16 @@ class DataLayer internal constructor(
 
     companion object {
 
-        /** Keystore alias of the key that wraps the local database key. */
-        private const val WRAPPING_KEY_ALIAS = "familycare-sync-database-key"
-
         /**
          * Opens the encrypted database and wires sync to Supabase.
          *
          * @param context Application context: the database file, the wrapped key
          *   and the PowerSync SDK all hang off it.
          * @param powerSyncUrl The instance endpoint from the build environment.
+         * @param storageScope null for a built-in environment (dev and prod keep
+         *   the original file names, so existing installs keep their data and
+         *   session); a custom server's [BackendConfig.storageKey] gives it its
+         *   own database file, key, owner record and session storage.
          * @param featureTables The synced tables feature modules contribute (D5).
          *   They are merged with the core's own tables into the local schema and
          *   the upload rules; the core never names a feature.
@@ -103,9 +106,17 @@ class DataLayer internal constructor(
             supabaseUrl: String,
             publishableKey: String,
             powerSyncUrl: String,
+            storageScope: String? = null,
             featureTables: List<SyncedTables> = emptyList(),
         ): DataLayer {
-            val supabase = SupabaseClientFactory.create(supabaseUrl, publishableKey)
+            val sessionManager = BackendStorage.sessionPreferencesName(storageScope)?.let { name ->
+                SettingsSessionManager(
+                    settings = SharedPreferencesSettings(
+                        context.getSharedPreferences(name, Context.MODE_PRIVATE),
+                    ),
+                )
+            }
+            val supabase = SupabaseClientFactory.create(supabaseUrl, publishableKey, sessionManager)
             val authRepository = SupabaseAuthRepository(supabase)
 
             // The core's tables first, then every feature's contribution. A
@@ -119,14 +130,16 @@ class DataLayer internal constructor(
             // 32 random bytes, wrapped by a non-exportable Keystore key and
             // stored in noBackupFilesDir (security-and-privacy §4). Never logged.
             val passphrase = WrappedDatabaseKey(
-                blobs = FileKeyBlobStore(File(context.noBackupFilesDir, WrappedDatabaseKey.BLOB_FILE_NAME)),
-                cipher = AndroidKeystoreCipher(WRAPPING_KEY_ALIAS),
+                blobs = FileKeyBlobStore(
+                    File(context.noBackupFilesDir, BackendStorage.keyBlobFileName(storageScope)),
+                ),
+                cipher = AndroidKeystoreCipher(BackendStorage.keyAlias(storageScope)),
             ).passphrase()
 
             val database = PowerSyncDatabase(
                 factory = AndroidEncryptedDatabaseFactory(context, Key.Passphrase(passphrase)),
                 schema = tables.schema,
-                dbFilename = DATABASE_FILE_NAME,
+                dbFilename = BackendStorage.databaseFileName(storageScope),
                 scope = scope,
             )
 
@@ -152,7 +165,9 @@ class DataLayer internal constructor(
                 connectionFailed = connectionFailed,
                 rejections = rejections,
                 // Beside the wrapped key: never backed up (security-and-privacy §4).
-                owners = FileLocalOwnerStore(File(context.noBackupFilesDir, FileLocalOwnerStore.FILE_NAME)),
+                owners = FileLocalOwnerStore(
+                    File(context.noBackupFilesDir, BackendStorage.ownerFileName(storageScope)),
+                ),
                 scope = scope,
             )
 

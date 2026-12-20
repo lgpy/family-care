@@ -28,6 +28,21 @@ interface AuthRepository {
      */
     suspend fun signInWithGoogleIdToken(idToken: String, rawNonce: String): Result<Unit>
 
+    /**
+     * Signs in with an email address and a password (a self-hosted Supabase
+     * project's built-in Email provider). Failures are an [EmailAuthException]
+     * whose [EmailAuthFailure] the screen maps to a message.
+     */
+    suspend fun signInWithEmail(email: String, password: String): Result<Unit> =
+        Result.failure(EmailAuthException(EmailAuthFailure.Unknown))
+
+    /**
+     * Creates an account with an email address and a password. The server may
+     * sign the user in at once or ask them to confirm the address first.
+     */
+    suspend fun signUpWithEmail(email: String, password: String): Result<EmailSignUpOutcome> =
+        Result.failure(EmailAuthException(EmailAuthFailure.Unknown))
+
     /** Ends the local session (and revokes the refresh token Supabase-side). */
     suspend fun signOut(): Result<Unit>
 
@@ -40,6 +55,35 @@ interface AuthRepository {
      * revoke other sessions; the app's repository always can.
      */
     suspend fun signOutEverywhere(): Result<Unit> = signOut()
+}
+
+/** Why email sign-in or sign-up failed, in the app's terms. */
+enum class EmailAuthFailure {
+    InvalidInput,
+    InvalidCredentials,
+    EmailNotConfirmed,
+    WeakPassword,
+    EmailAlreadyExists,
+    RateLimited,
+    SignUpDisabled,
+    EmailProviderDisabled,
+    Unknown,
+}
+
+/** The failure of an email sign-in or sign-up, carrying the typed reason. */
+class EmailAuthException(
+    val failure: EmailAuthFailure,
+    cause: Throwable? = null,
+) : Exception(cause)
+
+/** What a successful sign-up call produced. */
+enum class EmailSignUpOutcome {
+
+    /** The server signed the new user in at once (email confirmation is off). */
+    SignedIn,
+
+    /** The server sent a confirmation email; the user signs in after confirming. */
+    ConfirmationRequired,
 }
 
 /**
