@@ -56,6 +56,12 @@ object MedicationsRoutes {
     const val DOSE_SLOT: String =
         "patients/{$PATIENT_ID_ARG}/doses/{$SCHEDULED_LOCAL_ARG}"
 
+    /** The pill organizer setup screen of a patient. */
+    const val ORGANIZER_SETUP: String = "patients/{$PATIENT_ID_ARG}/organizer"
+
+    /** The pill organizer fill screen of a patient. */
+    const val ORGANIZER_FILL: String = "patients/{$PATIENT_ID_ARG}/organizer/fill"
+
     /** The route of a patient's medication list. */
     fun patientMedications(patientId: String): String = "patients/$patientId/medications"
 
@@ -77,6 +83,12 @@ object MedicationsRoutes {
     /** The route of one dose slot of [patientId] at [scheduledLocal]. */
     fun doseSlot(patientId: String, scheduledLocal: java.time.LocalDateTime): String =
         "patients/$patientId/doses/${encodeScheduledLocal(scheduledLocal)}"
+
+    /** The route of the pill organizer setup screen of [patientId]. */
+    fun organizerSetup(patientId: String): String = "patients/$patientId/organizer"
+
+    /** The route of the pill organizer fill screen of [patientId]. */
+    fun organizerFill(patientId: String): String = "patients/$patientId/organizer/fill"
 
     /** `yyyy-MM-dd_HHmm`, the form [DOSE_SLOT] carries. */
     fun encodeScheduledLocal(scheduledLocal: java.time.LocalDateTime): String =

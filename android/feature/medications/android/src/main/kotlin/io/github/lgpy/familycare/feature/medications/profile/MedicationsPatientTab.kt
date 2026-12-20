@@ -36,6 +36,12 @@ class MedicationsPatientTab : PatientTab {
             onOpenMedication = { medicationId ->
                 onNavigate(MedicationsRoutes.medicationDetail(patientId.value, medicationId))
             },
+            onSetUpOrganizer = {
+                onNavigate(MedicationsRoutes.organizerSetup(patientId.value))
+            },
+            onFillOrganizer = {
+                onNavigate(MedicationsRoutes.organizerFill(patientId.value))
+            },
         )
     }
 

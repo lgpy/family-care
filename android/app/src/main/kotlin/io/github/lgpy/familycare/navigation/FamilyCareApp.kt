@@ -47,6 +47,8 @@ import io.github.lgpy.familycare.feature.medications.doses.DoseSlotScreen
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormScreen
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsScreen
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesScreen
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillScreen
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupScreen
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSetupPromptHost
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenScreen
 import io.github.lgpy.familycare.feature.medications.shopping.ShoppingScreen
@@ -305,6 +307,34 @@ fun FamilyCareApp(
                         navController.navigate(
                             MedicationsRoutes.medicationDetail(patientId, medicationId),
                         )
+                    },
+                    onSetUpOrganizer = {
+                        navController.navigate(MedicationsRoutes.organizerSetup(patientId))
+                    },
+                    onFillOrganizer = {
+                        navController.navigate(MedicationsRoutes.organizerFill(patientId))
+                    },
+                )
+            }
+            composable(
+                route = Destination.OrganizerSetup.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                OrganizerSetupScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = Destination.OrganizerFill.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                val patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty()
+                OrganizerFillScreen(
+                    patientId = patientId,
+                    onBack = { navController.popBackStack() },
+                    onChangeOrganizer = {
+                        navController.navigate(MedicationsRoutes.organizerSetup(patientId))
                     },
                 )
             }

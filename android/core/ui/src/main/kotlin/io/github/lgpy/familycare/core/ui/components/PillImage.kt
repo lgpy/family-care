@@ -29,8 +29,10 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -115,6 +117,10 @@ private const val PillInTileFraction = 0.85f
  * stands alone (a form preview) TalkBack gets the built description from
  * [pillDescription]; pass [contentDescription] to override it, or null to hide
  * the picture from accessibility.
+ *
+ * [half] draws just the left half of the pill, centred in the same box, for a
+ * half dose in the pill organizer (the fill grid, its compartment sheet and the
+ * "one at a time" instructions).
  */
 @Composable
 fun PillImage(
@@ -122,6 +128,7 @@ fun PillImage(
     modifier: Modifier = Modifier,
     size: Dp = 40.dp,
     contentDescription: String? = pillDescription(look).ifBlank { null },
+    half: Boolean = false,
 ) {
     if (look == null) {
         Icon(
@@ -140,7 +147,18 @@ fun PillImage(
         modifier.semantics { this.contentDescription = description }
     }
     Canvas(modifier = semanticsModifier.size(size)) {
-        drawPill(look)
+        if (!half) {
+            drawPill(look)
+            return@Canvas
+        }
+        // Draw the pill's left half shifted to the middle of the box, clipped
+        // at the pill's centre line so only that half remains visible.
+        val shift = this.size.minDimension * 0.15f * look.size.scale
+        clipRect(right = this.size.width / 2f + shift) {
+            translate(left = shift) {
+                drawPill(look)
+            }
+        }
     }
 }
 
@@ -158,6 +176,7 @@ fun PillTile(
     modifier: Modifier = Modifier,
     size: Dp = 56.dp,
     contentDescription: String? = pillDescription(look).ifBlank { null },
+    half: Boolean = false,
 ) {
     Box(
         modifier = modifier
@@ -170,6 +189,7 @@ fun PillTile(
             look = look,
             size = size * PillInTileFraction,
             contentDescription = contentDescription,
+            half = half,
         )
     }
 }

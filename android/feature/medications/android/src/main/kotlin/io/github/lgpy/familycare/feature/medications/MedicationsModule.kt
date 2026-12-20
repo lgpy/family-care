@@ -14,6 +14,8 @@ import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepositor
 import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailViewModel
 import io.github.lgpy.familycare.feature.medications.doses.DoseSlotViewModel
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesViewModel
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillViewModel
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupViewModel
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormViewModel
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsViewModel
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenViewModel
@@ -89,6 +91,27 @@ val medicationsModule: Module = module {
             scheduledLocal = LocalDateTime.parse(scheduledLocal),
             doseLogRepository = get(),
             medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+        )
+    }
+
+    viewModel { (patientId: String) ->
+        OrganizerSetupViewModel(
+            patientId = patientId,
+            pillOrganizerRepository = get(),
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+        )
+    }
+
+    viewModel { (patientId: String) ->
+        OrganizerFillViewModel(
+            patientId = patientId,
+            pillOrganizerRepository = get(),
+            medicationRepository = get(),
+            stockRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
         )
