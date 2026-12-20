@@ -1112,6 +1112,7 @@
     <string name="meds_by_time_card_title">Organizador de comprimidos</string>
     <string name="meds_by_time_card_filled_until">Preenchido até %1$s</string>
     <string name="meds_by_time_card_not_filled">Ainda não preenchido</string>
+    <string name="meds_by_time_card_set_up_hint">Configure-a para a encher em poucos toques</string>
     <string name="meds_by_time_card_fill_week">Preencher semana</string>
     <string name="meds_by_time_card_fill">Preencher</string>
     <string name="meds_by_time_card_set_up">Configurar</string>

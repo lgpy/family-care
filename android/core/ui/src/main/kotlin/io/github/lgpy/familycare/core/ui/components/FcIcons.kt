@@ -60,6 +60,7 @@ object FcIcons {
     val Search: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_search)
     val FilterList: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_filter_list)
     val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_tune)
+    val SortByAlpha: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_sort_by_alpha)
     val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_edit)
     val ContentCopy: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_content_copy)
     val IosShare: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_ios_share)
@@ -89,6 +90,7 @@ object FcIcons {
     val Medication: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_medication)
     val MedicationFilled: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_medication_fill1)
     val Pill: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_pill)
+    val ContentCut: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_content_cut)
     val WaterDrop: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_water_drop)
     val Bottle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_bottle)
     val Vaccines: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_vaccines)
@@ -185,6 +187,7 @@ object FcIcons {
         "Search" to Search,
         "FilterList" to FilterList,
         "Tune" to Tune,
+        "SortByAlpha" to SortByAlpha,
         "Edit" to Edit,
         "ContentCopy" to ContentCopy,
         "IosShare" to IosShare,
@@ -208,6 +211,7 @@ object FcIcons {
         "Medication" to Medication,
         "MedicationFilled" to MedicationFilled,
         "Pill" to Pill,
+        "ContentCut" to ContentCut,
         "WaterDrop" to WaterDrop,
         "Bottle" to Bottle,
         "Vaccines" to Vaccines,

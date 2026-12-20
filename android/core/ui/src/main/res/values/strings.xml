@@ -1108,6 +1108,7 @@
     <string name="meds_by_time_card_title">Pill organizer</string>
     <string name="meds_by_time_card_filled_until">Filled until %1$s</string>
     <string name="meds_by_time_card_not_filled">Not filled yet</string>
+    <string name="meds_by_time_card_set_up_hint">Set it up to fill it in a few taps</string>
     <string name="meds_by_time_card_fill_week">Fill week</string>
     <string name="meds_by_time_card_fill">Fill</string>
     <string name="meds_by_time_card_set_up">Set up</string>

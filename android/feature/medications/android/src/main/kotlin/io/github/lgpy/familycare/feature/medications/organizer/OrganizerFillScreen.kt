@@ -432,13 +432,19 @@ private fun OrganizerGridFrame(
                 }
             }
             compartments.forEachIndexed { index, _ ->
-                Text(
-                    text = compartmentName(compartments, index),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                Row(
                     modifier = Modifier.padding(top = 4.dp),
-                )
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    CompartmentDot(index)
+                    Text(
+                        text = compartmentName(compartments, index),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -466,13 +472,19 @@ private fun OrganizerGridFrame(
                     }
                 }
                 compartments.forEachIndexed { index, _ ->
-                    Text(
-                        text = compartmentName(compartments, index),
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Row(
                         modifier = Modifier.padding(top = 4.dp),
-                    )
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CompartmentDot(index)
+                        Text(
+                            text = compartmentName(compartments, index),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
                         dates.forEach { date ->
                             Box(modifier = Modifier.width(cellWidth)) {
@@ -997,7 +1009,7 @@ private fun OrganizerStepContent(
                 ) {
                     if (stepPlan.tabletsToSplit > 0) {
                         InstructionLine(
-                            icon = FcIcons.Pill,
+                            icon = FcIcons.ContentCut,
                             text = pluralStringResource(
                                 R.plurals.organizer_step_cut,
                                 stepPlan.tabletsToSplit,

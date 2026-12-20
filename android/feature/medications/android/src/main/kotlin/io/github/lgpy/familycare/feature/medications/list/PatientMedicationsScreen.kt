@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -326,6 +327,7 @@ private fun OrderSegmentedControl(
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
             OrderSegment(
                 text = stringResource(R.string.meds_by_time_order_by_time),
+                icon = FcIcons.Schedule,
                 selected = order == PatientMedicationsOrder.BY_TIME,
                 onClick = { onOrderChange(PatientMedicationsOrder.BY_TIME) },
                 modifier = Modifier.weight(1f),
@@ -338,6 +340,7 @@ private fun OrderSegmentedControl(
             )
             OrderSegment(
                 text = stringResource(R.string.meds_by_time_order_az),
+                icon = FcIcons.SortByAlpha,
                 selected = order == PatientMedicationsOrder.A_TO_Z,
                 onClick = { onOrderChange(PatientMedicationsOrder.A_TO_Z) },
                 modifier = Modifier.weight(1f),
@@ -349,6 +352,7 @@ private fun OrderSegmentedControl(
 @Composable
 private fun OrderSegment(
     text: String,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -367,12 +371,23 @@ private fun OrderSegment(
             .padding(vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = text,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = content,
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = content,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color = content,
+            )
+        }
     }
 }
 
@@ -410,12 +425,14 @@ private fun OrganizerCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = card.filledThrough?.let { date ->
-                        stringResource(
+                    text = when {
+                        !card.setUp -> stringResource(R.string.meds_by_time_card_set_up_hint)
+                        card.filledThrough != null -> stringResource(
                             R.string.meds_by_time_card_filled_until,
-                            localizedDayMonth(date),
+                            localizedDayMonth(card.filledThrough),
                         )
-                    } ?: stringResource(R.string.meds_by_time_card_not_filled),
+                        else -> stringResource(R.string.meds_by_time_card_not_filled)
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
