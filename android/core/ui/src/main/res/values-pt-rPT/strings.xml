@@ -1013,4 +1013,41 @@
     <string name="meds_slot_title_day">%1$s · %2$s</string>
     <string name="meds_give_chip_given_at">Dada às %1$s</string>
     <string name="meds_give_time_title">A que horas foi dada?</string>
+    <!-- Medicines tab: by time of day (pill organizer) -->
+    <string name="meds_by_time_order_by_time">Por hora do dia</string>
+    <string name="meds_by_time_order_az">A a Z</string>
+    <plurals name="meds_by_time_medicines_count" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d medicamento</item>
+        <item quantity="other">%1$d medicamentos</item>
+    </plurals>
+    <string name="meds_by_time_no_schedule">Sem horário</string>
+    <string name="meds_by_time_also_at">também ao %1$s</string>
+    <string name="meds_by_time_not_in_organizer">não está no organizador</string>
+    <plurals name="meds_by_time_days_chip" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d dia</item>
+        <item quantity="other">%1$d dias</item>
+    </plurals>
+    <string name="meds_by_time_weekly_chip">semanal</string>
+    <string name="meds_by_time_every_n_days">a cada %1$d dias</string>
+    <string name="meds_by_time_card_title">Organizador de comprimidos</string>
+    <string name="meds_by_time_card_filled_until">Preenchido até %1$s</string>
+    <string name="meds_by_time_card_not_filled">Ainda não preenchido</string>
+    <string name="meds_by_time_card_fill_week">Preencher semana</string>
+    <string name="meds_by_time_card_fill">Preencher</string>
+    <string name="meds_by_time_card_set_up">Configurar</string>
+    <string name="meds_by_time_default_every_day">Diário</string>
+    <string name="meds_by_time_default_morning">Manhã</string>
+    <string name="meds_by_time_default_midday">Almoço</string>
+    <string name="meds_by_time_default_evening">Noite</string>
+    <string name="meds_by_time_default_breakfast">Pequeno-almoço</string>
+    <string name="meds_by_time_default_lunch">Almoço</string>
+    <string name="meds_by_time_default_dinner">Jantar</string>
+    <string name="meds_by_time_default_bedtime">Deitar</string>
+    <string name="meds_by_time_weekday_mon_plural">Segundas</string>
+    <string name="meds_by_time_weekday_tue_plural">Terças</string>
+    <string name="meds_by_time_weekday_wed_plural">Quartas</string>
+    <string name="meds_by_time_weekday_thu_plural">Quintas</string>
+    <string name="meds_by_time_weekday_fri_plural">Sextas</string>
+    <string name="meds_by_time_weekday_sat_plural">Sábados</string>
+    <string name="meds_by_time_weekday_sun_plural">Domingos</string>
 </resources>

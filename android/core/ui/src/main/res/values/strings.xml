@@ -1009,4 +1009,41 @@
     <string name="meds_slot_title_day">%1$s · %2$s</string>
     <string name="meds_give_chip_given_at">Given at %1$s</string>
     <string name="meds_give_time_title">When was it given?</string>
+    <!-- Medicines tab: by time of day (pill organizer) -->
+    <string name="meds_by_time_order_by_time">By time of day</string>
+    <string name="meds_by_time_order_az">A to Z</string>
+    <plurals name="meds_by_time_medicines_count">
+        <item quantity="one">%1$d medicine</item>
+        <item quantity="other">%1$d medicines</item>
+    </plurals>
+    <string name="meds_by_time_no_schedule">No schedule</string>
+    <string name="meds_by_time_also_at">also at %1$s</string>
+    <string name="meds_by_time_not_in_organizer">not in the organizer</string>
+    <plurals name="meds_by_time_days_chip">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
+    <string name="meds_by_time_weekly_chip">weekly</string>
+    <string name="meds_by_time_every_n_days">every %1$d days</string>
+    <string name="meds_by_time_card_title">Pill organizer</string>
+    <string name="meds_by_time_card_filled_until">Filled until %1$s</string>
+    <string name="meds_by_time_card_not_filled">Not filled yet</string>
+    <string name="meds_by_time_card_fill_week">Fill week</string>
+    <string name="meds_by_time_card_fill">Fill</string>
+    <string name="meds_by_time_card_set_up">Set up</string>
+    <string name="meds_by_time_default_every_day">Every day</string>
+    <string name="meds_by_time_default_morning">Morning</string>
+    <string name="meds_by_time_default_midday">Midday</string>
+    <string name="meds_by_time_default_evening">Evening</string>
+    <string name="meds_by_time_default_breakfast">Breakfast</string>
+    <string name="meds_by_time_default_lunch">Lunch</string>
+    <string name="meds_by_time_default_dinner">Dinner</string>
+    <string name="meds_by_time_default_bedtime">Bedtime</string>
+    <string name="meds_by_time_weekday_mon_plural">Mondays</string>
+    <string name="meds_by_time_weekday_tue_plural">Tuesdays</string>
+    <string name="meds_by_time_weekday_wed_plural">Wednesdays</string>
+    <string name="meds_by_time_weekday_thu_plural">Thursdays</string>
+    <string name="meds_by_time_weekday_fri_plural">Fridays</string>
+    <string name="meds_by_time_weekday_sat_plural">Saturdays</string>
+    <string name="meds_by_time_weekday_sun_plural">Sundays</string>
 </resources>

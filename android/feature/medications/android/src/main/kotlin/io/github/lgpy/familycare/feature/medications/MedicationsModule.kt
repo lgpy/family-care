@@ -101,6 +101,7 @@ val medicationsModule: Module = module {
             patientRepository = get(),
             stockRepository = get(),
             careCircleRepository = get(),
+            pillOrganizerRepository = get(),
         )
     }
 
