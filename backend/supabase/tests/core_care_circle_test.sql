@@ -20,7 +20,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(146);
+select plan(147);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Eight users. Alice owns circle A; Bob is a caregiver, Carol a viewer and Erin
@@ -96,6 +96,12 @@ values
   ('40000000-0000-4000-8000-000000000003', '20000000-0000-4000-8000-00000000000b',
    'Other patient', null, '10000000-0000-4000-8000-000000000005');
 
+-- One pill organizer row so the D35 sync stream also has something to download.
+insert into meds.pill_organizers (id, patient_id, days, compartments)
+values ('40000000-0000-4000-8000-000000000001',
+        '40000000-0000-4000-8000-000000000001', 7,
+        '[{"starts":"05:00","label":null}]'::jsonb);
+
 -- Invitation plaintext codes are returned once, so the tests keep them here.
 create temp table test_invitation_codes (
   label text primary key,
@@ -132,6 +138,11 @@ select is((
   select count(*)::int from (
     SELECT * FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = (select auth.uid()))
   ) s), 2, 'stream patients: owner downloads every patient in the circle');
+
+select is((
+  select count(*)::int from (
+    SELECT * FROM "meds"."pill_organizers" WHERE patient_id IN (SELECT id FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = (select auth.uid())))
+  ) s), 1, 'stream pill_organizers: owner downloads the circle''s organizer');
 
 -- Bob: caregiver in circle A. The stream is the same for every role.
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}';

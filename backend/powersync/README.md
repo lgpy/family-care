@@ -74,6 +74,12 @@ patient_info: SELECT * FROM "info"."patient_info"
                                    WHERE circle_id IN (
                                      SELECT circle_id FROM "core"."memberships"
                                      WHERE user_id = auth.user_id()))
+pill_organizers:
+              SELECT * FROM "meds"."pill_organizers"
+              WHERE patient_id IN (SELECT id FROM "core"."patients"
+                                   WHERE circle_id IN (
+                                     SELECT circle_id FROM "core"."memberships"
+                                     WHERE user_id = auth.user_id()))
 ```
 
 (Shown wrapped for reading; each `query:` is one line in the file.)
@@ -85,7 +91,7 @@ patient_info: SELECT * FROM "info"."patient_info"
   `core.can()` in the database (D13): a user downloads exactly the circles they
   belong to, all memberships and patient rows of those circles, the profiles of
   co-members, and the medications/regimens/dose log of those patients, plus the
-  M6 appointments and patient info of those patients. A removed member stops
+  M6 appointments, patient info and the D35 pill organizer of those patients. A removed member stops
   matching the inner subquery, so their data leaves the phone on the next sync
   (T7).
 - `dose_log` is synced without a time window for now. It is append-only and
@@ -140,8 +146,8 @@ Self-hosted PowerSync instead reads the same file through its instance config:
 
 Client-side use (Android): auto-subscribed streams need no explicit subscribe;
 read the local tables `care_circles`, `memberships`, `profiles`, `patients`,
-`medications`, `regimens`, `dose_log`, `stock_movements`, `appointments` and
-`patient_info`. Every synced table has a primary key named `id` (uuid) because
+`medications`, `regimens`, `dose_log`, `stock_movements`, `appointments`,
+`patient_info` and `pill_organizers`. Every synced table has a primary key named `id` (uuid) because
 PowerSync requires that name.
 
 ## Manual setup: replication role (a secret, so not a migration)
@@ -191,9 +197,10 @@ Build-plan §4 lists "sync-rule tests: test users download exactly what they
 should" as its own level of testing. Reads come from this file and writes from
 RLS, so the two rule sets are tested against the same scenarios
 (security-and-privacy §3): `supabase/tests/core_care_circle_test.sql`,
-`supabase/tests/meds_test.sql`, `supabase/tests/stock_test.sql` and (M6)
-`supabase/tests/appointments_test.sql` / `info_test.sql` execute the **exact
-queries above** as each test user (substituting `auth.user_id()` with
+`supabase/tests/meds_test.sql`, `supabase/tests/stock_test.sql`, (M6)
+`supabase/tests/appointments_test.sql` / `info_test.sql` and
+`supabase/tests/pill_organizers_test.sql` execute the **exact queries above**
+as each test user (substituting `auth.user_id()` with
 `(select auth.uid())`, which reads the same JWT `sub` claim; the tests set
 `request.jwt.claims` and run with RLS bypassed, as the replication role does).
 

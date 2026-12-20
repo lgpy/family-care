@@ -148,8 +148,8 @@ select is((
   select string_agg(schemaname || '.' || tablename, ',' order by tablename)
     from pg_publication_tables
    where pubname = 'powersync' and schemaname = 'meds'),
-  'meds.dose_log,meds.medications,meds.regimens,meds.stock_movements',
-  'the powersync publication covers exactly the four meds tables');
+  'meds.dose_log,meds.medications,meds.pill_organizers,meds.regimens,meds.stock_movements',
+  'the powersync publication covers exactly the five meds tables');
 
 select is((
   select count(*)::int from pg_publication_tables

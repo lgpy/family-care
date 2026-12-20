@@ -81,6 +81,35 @@ Current stock = the latest stocktake + what came in − what went out since (D28
 - Ticking an item asks "How many did you buy?" and creates a `refill` stock movement.
 - Portugal context: e-prescriptions have validity dates; refill lead time must include obtaining a new one.
 
+## Pill organizer
+The physical pill organizer a patient uses, and the "by time of day" grouping on the Medicines tab (D35).
+
+### What is stored
+One row per patient in `meds.pill_organizers` with `id = patient_id`, edited in place and last write wins; synced to every member. Only an owner or caregiver writes it (viewers read it; only an owner deletes).
+
+- **`days`** — how many days one fill covers, 1..31. The setup cards offer 1, 7 and 31: week 1 a day (7), week 2 a day (7), week 3 a day (7), week 4 a day (7), month (31, 1 a day) and one day (4 a day). The default starts are 1 → 05:00; 2 → 05:00, 16:00; 3 → 05:00, 11:00, 17:00; 4 → 05:00, 11:00, 16:00, 21:00.
+- **`compartments`** — a jsonb array of 1..4 sections of the day, each `{"starts":"HH:MM","label":string 1..40 or null}`. Starts are local wall-clock HH:MM and strictly ascending and unique; the immutable `meds.organizer_compartments_are_valid(jsonb)` validator enforces the shape in a CHECK constraint. A null `label` means the app shows its own localized default name for that position: for 1 "Every day"; for 2 Morning/Evening; for 3 Morning/Midday/Evening; for 4 Breakfast/Lunch/Dinner/Bedtime.
+- **`week_start`** — ISO weekday 1..7, default 1 (Monday), used when the organizer is a week.
+- **Last fill stamps** — `filled_from` and `filled_through` (both set or both null, `filled_through >= filled_from`, inclusive), `filled_at` and `filled_by`. A trigger requires `filled_by` to be the signed-in caller whenever `filled_at` changes. `created_at`/`created_by`/`updated_at`/`updated_by` follow the other tables.
+
+### Compartment mapping
+A dose time belongs to the **last compartment whose `starts` <= its time**. A time **before the first start belongs to the LAST compartment** — the overnight wrap: with starts 05:00, 11:00, 16:00, 21:00, 04:30 goes in the 21:00 Bedtime compartment, not in Breakfast. Each compartment's displayed range runs from its start to one minute before the next start, with the last wrapping over midnight ("05:00 to 10:59", "21:00 to 04:59").
+
+### Eligible forms
+Only **tablet** and **capsule** medications go into the organizer. Drops, liquid, injection, inhaler, patch, cream and other forms are **"kept out of the organizer"**: the setup and fill screens list them separately when they have doses in the range, and the Medicines by-time view shows a form chip and "not in the organizer" when an organizer is set.
+
+### Fill plan
+Computed on the phone from the organizer and the patient's medications and current regimens for a range `from .. from + days - 1`:
+
+- `DoseSlotRules` expands each medication's regimens over the range (versioned regimens handle dose changes and stops mid-range; medications stopped before `from` are skipped).
+- Each dose slot lands in its compartment by the mapping above, keyed `(date, compartmentIndex)`. Entries for the same medication in one cell are merged.
+- Per medication the plan totals the quantity, lists the compartments/days, and when any dose is fractional asks to split `ceil(sum of fractional parts)` tablets (e.g. ½ a tablet each day for 7 days = cut 4, keep the spare half).
+- **Short stock** is shown only for tracked stock. Available = current stock − the quantity of this medication's slots with instant >= now and date < `from`. Walking slots chronologically, slots beyond available are marked short (dashed placeholder in the grid, banner and row warning like "3 short: Fri, Sat, Sun").
+- Default `from`: for a week organizer (`days = 7`) the week aligned on `week_start` that contains tomorrow; otherwise `filled_through + 1` when `filled_through >= today`, else tomorrow. The previous/next arrows move by `days`.
+
+### Why filling does not deduct stock
+Marking the organizer filled records only `filled_from`, `filled_through`, `filled_at` and `filled_by` (the caller). It deliberately does **not** create stock movements or touch the stock ledger. Stock still goes down as each dose is given, through the effective `taken` entries in `meds.dose_log` after the latest count (D6/D28). Filling a box is preparing physical doses, not administering them: deducting at fill would double-count every dose later confirmed, and would conflict with skips, late corrections, recounts and the offline first-confirmation-wins rule. The app says so under the button: "Saves who filled it and when. Stock still goes down as each dose is given." The "take out of the boxes" checklist is local UI state, not stored.
+
 ## Events emitted
 - `DoseConfirmed`, `DoseOverdue`, `StockLow`, `RegimenChanged`, `MedicationStopped`.
 

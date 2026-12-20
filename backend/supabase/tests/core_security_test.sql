@@ -94,8 +94,8 @@ select is(
     where pubname = 'powersync'),
   'appointments.appointments,core.care_circles,core.memberships,core.patients,'
   'core.profiles,info.patient_info,meds.dose_log,meds.medications,'
-  'meds.regimens,meds.stock_movements',
-  'publication powersync contains exactly the M2 core tables, the M3-M5 meds tables and the M6 appointments/info tables'
+  'meds.pill_organizers,meds.regimens,meds.stock_movements',
+  'publication powersync contains exactly the M2 core tables, the M3-M5 meds tables, the M6 appointments/info tables and the D35 pill organizer'
 );
 
 -- --- The M1 sync probe is gone ----------------------------------------------

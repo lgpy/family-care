@@ -622,6 +622,49 @@ are unchanged.
   archived patient directly; no session setting is involved. Tests:
   `supabase/tests/remove_member_archived_test.sql`.
 
+## Pill organizer (D35)
+
+Database — `migrations/20261220120000_pill_organizers.sql`
+(`docs/domain/medications.md` "Pill organizer", D35). One table in the existing
+`meds` schema; no new schema, edge function or Deno code.
+
+- `meds.pill_organizers`: one row per patient, deterministic `id = patient_id`
+  (both referencing `core.patients` with cascade), so two offline creates
+  converge; edits in place, last write wins. `days` 1..31, `compartments` jsonb
+  1..4 `{"starts":"HH:MM","label":string 1..40 or null}` with strictly ascending
+  local times, `week_start` 1..7 default 1, paired
+  `filled_from`/`filled_through` (`filled_through >= filled_from`),
+  `filled_at`, `filled_by`, and `created_at`/`created_by`/`updated_at`/`updated_by`.
+  A null label is the app's localized default name for that position.
+- The compartments rule is the immutable
+  `meds.organizer_compartments_are_valid(jsonb)` used in a CHECK constraint
+  (like `meds.times_are_valid` / `info.text_list_is_valid`). `authenticated`
+  gets EXECUTE because CHECK constraints run as the caller; `anon`/PUBLIC are
+  revoked.
+- `meds.check_pill_organizer()` (BEFORE INSERT/UPDATE): `created_by` is the
+  caller on insert when authenticated (no spoofing); `patient_id` and `id`
+  never change; `filled_by` must equal the caller when `filled_at` changes
+  (insert or update) for an authenticated caller; on update `updated_at = now()`
+  and `updated_by = auth.uid()`.
+- RLS is enabled **and forced**; nothing is granted to `anon`/`PUBLIC`;
+  `authenticated` gets `select/insert/update/delete`, with policies through
+  `core.can(patient_id, 'read'|'write'|'manage')` (any member reads,
+  owner/caregiver writes, only an owner deletes). Archived patients are
+  read-only through `pill_organizers_archive_check` calling
+  `core.assert_patient_writable_row()` (D30), and `core.erase_patient()`
+  cascades through `patient_id`.
+- Audit (D14): `meds.audit_row_change()` gains a `pill_organizers` branch
+  (the table carries `patient_id` directly, unlike regimens/dose log) so the
+  trigger writes `core.audit_log` with actor, derived patient/circle and
+  before/after JSON, keeping the M7 erase skip and patient-cascade fallback.
+- The `powersync` publication adds `meds.pill_organizers`; the new stream
+  `pill_organizers` in `../powersync/sync-config.yaml` walks patient → circle →
+  membership exactly like `patient_info`, auto-subscribed, so every member
+  (viewers included) has the setup and filled stamp offline.
+- Tests: `supabase/tests/pill_organizers_test.sql`. `core_care_circle_test.sql`
+  runs the new stream query and `meds_test.sql` / `core_security_test.sql`
+  assert the updated publication list.
+
 ## Tests
 
 `npx supabase@latest test db` runs every `*.sql` file in `supabase/tests/` inside
@@ -641,7 +684,7 @@ append-only against clients and the table owner).
 at a time, iterating `pg_class`: at least one table exists, RLS is enabled
 **and forced** on every `core` table, nothing is granted to `PUBLIC` or `anon`,
 `authenticated` may use the schema, the `powersync` publication contains
-exactly the ten synced tables, and the M1 `sync_probe` table is gone while
+exactly the eleven synced tables, and the M1 `sync_probe` table is gone while
 `core.set_updated_at()` remains.
 
 `core_m2_fixes_test.sql` covers the follow-up migration: removed-member cleanup
@@ -708,6 +751,15 @@ charset, the emergency contacts), the defaults, `updated_by` on update, RLS per
 role (delete only for an owner), the exact sync-stream query as each user, and
 the audit rows for insert/update/delete.
 
+`pill_organizers_test.sql` covers D35: forced RLS and privileges, the
+deterministic id and one-row-per-patient rules, the compartments validator
+(array/object shape, 1..4 entries, HH:MM format, strictly ascending starts,
+labels), `days`/`week_start`/filled-range constraints, `created_by` and
+`filled_by` spoofing, defaults and `updated_by` on update, RLS per role
+(delete only for an owner), the exact sync-stream query as each user, archive
+refusal for insert/update/delete, erasure cascade and audit-row removal, and the
+audit rows for insert/update/delete.
+
 The Deno suite in `supabase/functions/` is the D22 guard: every case in
 `shared/test-vectors/dose-slots.json`, `dose-status.json` and `stock.json` is
 asserted against the TypeScript port, plus the pure escalation selection
@@ -718,9 +770,10 @@ viewers excluded, language per recipient, zero devices), the error-log helper an
 the FCM sender against a mocked `fetch` (JWT signature, token cache, dead-token
 and retry classification).
 
-`core_care_circle_test.sql`, `meds_test.sql`, `stock_test.sql` and (M6)
-`appointments_test.sql` / `info_test.sql` also run the **exact Sync Streams
-queries** from `../powersync/sync-config.yaml` as each test user, so the
+`core_care_circle_test.sql`, `meds_test.sql`, `stock_test.sql`, (M6)
+`appointments_test.sql` / `info_test.sql` and `pill_organizers_test.sql` also
+run the **exact Sync Streams queries** from `../powersync/sync-config.yaml` as
+each test user, so the
 read half and the write half are tested against the same scenarios.
 `../powersync/check-sync-tests.sh` extracts every `query:` from the YAML and
 fails if any of them (with `auth.user_id()` replaced by `(select auth.uid())`)

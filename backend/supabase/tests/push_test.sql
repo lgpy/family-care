@@ -116,7 +116,7 @@ select is(
      from pg_publication_tables where pubname = 'powersync'),
   'appointments.appointments,core.care_circles,core.memberships,core.patients,'
   'core.profiles,info.patient_info,meds.dose_log,meds.medications,'
-  'meds.regimens,meds.stock_movements',
+  'meds.pill_organizers,meds.regimens,meds.stock_movements',
   'the powersync publication holds exactly the synced tables: no device token and no server ledgers');
 
 select is(
