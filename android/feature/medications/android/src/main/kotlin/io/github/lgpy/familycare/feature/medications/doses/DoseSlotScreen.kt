@@ -201,6 +201,17 @@ fun DoseSlotScreen(
                     PatientLine(
                         patientId = patientKey,
                         name = uiState.patientName.orEmpty(),
+                        // Once the slot is recorded the rows are read-only
+                        // until "Change" is tapped, so the untick advice would
+                        // be unreachable; viewers never see the Change action,
+                        // so they keep the current helper (as today).
+                        helper = stringResource(
+                            if (uiState.confirmed && uiState.canWrite) {
+                                R.string.meds_give_helper_recorded
+                            } else {
+                                R.string.meds_give_helper
+                            },
+                        ),
                     )
 
                     if (allergies.isNotEmpty()) {
@@ -394,7 +405,7 @@ fun DoseSlotScreen(
 
 /** The 40 dp avatar, the patient's full name and the one-line helper. */
 @Composable
-private fun PatientLine(patientId: PatientId?, name: String) {
+private fun PatientLine(patientId: PatientId?, name: String, helper: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -408,7 +419,7 @@ private fun PatientLine(patientId: PatientId?, name: String) {
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                text = stringResource(R.string.meds_give_helper),
+                text = helper,
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

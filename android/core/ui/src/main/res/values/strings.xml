@@ -401,6 +401,7 @@
 
     <!-- M3/D33: the Give screen (screens v2 `const giveSlot`). -->
     <string name="meds_give_helper">All ticked as given. Untick any that were not taken.</string>
+    <string name="meds_give_helper_recorded">Already recorded. Tap Change to correct it.</string>
     <string name="meds_give_some">Give %1$d · skip %2$d</string>
     <string name="meds_skip_all">Skip all</string>
     <string name="meds_give_chip_by_me">Given by me</string>
