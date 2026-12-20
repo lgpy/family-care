@@ -27,6 +27,13 @@ enum class MedicationForm(val serverValue: String) {
     OTHER("other"),
     ;
 
+    /**
+     * Whether this form goes in a pill organizer: tablets and capsules only.
+     * Drops, liquids, injections, inhalers, patches, creams and anything else
+     * are kept out of the organizer.
+     */
+    val isOrganizerEligible: Boolean get() = this == TABLET || this == CAPSULE
+
     companion object {
         /** The form with this database value, or null when it is not one we know. */
         fun fromServer(value: String?): MedicationForm? =

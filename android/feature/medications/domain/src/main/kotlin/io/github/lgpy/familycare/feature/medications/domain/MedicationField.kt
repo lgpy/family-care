@@ -54,6 +54,25 @@ enum class MedicationField {
 
     /** The reason of a discard: required and up to 500 characters. */
     STOCK_REASON,
+
+    // --- Pill organizer ----------------------------------------------------
+    /** The organizer's fill span: 1..31 days. */
+    ORGANIZER_DAYS,
+
+    /** The organizer has 1..4 compartments. */
+    ORGANIZER_COMPARTMENTS,
+
+    /** Compartment labels are null or 1..40 characters. */
+    ORGANIZER_COMPARTMENT_LABEL,
+
+    /** Compartment start times are strictly ascending and distinct. */
+    ORGANIZER_COMPARTMENT_STARTS,
+
+    /** The week start is an ISO weekday (1..7). */
+    ORGANIZER_WEEK_START,
+
+    /** `filled_from` and `filled_through` are both null or both set, through >= from. */
+    ORGANIZER_FILL_RANGE,
 }
 
 /**
