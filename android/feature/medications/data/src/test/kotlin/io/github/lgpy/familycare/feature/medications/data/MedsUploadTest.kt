@@ -29,9 +29,15 @@ class MedsUploadTest {
         MedicationsSyncedTables.tables.associateBy { it.table.name }
 
     @Test
-    fun `the module contributes the four meds tables in the meds schema`() {
+    fun `the module contributes the five meds tables in the meds schema`() {
         assertEquals(
-            setOf(MEDICATIONS_TABLE, REGIMENS_TABLE, DOSE_LOG_TABLE, STOCK_MOVEMENTS_TABLE),
+            setOf(
+                MEDICATIONS_TABLE,
+                REGIMENS_TABLE,
+                DOSE_LOG_TABLE,
+                STOCK_MOVEMENTS_TABLE,
+                PILL_ORGANIZERS_TABLE,
+            ),
             tables.keys,
         )
         assertTrue(tables.values.all { it.schema == MEDS_SCHEMA })
@@ -116,6 +122,41 @@ class MedsUploadTest {
                 uploadable - declared,
             )
         }
+    }
+
+    @Test
+    fun `a pill organizer may be inserted and edited, but never moves patient and is never deleted`() {
+        val policy = tables.getValue(PILL_ORGANIZERS_TABLE).upload
+
+        assertTrue(policy.insertColumns.contains("patient_id"))
+        assertTrue(policy.insertColumns.contains("days"))
+        assertTrue(policy.insertColumns.contains("compartments"))
+        assertTrue(policy.insertColumns.contains("week_start"))
+        assertTrue(policy.insertColumns.contains("filled_from"))
+        assertTrue(policy.insertColumns.contains("filled_through"))
+        assertTrue(policy.insertColumns.contains("filled_at"))
+        assertTrue(policy.insertColumns.contains("filled_by"))
+        // The row belongs to its patient: the server check/trigger refuses a move.
+        assertFalse(policy.updateColumns.contains("patient_id"))
+        assertEquals(policy.insertColumns - "patient_id", policy.updateColumns)
+        // The app offers no "delete organizer".
+        assertFalse(policy.deleteAllowed)
+        // The id is the patient id, so an INSERT OR REPLACE / retried insert is an edit.
+        assertEquals(DuplicateInsert.UPDATE_EXISTING, policy.duplicateInsert)
+        // The server / trigger stamps these.
+        assertFalse(policy.insertColumns.contains("created_at"))
+        assertFalse(policy.insertColumns.contains("updated_at"))
+        assertFalse(policy.insertColumns.contains("created_by"))
+        assertFalse(policy.insertColumns.contains("updated_by"))
+    }
+
+    @Test
+    fun `organizer compartments are sent as a json value, not as text`() {
+        val policy = tables.getValue(PILL_ORGANIZERS_TABLE).upload
+
+        assertEquals(setOf("compartments"), policy.jsonColumns)
+        assertTrue(policy.decimalColumns.isEmpty())
+        assertTrue(policy.booleanColumns.isEmpty())
     }
 
     @Test

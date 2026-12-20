@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.feature.medications
 
 import android.util.Log
+import io.github.lgpy.familycare.core.data.DataLayer
 import io.github.lgpy.familycare.feature.medications.dashboard.DosesTodayViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.LowStockViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.NeedsAttentionViewModel
@@ -8,6 +9,8 @@ import io.github.lgpy.familycare.feature.medications.dashboard.ReminderHealthVie
 import io.github.lgpy.familycare.feature.medications.data.AssetMedicationCatalogRepository
 import io.github.lgpy.familycare.feature.medications.data.CatalogTsv
 import io.github.lgpy.familycare.feature.medications.data.MedicationCatalogRepository
+import io.github.lgpy.familycare.feature.medications.data.MedicationsData
+import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepository
 import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailViewModel
 import io.github.lgpy.familycare.feature.medications.doses.DoseSlotViewModel
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesViewModel
@@ -40,6 +43,14 @@ val medicationsModule: Module = module {
             openAsset = { androidContext().assets.open(CatalogTsv.ASSET_NAME) },
             onLoadFailure = { error -> Log.e("MedicationCatalog", "Cannot load ${CatalogTsv.ASSET_NAME}", error) },
         )
+    }
+
+    // Pill organizer (one row per patient, id = patient_id): the repository
+    // over the app's shared local database, bound here so the feature owns the
+    // interface its screens inject.
+    single<PillOrganizerRepository> {
+        val data = get<DataLayer>()
+        MedicationsData.pillOrganizerRepository(data.database, data.authState)
     }
 
     viewModel {

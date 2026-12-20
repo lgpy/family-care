@@ -8,10 +8,10 @@ import io.github.lgpy.familycare.core.data.sync.SyncedTables
 import io.github.lgpy.familycare.core.data.sync.UploadPolicy
 
 /**
- * The `meds` tables this module syncs, exactly as
- * `backend/supabase/migrations/20261119120000_meds.sql` defines them and as the
- * `medications`, `regimens`, `dose_log` and `stock_movements` streams in
- * `backend/powersync/sync-config.yaml` deliver them.
+ * The `meds` tables this module syncs, exactly as the migrations define them
+ * and as the `medications`, `regimens`, `dose_log`, `stock_movements` and
+ * `pill_organizers` streams in `backend/powersync/sync-config.yaml` deliver
+ * them.
  *
  * PowerSync adds `id` itself (a uuid generated on the phone, so a medication or
  * a dose entry can be created offline). Column types follow what PowerSync and
@@ -48,8 +48,15 @@ import io.github.lgpy.familycare.core.data.sync.UploadPolicy
  *   a discard are new rows, never edits, and there is no DELETE grant. The
  *   server stamps `created_at` and `created_by`, so neither is uploaded (the
  *   `dose_log` convention).
+ * - `pill_organizers`: insert and update of the columns the app owns; the row's
+ *   id **is** the patient id (`id = patient_id`), so a duplicate INSERT or a
+ *   local `INSERT OR REPLACE` is an edit (UPDATE_EXISTING, last write wins). No
+ *   delete: the app offers no "delete organizer", and `patient_id` never moves.
+ *   Like `regimens.times`, `compartments` is `jsonb` on the server and JSON
+ *   text locally, sent back as a JSON array. The server stamps `created_at`,
+ *   `updated_at` and `updated_by`.
  *
- * Both insert-only tables treat a duplicate INSERT as already applied: a retry
+ * The insert-only tables treat a duplicate INSERT as already applied: a retry
  * of an entry that reached the server is a success, never an UPDATE that the
  * server's own rules would refuse.
  */
@@ -100,6 +107,16 @@ internal object MedicationsSyncedTables : SyncedTables {
                 duplicateInsert = DuplicateInsert.ALREADY_APPLIED,
             ),
         ),
+        SyncedTable(
+            schema = MEDS_SCHEMA,
+            table = PILL_ORGANIZERS,
+            upload = UploadPolicy(
+                insertColumns = PILL_ORGANIZER_UPLOAD_COLUMNS,
+                updateColumns = PILL_ORGANIZER_UPLOAD_COLUMNS - "patient_id",
+                jsonColumns = setOf("compartments"),
+                duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
+            ),
+        ),
     )
 }
 
@@ -111,6 +128,7 @@ internal const val MEDICATIONS_TABLE: String = "medications"
 internal const val REGIMENS_TABLE: String = "regimens"
 internal const val DOSE_LOG_TABLE: String = "dose_log"
 internal const val STOCK_MOVEMENTS_TABLE: String = "stock_movements"
+internal const val PILL_ORGANIZERS_TABLE: String = "pill_organizers"
 
 internal val MEDICATIONS: Table = Table(
     name = MEDICATIONS_TABLE,
@@ -196,6 +214,31 @@ internal val STOCK_MOVEMENTS: Table = Table(
     ),
 )
 
+/**
+ * `meds.pill_organizers`: one setup per patient, `id = patient_id`.
+ *
+ * `compartments` is `jsonb` on the server and JSON text locally; `days` and
+ * `week_start` are smallint integers; `filled_from`/`filled_through` are
+ * `date` text (`YYYY-MM-DD`); `filled_at` is a `timestamptz` text.
+ */
+internal val PILL_ORGANIZERS: Table = Table(
+    name = PILL_ORGANIZERS_TABLE,
+    columns = listOf(
+        Column.text("patient_id"),
+        Column.integer("days"),
+        Column.text("compartments"),
+        Column.integer("week_start"),
+        Column.text("filled_from"),
+        Column.text("filled_through"),
+        Column.text("filled_at"),
+        Column.text("filled_by"),
+        Column.text("created_at"),
+        Column.text("updated_at"),
+        Column.text("created_by"),
+        Column.text("updated_by"),
+    ),
+)
+
 /** Columns the app writes on a medication; the server owns the timestamps. */
 private val MEDICATION_UPLOAD_COLUMNS: Set<String> = setOf(
     "patient_id",
@@ -258,4 +301,19 @@ private val STOCK_MOVEMENT_UPLOAD_COLUMNS: Set<String> = setOf(
     "quantity",
     "reason",
     "occurred_at",
+)
+
+/**
+ * Columns the app writes on a pill organizer. `created_by`, `created_at`,
+ * `updated_at` and `updated_by` are the server's / trigger's.
+ */
+private val PILL_ORGANIZER_UPLOAD_COLUMNS: Set<String> = setOf(
+    "patient_id",
+    "days",
+    "compartments",
+    "week_start",
+    "filled_from",
+    "filled_through",
+    "filled_at",
+    "filled_by",
 )

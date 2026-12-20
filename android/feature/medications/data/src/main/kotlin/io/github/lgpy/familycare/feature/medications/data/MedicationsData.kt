@@ -15,14 +15,15 @@ import kotlinx.coroutines.flow.StateFlow
  *
  * Two things the app needs, and nothing else:
  *
- * 1. [syncedTables] — the `medications`, `regimens`, `dose_log` and
- *    `stock_movements` tables and their upload rules, passed to
- *    `DataLayer.create(featureTables = …)`. This
- *    is the extension point that keeps `core:data` from depending on a feature.
+ * 1. [syncedTables] — the `medications`, `regimens`, `dose_log`,
+ *    `stock_movements` and `pill_organizers` tables and their upload rules,
+ *    passed to `DataLayer.create(featureTables = …)`. This is the extension
+ *    point that keeps `core:data` from depending on a feature.
  * 2. Factories for the module's repositories, built from the local database the
  *    data layer exposes. The app registers them under the interface types, so
- *    screens inject [MedicationRepository], [DoseLogRepository] and
- *    [StockRepository] and never see a PowerSync type.
+ *    screens inject [MedicationRepository], [DoseLogRepository],
+ *    [StockRepository] and [PillOrganizerRepository] and never see a PowerSync
+ *    type.
  *
  * The repositories share the defaults ([Instant.now], UUID ids, a per-minute
  * tick); the parameters exist for tests and for a future screen that needs a
@@ -85,5 +86,21 @@ object MedicationsData {
         clock = clock,
         ticks = ticks,
         newId = newId,
+    )
+
+    /**
+     * [PillOrganizerRepository] over [database], for the app's Koin module.
+     *
+     * One row per patient (`id = patient_id`), last write wins. [now] stamps
+     * `filled_at` of [PillOrganizerRepository.markFilled] and exists for tests.
+     */
+    fun pillOrganizerRepository(
+        database: PowerSyncDatabase,
+        authState: StateFlow<AuthState>,
+        now: () -> Instant = { Instant.now() },
+    ): PillOrganizerRepository = PowerSyncPillOrganizerRepository(
+        database = database,
+        authState = authState,
+        now = now,
     )
 }
