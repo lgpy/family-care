@@ -1,9 +1,12 @@
 package io.github.lgpy.familycare
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -33,6 +36,15 @@ class MainActivity : ComponentActivity() {
         // Health data must never show in the Recents thumbnail. Deliberately
         // not FLAG_SECURE: screenshots inside the app stay allowed.
         setRecentsScreenshotEnabled(false)
+
+        // Edge-to-edge is enforced at targetSdk 36; declare it explicitly so
+        // the system bar icons follow the theme (dark icons on light screens,
+        // light icons in dark theme). Without this the icons stay white and
+        // are invisible on the light background.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
+        )
 
         setContent {
             FamilyCareTheme {
