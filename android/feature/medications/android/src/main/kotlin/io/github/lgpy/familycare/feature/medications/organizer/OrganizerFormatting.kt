@@ -82,12 +82,19 @@ fun weekStartLabel(day: DayOfWeek): String {
 @Composable
 fun weekdayShortName(day: DayOfWeek): String = stringResource(day.labelRes())
 
-/** A date in the user's language using an Android skeleton (for example "Mon 21 Dec"). */
+/**
+ * A date in the user's language, weekday first: "Mon 21 Dec" ([skeleton]
+ * "EEEdMMM") or "Mon 21" ("EEEd").
+ *
+ * Fixed patterns, like the rest of the app ("EEE d MMM"), rather than the
+ * locale's best pattern: in US English that reorders "EEEd" into "21 Mon" and
+ * a range then reads "21 Mon to Sun, Dec 27".
+ */
 @Composable
 fun formatOrganizerDate(date: LocalDate, skeleton: String = "EEEdMMM"): String {
     val locale = LocalConfiguration.current.locales[0]
     return remember(date, locale, skeleton) {
-        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, skeleton)
+        val pattern = if (skeleton == "EEEd") "EEE d" else "EEE d MMM"
         date.format(DateTimeFormatter.ofPattern(pattern, locale))
     }
 }
