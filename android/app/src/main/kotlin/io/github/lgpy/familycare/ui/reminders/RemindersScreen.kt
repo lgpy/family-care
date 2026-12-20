@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.HeadlineMediumTitleTopPadding
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
@@ -120,14 +121,18 @@ fun RemindersScreen(
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.Top) {
             IconButton(onClick = onBack) {
                 Icon(
                     imageVector = FcIcons.ArrowBack,
                     contentDescription = stringResource(R.string.back),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = HeadlineMediumTitleTopPadding),
+            ) {
                 ScreenHeader(title = stringResource(R.string.reminders_title))
             }
         }

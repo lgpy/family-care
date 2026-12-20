@@ -29,6 +29,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.HeadlineMediumTitleTopPadding
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import org.koin.compose.viewmodel.koinViewModel
@@ -56,7 +57,7 @@ fun WhoGetsRemindedScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalAlignment = Alignment.Top,
         ) {
             IconButton(onClick = onBack) {
                 Icon(
@@ -64,7 +65,11 @@ fun WhoGetsRemindedScreen(
                     contentDescription = stringResource(R.string.back),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = HeadlineMediumTitleTopPadding),
+            ) {
                 ScreenHeader(
                     title = stringResource(R.string.more_who_reminded),
                     subtitle = stringResource(R.string.who_reminded_intro),

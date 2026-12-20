@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.HeadlineSmallTitleTopPadding
 import io.github.lgpy.familycare.core.ui.components.DiscardChangesDialog
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PillAmount
@@ -260,7 +261,7 @@ private fun FormHeader(state: MedicationFormUiState, onClose: () -> Unit) {
         else -> stringResource(R.string.meds_new_title_unknown)
     }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    Row(verticalAlignment = Alignment.Top) {
         IconButton(onClick = onClose) {
             Icon(
                 imageVector = FcIcons.Close,
@@ -273,7 +274,7 @@ private fun FormHeader(state: MedicationFormUiState, onClose: () -> Unit) {
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .weight(1f)
-                .padding(end = 8.dp),
+                .padding(top = HeadlineSmallTitleTopPadding, end = 8.dp),
         )
     }
 }
