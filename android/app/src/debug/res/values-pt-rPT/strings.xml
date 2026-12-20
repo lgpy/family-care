@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Pt-PT copy of the debug app_name override (values/strings.xml).
+         Without it the pt-PT app_name from core/ui wins for pt-PT devices
+         and the debug build loses its "(debug)" marker on the launcher,
+         where it must stay distinguishable from a release install.
+         The marker itself stays untranslated, as in English. -->
+    <string name="app_name">Family Care (debug)</string>
+</resources>
