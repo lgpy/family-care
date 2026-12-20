@@ -1081,7 +1081,7 @@
         <item quantity="one">Corte %1$d comprimido ao meio.</item>
         <item quantity="other">Corte %1$d comprimidos ao meio.</item>
     </plurals>
-    <string name="organizer_step_put">Coloque %1$s em cada compartimento %2$s, %3$s.</string>
+    <string name="organizer_step_put">Coloque %1$s em cada compartimento «%2$s» (%3$s).</string>
     <string name="organizer_step_keep_half">Guarde a metade que sobra para a próxima semana.</string>
     <string name="organizer_step_done_next">Feito, próximo medicamento</string>
     <string name="organizer_filled">Organizador preenchido</string>
@@ -1112,7 +1112,7 @@
     <string name="meds_by_time_card_title">Organizador de comprimidos</string>
     <string name="meds_by_time_card_filled_until">Preenchido até %1$s</string>
     <string name="meds_by_time_card_not_filled">Ainda não preenchido</string>
-    <string name="meds_by_time_card_set_up_hint">Configure-a para a encher em poucos toques</string>
+    <string name="meds_by_time_card_set_up_hint">Configure-o para o encher em poucos toques</string>
     <string name="meds_by_time_card_fill_week">Preencher semana</string>
     <string name="meds_by_time_card_fill">Preencher</string>
     <string name="meds_by_time_card_set_up">Configurar</string>
