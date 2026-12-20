@@ -188,7 +188,10 @@ internal class PowerSyncDoseLogRepository(
             medicationId = entry.medicationId,
             scheduledLocal = entry.scheduledLocal,
             outcome = outcome,
-            actualAt = now(),
+            // A correction keeps when the dose actually happened: the original
+            // entry is voided in the derivation, so stamping now() here would
+            // rewrite the recorded time to the moment of the correction.
+            actualAt = entry.actualAt,
             confirmedBy = userId,
             skipReason = skipReason,
             note = note,

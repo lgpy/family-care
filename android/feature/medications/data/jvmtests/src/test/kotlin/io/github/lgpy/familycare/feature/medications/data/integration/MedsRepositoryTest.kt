@@ -527,6 +527,10 @@ class MedsRepositoryTest {
 
         // The original is ENTRY_1; the correction must be a fresh id, or the
         // domain rule would read it as a correction of itself (DOSE_CORRECTION).
+        // Its actual time differs from the repository clock on purpose: a
+        // correction must keep when the dose happened, not stamp the moment
+        // of the correction.
+        val gaveAt = Instant.parse("2026-11-19T08:05:00Z")
         val repository = doseLogRepository(newId = { ENTRY_2 })
         val original = DoseLogEntry(
             id = DoseLogEntryId(ENTRY_1),
@@ -534,7 +538,7 @@ class MedsRepositoryTest {
             medicationId = MedicationId(MED_1),
             scheduledLocal = slotAt0800(),
             outcome = DoseOutcome.TAKEN,
-            actualAt = NOW,
+            actualAt = gaveAt,
             confirmedBy = USER,
         )
 
@@ -550,6 +554,7 @@ class MedsRepositoryTest {
         assertEquals(JsonPrimitive(ENTRY_1), entry["corrects_entry_id"])
         assertEquals(JsonPrimitive("2026-11-19 08:00:00"), entry["scheduled_local"])
         assertEquals(JsonPrimitive("skipped"), entry["outcome"])
+        assertEquals(JsonPrimitive(gaveAt.toString()), entry["actual_at"])
         // Nothing is edited or deleted: the original row stays.
         assertEquals(ENTRY_2, crud.id, "The correction is a new row")
     }

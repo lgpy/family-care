@@ -146,7 +146,8 @@ interface DoseLogRepository {
      * Corrects [entry] with a new entry for the same slot
      * (`corrects_entry_id = entry.id`); the original stays and becomes void in
      * the derivation. The new entry may change the outcome, the quantity, the
-     * skip reason, who gave it and the note.
+     * skip reason, who gave it and the note; the actual time is kept from the
+     * original entry — a correction is not a new administration.
      */
     suspend fun correct(
         entry: DoseLogEntry,
