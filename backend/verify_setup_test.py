@@ -9,6 +9,7 @@ import verify_setup
 
 
 KEY = "sb_publishable_" + ("x" * 32)
+PROBE_PATH = "/rest/v1/" + verify_setup.SCHEMA_PROBE_TABLE
 
 
 class FakeFetcher:
@@ -26,11 +27,11 @@ class FakeFetcher:
             return verify_setup.FetchResult(status=None, error="URLError")
         if url.endswith("/auth/v1/health"):
             return verify_setup.FetchResult(status=self.auth_status, body="{}")
-        if url.endswith("/rest/v1/"):
+        if url.split("?", 1)[0].endswith(PROBE_PATH):
             schema = headers["Accept-Profile"]
             if schema in self.schema_failures:
-                return verify_setup.FetchResult(status=400, body='{"code":"PGRST106"}')
-            return verify_setup.FetchResult(status=200, body="{}")
+                return verify_setup.FetchResult(status=406, body='{"code":"PGRST106"}')
+            return verify_setup.FetchResult(status=404, body='{"code":"PGRST205"}')
         if url.endswith("/auth/v1/.well-known/jwks.json"):
             return verify_setup.FetchResult(status=self.jwks_status, body='{"keys":[]}')
         if url.endswith("/probes/liveness"):
@@ -60,8 +61,9 @@ class VerifySetupTests(unittest.TestCase):
         report = verify_setup.format_report("https://example.supabase.co", "https://example.powersync.test", checks)
         self.assertNotIn(KEY, report)
         self.assertIn("liveness only", report)
-        schema_calls = [call for call in fetcher.calls if call[0].endswith("/rest/v1/")]
+        schema_calls = [call for call in fetcher.calls if call[0].split("?", 1)[0].endswith(PROBE_PATH)]
         self.assertEqual({call[1]["Accept-Profile"] for call in schema_calls}, set(verify_setup.SCHEMAS))
+        self.assertFalse(any(call[0].endswith("/rest/v1/") for call in fetcher.calls))
         self.assertTrue(any(call[0].endswith("/auth/v1/.well-known/jwks.json") for call in fetcher.calls))
         self.assertTrue(any(call[0].endswith("/probes/liveness") for call in fetcher.calls))
 
@@ -105,16 +107,23 @@ class VerifySetupTests(unittest.TestCase):
                     self.send_header("Location", "/redirected")
                     self.end_headers()
                     return
-                if self.path == "/auth/v1/health":
+                path = self.path.split("?", 1)[0]
+                if path == "/auth/v1/health":
                     status = 200 if self.headers.get("apikey") == expected_key else 401
-                elif self.path in ("/rest/v1/", "/auth/v1/.well-known/jwks.json", "/probes/liveness"):
+                    body = "{}"
+                elif path == PROBE_PATH:
+                    status = 404
+                    body = '{"code":"PGRST205"}'
+                elif path in ("/auth/v1/.well-known/jwks.json", "/probes/liveness"):
                     status = 200
+                    body = "{}"
                 else:
                     status = 404
+                    body = "{}"
                 self.send_response(status)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
-                self.wfile.write(b"{}")
+                self.wfile.write(body.encode())
 
             def log_message(self, format, *args):
                 pass
@@ -140,7 +149,8 @@ class VerifySetupTests(unittest.TestCase):
         self.assertNotIn(expected_key, output.getvalue())
         self.assertNotIn("familycare://", output.getvalue())
         self.assertTrue(all(method == "GET" for method, _, _, _ in seen))
-        self.assertEqual({profile for _, path, _, profile in seen if path == "/rest/v1/"}, set(verify_setup.SCHEMAS))
+        self.assertEqual({profile for _, path, _, profile in seen if path.split("?", 1)[0] == PROBE_PATH}, set(verify_setup.SCHEMAS))
+        self.assertFalse(any(path == "/rest/v1/" for _, path, _, _ in seen))
         self.assertEqual(sum(1 for _, path, _, _ in seen if path == "/probes/liveness"), 1)
         self.assertEqual(redirect_result.status, 302)
         self.assertFalse(any(path == "/redirected" for _, path, _, _ in seen))

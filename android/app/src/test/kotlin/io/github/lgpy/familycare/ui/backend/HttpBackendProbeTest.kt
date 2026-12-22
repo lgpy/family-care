@@ -61,24 +61,23 @@ class HttpBackendProbeTest {
         assertTrue(requests.all { it.method == "GET" })
         assertEquals(
             setOf("core", "meds", "appointments", "info"),
-            requests.filter { it.path == "/rest/v1/" }.map { it.acceptProfile }.toSet(),
+            requests.filter { it.path == SCHEMA_PROBE_PATH }.map { it.acceptProfile }.toSet(),
         )
         assertEquals(TEST_KEY, requests.single { it.path == "/auth/v1/health" }.apiKey)
-        assertTrue(requests.filter { it.path == "/rest/v1/" }.all { it.apiKey == TEST_KEY })
+        assertTrue(requests.filter { it.path == SCHEMA_PROBE_PATH }.all { it.apiKey == TEST_KEY })
         assertEquals(null, requests.single { it.path == "/auth/v1/.well-known/jwks.json" }.apiKey)
         assertEquals(null, requests.single { it.path == "/probes/liveness" }.apiKey)
-        assertTrue(
-            requests.none { request -> request.path.matches(Regex("^/rest/v1/.+")) },
-        )
+        assertEquals(4, requests.count { it.path == SCHEMA_PROBE_PATH })
+        assertTrue(requests.none { it.path == "/rest/v1/" })
     }
 
     @Test
     fun `PGRST106 identifies the exact missing schema`() = runTest {
         route = { exchange ->
-            if (exchange.requestURI.path == "/rest/v1/" &&
+            if (exchange.requestURI.path == SCHEMA_PROBE_PATH &&
                 exchange.requestHeaders.getFirst("Accept-Profile") == "meds"
             ) {
-                respond(exchange, 400, "{\"code\":\"PGRST106\",\"message\":\"Invalid schema\"")
+                respond(exchange, 406, "{\"code\":\"PGRST106\",\"message\":\"Invalid schema\"}")
             } else {
                 defaultRoute(exchange)
             }
@@ -92,7 +91,7 @@ class HttpBackendProbeTest {
                 component = BackendProbeComponent.POSTGREST_SCHEMA,
                 issue = BackendProbeIssue.SCHEMA_NOT_EXPOSED,
                 schema = "meds",
-                statusCode = 400,
+                statusCode = 406,
             ),
             failure,
         )
@@ -201,7 +200,7 @@ class HttpBackendProbeTest {
     private fun defaultRoute(exchange: HttpExchange) {
         when (exchange.requestURI.path) {
             "/auth/v1/health" -> respond(exchange, 200, "{}")
-            "/rest/v1/" -> respond(exchange, 200, "{}")
+            SCHEMA_PROBE_PATH -> respond(exchange, 404, "{\"code\":\"PGRST205\",\"message\":\"probe table is absent\"}")
             "/auth/v1/.well-known/jwks.json" -> respond(exchange, 200, "{\"keys\":[]}")
             "/probes/liveness" -> respond(exchange, 200, "{}")
             else -> respond(exchange, 404, "{}")
@@ -227,5 +226,6 @@ class HttpBackendProbeTest {
 
     private companion object {
         const val TEST_KEY = "sb_publishable_testtesttesttesttest"
+        const val SCHEMA_PROBE_PATH = "/rest/v1/__familycare_schema_probe__"
     }
 }

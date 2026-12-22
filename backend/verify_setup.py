@@ -6,7 +6,8 @@ It sends GET requests only to the explicit URLs supplied by the operator. The
 publishable key is sent as Supabase's ``apikey`` header and is never logged or
 stored. The explicit ``--print-connection-link`` option displays that public
 key in a generated link after all requested probes pass. Checks cover Auth,
-all four PostgREST schemas, JWKS reachability, and PowerSync liveness. A
+all four PostgREST schemas (using a deliberately absent table, never the
+admin-only root OpenAPI route), JWKS reachability, and PowerSync liveness. A
 successful probe is not proof that PowerSync replication, JWT audience/key
 alignment, RLS, Sync Streams, or an end-to-end sync round-trip works; the
 report lists those manual checks separately.
@@ -26,6 +27,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 SCHEMAS = ("core", "meds", "appointments", "info")
+SCHEMA_PROBE_TABLE = "__familycare_schema_probe__"
 LOCAL_HOSTS = frozenset(("localhost", "127.0.0.1", "10.0.2.2"))
 PUBLISHABLE_PREFIX = "sb_publishable_"
 MAX_BODY_BYTES = 4096
@@ -145,10 +147,10 @@ def run_checks(
     for schema in SCHEMAS:
         name = "PostgREST schema " + schema
         result = fetcher(
-            supabase_url + "/rest/v1/",
+            supabase_url + "/rest/v1/" + SCHEMA_PROBE_TABLE + "?select=id&limit=0",
             {
                 "apikey": publishable_key,
-                "Accept": "application/openapi+json",
+                "Accept": "application/json",
                 "Accept-Profile": schema,
             },
             timeout,
@@ -157,10 +159,10 @@ def run_checks(
             checks.append(_network_failure(name, result))
             continue
         code = _error_code(result.body)
-        if result.status is not None and 200 <= result.status < 300:
-            checks.append(Check(name, "PASS", "The schema exposure probe answered successfully; no table rows were read."))
-        elif code == "PGRST106":
+        if code == "PGRST106":
             checks.append(Check(name, "FAIL", "PGRST106: expose this schema under Data API → Exposed schemas."))
+        elif code == "PGRST205" or (result.status is not None and 200 <= result.status < 300):
+            checks.append(Check(name, "PASS", "The deliberately absent probe table returned PGRST205 after the schema was accepted; no table rows were read." if code == "PGRST205" else "The schema exposure probe answered successfully; no table rows were read."))
         else:
             checks.append(Check(name, "FAIL", "Could not confirm exposure (HTTP {}, {}); verify Data API → Exposed schemas manually.".format(result.status, code or "no PostgREST error code")))
 

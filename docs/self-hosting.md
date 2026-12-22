@@ -235,8 +235,10 @@ The tool:
 
 - sends only direct GET requests to the URLs you supply (redirects are not followed;
   use the final HTTPS URL explicitly);
-- checks Supabase Auth health, probes each app schema through PostgREST, and
-  checks JWKS reachability;
+- checks Supabase Auth health, probes each app schema through PostgREST using a
+  deliberately absent table (`PGRST205` means exposed; `PGRST106` means not
+  exposed), and checks JWKS reachability; it never uses the admin-only root
+  OpenAPI route or reads table rows;
 - optionally checks PowerSync `GET /probes/liveness` (liveness only; any
   non-2xx answer fails);
 - never links a project, pushes migrations, deploys configuration, writes to the

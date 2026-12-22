@@ -58,10 +58,12 @@ fun interface BackendProbe {
  * is returned.
  *
  * Every request is a bounded GET with redirects disabled. Schema probes request
- * PostgREST's root OpenAPI document with `Accept-Profile`; they read no table
- * rows. Response bodies are capped and never logged or returned to the UI. A
- * reachable service still does not prove JWT audience, replication grants,
- * Sync Streams, RLS, or an authenticated sync round-trip.
+ * a deliberately nonexistent table with `Accept-Profile`: PGRST205 means the
+ * schema is exposed, while PGRST106 means it is not. This avoids the admin-only
+ * root OpenAPI route and reads no table rows. Response bodies are capped and
+ * never logged or returned to the UI. A reachable service still does not prove
+ * JWT audience, replication grants, Sync Streams, RLS, or an authenticated sync
+ * round-trip.
  */
 class HttpBackendProbe(
     private val timeoutMs: Int = DEFAULT_TIMEOUT_MS,
@@ -92,10 +94,10 @@ class HttpBackendProbe(
             val schemaChecks = SCHEMAS.map { schema ->
                 async {
                     val result = get(
-                        supabaseUrl + "/rest/v1/",
+                        supabaseUrl + "/rest/v1/" + SCHEMA_PROBE_TABLE + "?select=id&limit=0",
                         mapOf(
                             "apikey" to config.supabasePublishableKey,
-                            "Accept" to "application/openapi+json",
+                            "Accept" to "application/json",
                             "Accept-Profile" to schema,
                         ),
                     )
@@ -128,17 +130,19 @@ class HttpBackendProbe(
         if (status == null) {
             return BackendProbeFailure(BackendProbeComponent.POSTGREST_SCHEMA, BackendProbeIssue.NETWORK_ERROR, schema)
         }
-        if (status in 200..299 && !body.contains("PGRST106")) return null
-        return if (body.contains("PGRST106")) {
-            BackendProbeFailure(
+        if (body.contains("PGRST106")) {
+            return BackendProbeFailure(
                 BackendProbeComponent.POSTGREST_SCHEMA,
                 BackendProbeIssue.SCHEMA_NOT_EXPOSED,
                 schema,
                 status,
             )
-        } else {
-            httpFailure(BackendProbeComponent.POSTGREST_SCHEMA, schema)
         }
+        // The probe table is intentionally absent. PostgREST reports PGRST205
+        // after accepting the schema, which is a pass; a 2xx is also accepted
+        // for compatible gateways that answer the probe differently.
+        if (status in 200..299 || body.contains("PGRST205")) return null
+        return httpFailure(BackendProbeComponent.POSTGREST_SCHEMA, schema)
     }
 
     private fun HttpResponse.httpFailureOrNull(component: BackendProbeComponent): BackendProbeFailure? {
@@ -199,6 +203,7 @@ class HttpBackendProbe(
 
     private companion object {
         val SCHEMAS = listOf("core", "meds", "appointments", "info")
+        const val SCHEMA_PROBE_TABLE = "__familycare_schema_probe__"
         const val DEFAULT_TIMEOUT_MS = 10_000
         const val MAX_BODY_BYTES = 4096
     }

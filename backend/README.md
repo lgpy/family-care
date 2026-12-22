@@ -26,9 +26,11 @@ backend/
 New operators should start with [docs/self-hosting.md](../docs/self-hosting.md).
 After the explicit dashboard and migration steps, `python verify_setup.py` from
 this directory runs read-only GET probes against the supplied Supabase and
-PowerSync URLs: Auth health, all four PostgREST schemas, JWKS reachability,
-and PowerSync `/probes/liveness`. It never links or pushes a project, deploys
-configuration, or writes to the database. Its default report redacts the publishable key and lists
+PowerSync URLs: Auth health, all four PostgREST schemas (via a deliberately
+absent table: `PGRST205` passes, `PGRST106` fails), JWKS reachability, and
+PowerSync `/probes/liveness`. It does not use the admin-only root OpenAPI
+route. It never links or pushes a project, deploys configuration, or writes to
+the database. Its default report redacts the publishable key and lists
 the manual checks that remain. After all requested probes pass,
 `--print-connection-link` explicitly prints a `familycare://connect` payload
 containing only the public server identifiers and publishable key; the Android
