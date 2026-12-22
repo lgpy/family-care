@@ -11,6 +11,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -19,6 +20,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
 import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendConnectionLink
+import io.github.lgpy.familycare.core.data.backend.BackendConnectionLinkParser
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -41,6 +44,8 @@ import org.koin.compose.koinInject
 @Composable
 fun AuthGate(
     activity: Activity,
+    pendingBackendLink: String? = null,
+    onBackendLinkConsumed: () -> Unit = {},
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -48,12 +53,17 @@ fun AuthGate(
     // launch) the setup screen is shown and nothing below it is composed.
     val backendSettings = koinInject<BackendSettings>()
     val backend by backendSettings.current.collectAsState()
+    val connectionLink = remember(pendingBackendLink) {
+        BackendConnectionLinkParser.parse(pendingBackendLink)
+    }
 
     val config = backend
     if (config == null) {
         BackendSetupScreen(
             initial = null,
             isChange = false,
+            connectionLink = connectionLink,
+            onConnectionLinkConsumed = onBackendLinkConsumed,
             onSaved = { BackendRuntime.startServices() },
             modifier = modifier,
         )
@@ -67,6 +77,8 @@ fun AuthGate(
             activity = activity,
             config = config,
             isCustom = backendSettings.isCustom,
+            connectionLink = connectionLink,
+            onBackendLinkConsumed = onBackendLinkConsumed,
             onServerSaved = { BackendRuntime.startServices() },
             modifier = modifier,
             content = content,
@@ -79,6 +91,8 @@ private fun AuthContent(
     activity: Activity,
     config: BackendConfig,
     isCustom: Boolean,
+    connectionLink: BackendConnectionLink?,
+    onBackendLinkConsumed: () -> Unit,
     onServerSaved: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -87,11 +101,22 @@ private fun AuthContent(
     val authState by authRepository.state.collectAsState()
     var changingServer by rememberSaveable { mutableStateOf(false) }
 
-    if (changingServer) {
+    // Show the warning in the same composition that receives a link; never
+    // render the signed-in content for a frame while deciding to switch.
+    LaunchedEffect(connectionLink) {
+        if (connectionLink != null) changingServer = true
+    }
+
+    if (changingServer || connectionLink != null) {
         BackendSetupScreen(
             initial = config,
             isChange = true,
-            onCancel = { changingServer = false },
+            connectionLink = connectionLink,
+            onConnectionLinkConsumed = onBackendLinkConsumed,
+            onCancel = {
+                changingServer = false
+                onBackendLinkConsumed()
+            },
             onSaved = {
                 changingServer = false
                 onServerSaved()

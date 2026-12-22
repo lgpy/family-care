@@ -1159,6 +1159,15 @@
     <string name="backend_connect">Ligar</string>
     <string name="backend_save">Guardar</string>
     <string name="backend_cancel">Cancelar</string>
+    <string name="backend_link_received">Ligação do servidor recebida. Nada foi guardado ainda — reveja os valores abaixo.</string>
+    <string name="backend_link_target">Servidor que está prestes a usar</string>
+    <string name="backend_link_new_target">Novo servidor da ligação — reveja cuidadosamente</string>
+    <string name="backend_link_edit_helper">Pode editar todos os campos ou introduzir este valor manualmente.</string>
+    <string name="backend_link_review_note">A ligação apenas preenche o formulário. O seu toque em Ligar executa a validação e a verificação do servidor existentes antes de guardar qualquer coisa.</string>
+    <string name="backend_link_change_note">Apenas a ação Guardar explícita pode iniciar a verificação, o registo e a limpeza do servidor anterior.</string>
+    <string name="backend_link_invalid">Essa ligação do servidor está incompleta ou é inválida. Nada foi guardado. Introduza os dados do servidor manualmente ou peça uma nova ligação ao operador.</string>
+    <string name="backend_link_invalid_note">A introdução manual está sempre disponível. Uma ligação inválida nunca chega ao caminho de guarda ou apagamento.</string>
+    <string name="backend_change_warning_link">Este telemóvel utiliza atualmente %1$s. Guardar um servidor diferente termina a sessão e apaga os dados locais do servidor antigo depois de o novo servidor passar na verificação.</string>
     <string name="sign_in_or">ou</string>
     <string name="sign_in_email">Email</string>
     <string name="sign_in_password">Palavra-passe</string>

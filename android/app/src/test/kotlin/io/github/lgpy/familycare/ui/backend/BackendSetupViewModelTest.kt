@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.ui.backend
 
 import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendConnectionLink
 import io.github.lgpy.familycare.core.data.backend.BackendConfigDraft
 import io.github.lgpy.familycare.core.data.backend.BackendConfigStore
 import io.github.lgpy.familycare.core.data.backend.BackendField
@@ -156,5 +157,68 @@ class BackendSetupViewModelTest {
 
         assertTrue(vm.uiState.value.saved)
         assertFalse(vm.uiState.value.needsRestart)
+    }
+
+    @Test
+    fun `a valid connection link only prefills and has no side effects`() {
+        val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
+        store.saved = old
+        val wiped = mutableListOf<String>()
+        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+
+        vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
+
+        assertEquals(validDraft, vm.uiState.value.draft)
+        assertEquals(BackendLinkUiState.RECEIVED, vm.uiState.value.linkState)
+        assertEquals(0, probe.calls)
+        assertEquals(old, store.saved)
+        assertTrue(wiped.isEmpty())
+        assertFalse(vm.uiState.value.saved)
+    }
+
+    @Test
+    fun `an invalid connection link shows errors without probing or wiping`() {
+        val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
+        store.saved = old
+        val wiped = mutableListOf<String>()
+        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+        val invalid = BackendConnectionLink.Invalid(
+            draft = BackendConfigDraft(supabaseUrl = "not a url"),
+            errors = setOf(BackendField.SUPABASE_URL),
+        )
+
+        vm.onConnectionLink(invalid)
+
+        assertEquals(BackendLinkUiState.INVALID, vm.uiState.value.linkState)
+        assertEquals(setOf(BackendField.SUPABASE_URL), vm.uiState.value.errors)
+        assertEquals(0, probe.calls)
+        assertEquals(old, store.saved)
+        assertTrue(wiped.isEmpty())
+    }
+
+    @Test
+    fun `editing a linked draft clears the stale link notice`() {
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
+        vm.onDraftChange(validDraft.copy(supabaseUrl = "https://manual.supabase.co"))
+
+        assertEquals(BackendLinkUiState.NONE, vm.uiState.value.linkState)
+        assertEquals("https://manual.supabase.co", vm.uiState.value.draft.supabaseUrl)
+        assertEquals(0, probe.calls)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `the explicit submit action is still required after a link`() = runTest {
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
+        assertEquals(0, probe.calls)
+        assertNull(store.saved)
+
+        vm.submit()
+
+        assertEquals(1, probe.calls)
+        assertTrue(vm.uiState.value.saved)
+        assertEquals("https://abc.supabase.co", store.saved?.supabaseUrl)
     }
 }

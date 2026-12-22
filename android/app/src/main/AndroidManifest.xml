@@ -41,6 +41,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- D36 connection handoff: untrusted input is parsed into a draft
+                 only. MainActivity removes the URI from the stored intent and
+                 the existing explicit Connect/Save action remains the sole
+                 save/wipe path; no autoVerify or web credentials are involved. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="familycare" android:host="connect" />
+            </intent-filter>
         </activity>
 
         <!-- The alarm that posts one group's notification. Explicit intents only. -->

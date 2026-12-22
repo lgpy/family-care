@@ -1155,6 +1155,15 @@
     <string name="backend_connect">Connect</string>
     <string name="backend_save">Save</string>
     <string name="backend_cancel">Cancel</string>
+    <string name="backend_link_received">Connection link received. Nothing saved yet — review the values below.</string>
+    <string name="backend_link_target">Server you are about to use</string>
+    <string name="backend_link_new_target">New server from the link — review carefully</string>
+    <string name="backend_link_edit_helper">You can still edit every field or enter this value manually.</string>
+    <string name="backend_link_review_note">The link only fills the form. Your tap on Connect runs the existing validation and server check before anything is saved.</string>
+    <string name="backend_link_change_note">Only the explicit Save action can reach the existing probe, save, and change-server cleanup path.</string>
+    <string name="backend_link_invalid">That connection link is incomplete or invalid. Nothing was saved. Enter the server details manually or ask the operator for a new link.</string>
+    <string name="backend_link_invalid_note">Manual entry is always available. An invalid link never reaches the save or wipe path.</string>
+    <string name="backend_change_warning_link">This phone currently uses %1$s. Saving a different server signs you out and clears the old server’s local data after the new server passes its check.</string>
     <string name="sign_in_or">or</string>
     <string name="sign_in_email">Email</string>
     <string name="sign_in_password">Password</string>

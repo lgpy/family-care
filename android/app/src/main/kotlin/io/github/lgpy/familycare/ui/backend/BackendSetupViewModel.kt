@@ -3,6 +3,7 @@ package io.github.lgpy.familycare.ui.backend
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendConnectionLink
 import io.github.lgpy.familycare.core.data.backend.BackendConfigDraft
 import io.github.lgpy.familycare.core.data.backend.BackendConfigRules
 import io.github.lgpy.familycare.core.data.backend.BackendField
@@ -21,8 +22,16 @@ enum class BackendSaveProblem {
     INVALID_KEY,
 }
 
+enum class BackendLinkUiState {
+    NONE,
+    RECEIVED,
+    INVALID,
+}
+
 data class BackendSetupUiState(
     val draft: BackendConfigDraft = BackendConfigDraft(),
+    /** Link-specific review UI; never a permission to save or wipe. */
+    val linkState: BackendLinkUiState = BackendLinkUiState.NONE,
     /** Fields that failed validation; shown under each field. */
     val errors: Set<BackendField> = emptySet(),
     val checking: Boolean = false,
@@ -53,7 +62,47 @@ class BackendSetupViewModel(
     val uiState: StateFlow<BackendSetupUiState> = _uiState.asStateFlow()
 
     fun onDraftChange(draft: BackendConfigDraft) {
-        _uiState.update { it.copy(draft = draft, problem = null) }
+        _uiState.update { current ->
+            val hadLinkNotice = current.linkState != BackendLinkUiState.NONE
+            current.copy(
+                draft = draft,
+                errors = if (hadLinkNotice) emptySet() else current.errors,
+                problem = null,
+                // Once the operator edits, the old link is no longer the
+                // thing being reviewed; never show a stale target host.
+                linkState = BackendLinkUiState.NONE,
+            )
+        }
+    }
+
+    /**
+     * Applies an untrusted link to the draft only. Deliberately no probe,
+     * [BackendSettings.saveCustom], or wipe call lives in this path.
+     */
+    fun onConnectionLink(link: BackendConnectionLink?) {
+        if (link == null || _uiState.value.checking || _uiState.value.saved) return
+        when (link) {
+            is BackendConnectionLink.Valid -> _uiState.update {
+                it.copy(
+                    draft = link.draft,
+                    errors = emptySet(),
+                    problem = null,
+                    saved = false,
+                    needsRestart = false,
+                    linkState = BackendLinkUiState.RECEIVED,
+                )
+            }
+            is BackendConnectionLink.Invalid -> _uiState.update {
+                it.copy(
+                    draft = link.draft,
+                    errors = link.errors,
+                    problem = null,
+                    saved = false,
+                    needsRestart = false,
+                    linkState = BackendLinkUiState.INVALID,
+                )
+            }
+        }
     }
 
     /** Validates, checks the server, then saves it. */

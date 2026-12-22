@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -35,9 +36,12 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.data.backend.BackendConfig
+import io.github.lgpy.familycare.core.data.backend.BackendConnectionLink
 import io.github.lgpy.familycare.core.data.backend.BackendField
+import io.github.lgpy.familycare.core.data.backend.BackendConfigRules
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
+import io.github.lgpy.familycare.core.ui.components.FcIcons
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -61,6 +65,8 @@ fun BackendSetupScreen(
     onSaved: () -> Unit,
     modifier: Modifier = Modifier,
     onCancel: (() -> Unit)? = null,
+    connectionLink: BackendConnectionLink? = null,
+    onConnectionLinkConsumed: () -> Unit = {},
 ) {
     val viewModel = koinViewModel<BackendSetupViewModel>(parameters = { parametersOf(initial) })
     val state by viewModel.uiState.collectAsState()
@@ -70,6 +76,16 @@ fun BackendSetupScreen(
     LaunchedEffect(state.saved) {
         if (state.saved) {
             if (state.needsRestart) RestartApp.restart(context) else onSaved()
+        }
+    }
+
+    // A link is a one-shot draft input. Consuming it clears the activity's
+    // pending intent, while the ViewModel retains the review state. This
+    // effect never calls submit or any persistence/wipe collaborator.
+    LaunchedEffect(connectionLink) {
+        if (connectionLink != null) {
+            viewModel.onConnectionLink(connectionLink)
+            onConnectionLinkConsumed()
         }
     }
 
@@ -103,6 +119,14 @@ fun BackendSetupScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
+            if (state.linkState == BackendLinkUiState.INVALID) {
+                Spacer(modifier = Modifier.height(14.dp))
+                LinkNotice(
+                    text = stringResource(R.string.backend_link_invalid),
+                    isError = true,
+                )
+            }
+
             if (isChange) {
                 Spacer(modifier = Modifier.height(14.dp))
                 Surface(
@@ -111,11 +135,29 @@ fun BackendSetupScreen(
                     contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                 ) {
                     Text(
-                        text = stringResource(R.string.backend_change_warning),
+                        text = if (state.linkState == BackendLinkUiState.RECEIVED) {
+                            stringResource(R.string.backend_change_warning_link, initial?.host.orEmpty())
+                        } else {
+                            stringResource(R.string.backend_change_warning)
+                        },
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(12.dp),
                     )
                 }
+            }
+
+            if (state.linkState == BackendLinkUiState.RECEIVED) {
+                if (!isChange) {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    LinkNotice(text = stringResource(R.string.backend_link_received))
+                }
+                Spacer(modifier = Modifier.height(14.dp))
+                LinkTarget(
+                    label = stringResource(
+                        if (isChange) R.string.backend_link_new_target else R.string.backend_link_target,
+                    ),
+                    host = BackendConfigRules.normalize(state.draft).host,
+                )
             }
 
             Spacer(modifier = Modifier.height(18.dp))
@@ -157,7 +199,13 @@ fun BackendSetupScreen(
                 placeholder = stringResource(R.string.backend_google_client_hint),
                 error = stringResource(R.string.backend_error_google)
                     .takeIf { BackendField.GOOGLE_CLIENT_ID in state.errors },
-                helper = stringResource(R.string.backend_google_client_helper),
+                helper = stringResource(
+                    if (state.linkState == BackendLinkUiState.RECEIVED) {
+                        R.string.backend_link_edit_helper
+                    } else {
+                        R.string.backend_google_client_helper
+                    },
+                ),
                 keyboardType = KeyboardType.Uri,
                 enabled = !state.checking,
             )
@@ -225,6 +273,90 @@ fun BackendSetupScreen(
                     Text(text = stringResource(R.string.backend_connect))
                 }
             }
+
+            when (state.linkState) {
+                BackendLinkUiState.RECEIVED -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(
+                            if (isChange) R.string.backend_link_change_note else R.string.backend_link_review_note,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                BackendLinkUiState.INVALID -> {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = stringResource(R.string.backend_link_invalid_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                BackendLinkUiState.NONE -> Unit
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkNotice(
+    text: String,
+    isError: Boolean = false,
+) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = if (isError) colors.errorContainer else colors.primaryContainer,
+        contentColor = if (isError) colors.onErrorContainer else colors.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            Icon(
+                imageVector = if (isError) FcIcons.Warning else FcIcons.Check,
+                contentDescription = null,
+            )
+            Text(
+                text = text,
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.weight(1f),
+            )
+        }
+    }
+}
+
+@Composable
+private fun LinkTarget(
+    label: String,
+    host: String,
+) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = host,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
     }
 }
