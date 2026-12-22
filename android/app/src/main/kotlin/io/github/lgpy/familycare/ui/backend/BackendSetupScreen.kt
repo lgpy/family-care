@@ -210,18 +210,23 @@ fun BackendSetupScreen(
                 enabled = !state.checking,
             )
 
-            state.problem?.let { problem ->
+            if (state.probeFailures.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = stringResource(
-                        when (problem) {
-                            BackendSaveProblem.UNREACHABLE -> R.string.backend_error_unreachable
-                            BackendSaveProblem.INVALID_KEY -> R.string.backend_error_invalid_key
-                        },
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                )
+                ProbeFailures(failures = state.probeFailures)
+            } else {
+                state.problem?.let { problem ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(
+                            when (problem) {
+                                BackendSaveProblem.UNREACHABLE -> R.string.backend_error_unreachable
+                                BackendSaveProblem.INVALID_KEY -> R.string.backend_error_invalid_key
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
@@ -299,6 +304,88 @@ fun BackendSetupScreen(
                 }
                 BackendLinkUiState.NONE -> Unit
             }
+        }
+    }
+}
+
+@Composable
+private fun ProbeFailures(failures: List<BackendProbeFailure>) {
+    val colors = MaterialTheme.colorScheme
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = colors.errorContainer,
+        contentColor = colors.onErrorContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Text(
+                text = stringResource(R.string.backend_probe_failed_title),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            failures.forEach { failure ->
+                Text(
+                    text = "• " + probeFailureText(failure),
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+            Text(
+                text = stringResource(R.string.backend_probe_manual_note),
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(top = 10.dp),
+            )
+        }
+    }
+}
+
+@Composable
+private fun probeFailureText(failure: BackendProbeFailure): String {
+    val status = failure.statusCode?.toString() ?: stringResource(R.string.backend_probe_status_unknown)
+    val schema = failure.schema.orEmpty()
+    return when (failure.component) {
+        BackendProbeComponent.AUTH -> when (failure.issue) {
+            BackendProbeIssue.REDIRECT -> stringResource(
+                R.string.backend_probe_redirect,
+                stringResource(R.string.backend_probe_component_auth),
+                status,
+            )
+            else -> stringResource(R.string.backend_probe_auth_http, status)
+        }
+        BackendProbeComponent.POSTGREST_SCHEMA -> when (failure.issue) {
+            BackendProbeIssue.NETWORK_ERROR -> stringResource(R.string.backend_probe_schema_network, schema)
+            BackendProbeIssue.SCHEMA_NOT_EXPOSED -> stringResource(
+                R.string.backend_probe_schema_not_exposed,
+                schema,
+            )
+            BackendProbeIssue.REDIRECT -> stringResource(
+                R.string.backend_probe_redirect,
+                stringResource(R.string.backend_probe_component_schema, schema),
+                status,
+            )
+            BackendProbeIssue.HTTP_STATUS -> stringResource(
+                R.string.backend_probe_schema_http,
+                schema,
+                status,
+            )
+        }
+        BackendProbeComponent.JWKS -> when (failure.issue) {
+            BackendProbeIssue.NETWORK_ERROR -> stringResource(R.string.backend_probe_jwks_network)
+            BackendProbeIssue.REDIRECT -> stringResource(
+                R.string.backend_probe_redirect,
+                stringResource(R.string.backend_probe_component_jwks),
+                status,
+            )
+            else -> stringResource(R.string.backend_probe_jwks_http, status)
+        }
+        BackendProbeComponent.POWERSYNC -> when (failure.issue) {
+            BackendProbeIssue.NETWORK_ERROR -> stringResource(R.string.backend_probe_powersync_network)
+            BackendProbeIssue.REDIRECT -> stringResource(
+                R.string.backend_probe_redirect,
+                stringResource(R.string.backend_probe_component_powersync),
+                status,
+            )
+            else -> stringResource(R.string.backend_probe_powersync_http, status)
         }
     }
 }

@@ -103,11 +103,48 @@ Open **Authentication → Providers**:
 ### 1.4 Create the PowerSync replication role
 
 The publication is created by the migrations, but the replication **role** is
-not: it carries a password and must be created separately. Run the following
-**once**, as the database administrator in the Supabase SQL editor. Generate a
-long random password, store it in your password manager, and replace the
-placeholder; do not put the real password in a script, shell history, or a
-commit.
+not: it carries a password and must be created separately. Use the guided helper
+below or the manual SQL alternative.
+
+**Guided helper (dry-run first).** From `backend/`, replace the placeholder with
+the exact 20-character lowercase project ref, then run:
+
+```bash
+python setup_cloud.py --project-ref YOUR_20_CHARACTER_PROJECT_REF
+python setup_cloud.py --project-ref YOUR_20_CHARACTER_PROJECT_REF --emit-sql
+python setup_cloud.py --project-ref YOUR_20_CHARACTER_PROJECT_REF --check-jwks
+```
+
+The first command is a plan only: no network, writes, or secret reads. `--emit-sql`
+prints a password-placeholder preview. `--check-jwks` is a read-only endpoint check;
+it does **not** prove PowerSync Client Auth or the JWT audience.
+
+To generate the role SQL with a real password, use `--write-sql` with a path
+**outside the repository**:
+
+```bash
+python setup_cloud.py --project-ref YOUR_20_CHARACTER_PROJECT_REF --write-sql /tmp/powersync-role.sql
+```
+
+The password comes from a hidden prompt, environment, or piped stdin, never argv.
+The output file contains cleartext secrets: protect it, use it only in the named
+project's SQL editor, and delete it afterward. The advanced `--execute` mode instead
+sends SQL to psql's stdin after you type the project ref back; it derives
+`db.<ref>.supabase.co`, requires `--sslrootcert` for `verify-full`, and keeps both
+passwords out of argv. Review every warning and the manual-step report.
+
+The helper is idempotent and attempts to remove direct excess privileges from an
+existing role, but inherited/PUBLIC privileges, other grantors' default privileges,
+and auth-owned objects can require manual review. Its SQL is text-tested and follows
+PostgreSQL's documented dynamic-SQL forms, but **has not been live-executed against
+PostgreSQL during development**. Dashboard schemas/providers, PowerSync connection,
+Client Auth/JWT audience, Sync Streams, backups, and the second-phone test remain
+manual.
+
+**Manual SQL editor alternative.** Run the following **once**, as the database
+administrator in the Supabase SQL editor. Generate a long random password, store it
+in your password manager, and replace the placeholder; do not put the real password
+in a script, shell history, or a commit.
 
 ```sql
 -- Run once as the database administrator. Replace <password> with a generated
@@ -198,8 +235,10 @@ The tool:
 
 - sends only direct GET requests to the URLs you supply (redirects are not followed;
   use the final HTTPS URL explicitly);
-- checks Supabase Auth health and probes each app schema through PostgREST;
-- optionally checks that the PowerSync host answers (reachability only);
+- checks Supabase Auth health, probes each app schema through PostgREST, and
+  checks JWKS reachability;
+- optionally checks PowerSync `GET /probes/liveness` (liveness only; any
+  non-2xx answer fails);
 - never links a project, pushes migrations, deploys configuration, writes to the
   database, reads the family's built-in environment files, or stores the key;
 - redacts the publishable key in its default report and rejects non-HTTPS remote
@@ -231,8 +270,9 @@ role key, database password, user token, or family invitation code in a link.
 
 It intentionally expects the current `sb_publishable_…` key format. Its report
 lists the checks it cannot prove: RLS, replication grants/default privileges,
-PowerSync JWT/JWKS and Sync Streams, backups, and an authenticated sync
-round-trip. A passing probe is therefore a starting point, not a certification.
+PowerSync JWT audience/JWKS key alignment and Sync Streams, backups, and an
+authenticated sync round-trip. JWKS reachability and PowerSync liveness are
+checked, but those two reachability checks do not prove correct sync auth. A passing probe is therefore a starting point, not a certification.
 Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
 
 ## 4. In the app
@@ -252,10 +292,12 @@ Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
    links are never saved automatically; any field errors stay visible for manual
    correction. Manual entry remains available at all times.
 4. Review the values and press **Connect** (or **Save** when changing servers).
-   The app currently checks Supabase
-   Auth health before saving; it does **not** prove the PowerSync URL, schema
-   exposure, replication role, JWT audience, or Sync Streams. Use the verifier
-   and the manual checks above as well.
+   The app checks Supabase Auth/key, all four PostgREST schemas, JWKS
+   reachability, and PowerSync liveness before saving. A failed check names the
+   component and blocks both saving and old-server cleanup. These checks do
+   **not** prove the replication role, JWT audience/key alignment, Sync
+   Streams, RLS, or an authenticated sync round-trip; use the manual checks
+   above as well.
 5. Sign in with email/password (or Google if configured). **New here? Create an
    account** registers on your project.
 6. Create your family circle, add the people you care for, then invite other

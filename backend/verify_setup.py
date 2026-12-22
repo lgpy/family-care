@@ -5,10 +5,11 @@ This tool deliberately has no deploy, link, migration, or database-write mode.
 It sends GET requests only to the explicit URLs supplied by the operator. The
 publishable key is sent as Supabase's ``apikey`` header and is never logged or
 stored. The explicit ``--print-connection-link`` option displays that public
-key in a generated link after all requested probes pass. A successful probe is
-not proof that PowerSync replication, JWT
-configuration, RLS, or an end-to-end sync round-trip works; the report lists
-those manual checks separately.
+key in a generated link after all requested probes pass. Checks cover Auth,
+all four PostgREST schemas, JWKS reachability, and PowerSync liveness. A
+successful probe is not proof that PowerSync replication, JWT audience/key
+alignment, RLS, Sync Streams, or an end-to-end sync round-trip works; the
+report lists those manual checks separately.
 """
 
 from __future__ import print_function
@@ -163,18 +164,30 @@ def run_checks(
         else:
             checks.append(Check(name, "FAIL", "Could not confirm exposure (HTTP {}, {}); verify Data API → Exposed schemas manually.".format(result.status, code or "no PostgREST error code")))
 
+    jwks = fetcher(
+        supabase_url + "/auth/v1/.well-known/jwks.json",
+        {"Accept": "application/json"},
+        timeout,
+    )
+    if jwks.error:
+        checks.append(_network_failure("Supabase JWKS reachability", jwks))
+    elif jwks.status is not None and 200 <= jwks.status < 300:
+        checks.append(Check("Supabase JWKS reachability", "PASS", "The JWKS endpoint answered successfully; this does not prove PowerSync audience or key alignment."))
+    elif jwks.status is not None and 300 <= jwks.status < 400:
+        checks.append(Check("Supabase JWKS reachability", "FAIL", "HTTP {} redirect; use the final HTTPS URL explicitly (redirects are not followed).".format(jwks.status)))
+    else:
+        checks.append(Check("Supabase JWKS reachability", "FAIL", "Could not confirm JWKS reachability (HTTP {}); check the Supabase URL and Auth service.".format(jwks.status)))
+
     if powersync_url:
-        result = fetcher(powersync_url, {"Accept": "application/json"}, timeout)
+        result = fetcher(powersync_url + "/probes/liveness", {"Accept": "application/json"}, timeout)
         if result.error:
-            checks.append(_network_failure("PowerSync reachability", result))
+            checks.append(_network_failure("PowerSync liveness", result))
+        elif result.status is not None and 200 <= result.status < 300:
+            checks.append(Check("PowerSync liveness", "PASS", "The liveness endpoint answered HTTP {}. This proves liveness only, not sync configuration, JWT audience, or replication.".format(result.status)))
         elif result.status is not None and 300 <= result.status < 400:
-            checks.append(Check("PowerSync reachability", "FAIL", "HTTP {} redirect; use the final HTTPS instance URL explicitly (redirects are not followed).".format(result.status)))
-        elif result.status is not None and result.status >= 500:
-            checks.append(Check("PowerSync reachability", "FAIL", "The host answered HTTP {}; check the instance health.".format(result.status)))
-        elif result.status is not None:
-            checks.append(Check("PowerSync reachability", "PASS", "The host answered HTTP {}. This proves reachability only, not sync configuration, JWT audience, or replication.".format(result.status)))
+            checks.append(Check("PowerSync liveness", "FAIL", "HTTP {} redirect; use the final HTTPS instance URL explicitly (redirects are not followed).".format(result.status)))
         else:
-            checks.append(Check("PowerSync reachability", "FAIL", "The PowerSync probe did not return an HTTP status."))
+            checks.append(Check("PowerSync liveness", "FAIL", "The liveness endpoint answered HTTP {}; check the instance URL and service health.".format(result.status)))
     return checks
 
 
@@ -220,8 +233,8 @@ def format_report(supabase_url: str, powersync_url: Optional[str], checks: Seque
         [
             "",
             "Result: {} check(s) failed.".format(failures),
-            "This is not a complete setup certification. It does not prove RLS, the replication role/publication, PowerSync JWT audience/JWKS, deployed Sync Streams, or an authenticated sync round-trip.",
-            "Still verify manually: replication-role grants and default privileges; PowerSync database connection, Client Auth (JWKS and audience authenticated), Sync Streams deployment and Health; email/provider settings; backups; and a sign-in/write/read smoke test on a second phone.",
+            "This is not a complete setup certification. It does not prove RLS, the replication role/publication, PowerSync JWT audience or JWKS/key alignment, deployed Sync Streams, or an authenticated sync round-trip.",
+            "Still verify manually: replication-role grants and default privileges; PowerSync database connection, Client Auth (JWKS/key alignment and audience authenticated), Sync Streams deployment and Health; email/provider settings; backups; and a sign-in/write/read smoke test on a second phone.",
         ]
     )
     return "\n".join(lines)

@@ -36,6 +36,8 @@ data class BackendSetupUiState(
     val errors: Set<BackendField> = emptySet(),
     val checking: Boolean = false,
     val problem: BackendSaveProblem? = null,
+    /** Named preflight failures; like [problem], these always block saving. */
+    val probeFailures: List<BackendProbeFailure> = emptyList(),
     /** The server was saved. [needsRestart] when another server was active before. */
     val saved: Boolean = false,
     val needsRestart: Boolean = false,
@@ -68,6 +70,7 @@ class BackendSetupViewModel(
                 draft = draft,
                 errors = if (hadLinkNotice) emptySet() else current.errors,
                 problem = null,
+                probeFailures = emptyList(),
                 // Once the operator edits, the old link is no longer the
                 // thing being reviewed; never show a stale target host.
                 linkState = BackendLinkUiState.NONE,
@@ -87,6 +90,7 @@ class BackendSetupViewModel(
                     draft = link.draft,
                     errors = emptySet(),
                     problem = null,
+                    probeFailures = emptyList(),
                     saved = false,
                     needsRestart = false,
                     linkState = BackendLinkUiState.RECEIVED,
@@ -97,6 +101,7 @@ class BackendSetupViewModel(
                     draft = link.draft,
                     errors = link.errors,
                     problem = null,
+                    probeFailures = emptyList(),
                     saved = false,
                     needsRestart = false,
                     linkState = BackendLinkUiState.INVALID,
@@ -111,25 +116,39 @@ class BackendSetupViewModel(
         if (state.checking) return
         val errors = BackendConfigRules.errors(state.draft)
         if (errors.isNotEmpty()) {
-            _uiState.update { it.copy(errors = errors, problem = null) }
+            _uiState.update { it.copy(errors = errors, problem = null, probeFailures = emptyList()) }
             return
         }
         val config = BackendConfigRules.normalize(state.draft)
-        _uiState.update { it.copy(errors = emptySet(), checking = true, problem = null) }
+        _uiState.update {
+            it.copy(errors = emptySet(), checking = true, problem = null, probeFailures = emptyList())
+        }
         viewModelScope.launch {
-            val result = probe.check(config)
-            val problem = when (result) {
-                BackendProbeResult.Reachable -> null
-                BackendProbeResult.InvalidKey -> BackendSaveProblem.INVALID_KEY
-                BackendProbeResult.Unreachable -> BackendSaveProblem.UNREACHABLE
-            }
-            if (problem != null) {
-                _uiState.update { it.copy(checking = false, problem = problem) }
-                return@launch
+            when (val result = probe.check(config)) {
+                BackendProbeResult.Reachable -> Unit
+                BackendProbeResult.InvalidKey -> {
+                    _uiState.update { it.copy(checking = false, problem = BackendSaveProblem.INVALID_KEY) }
+                    return@launch
+                }
+                BackendProbeResult.Unreachable -> {
+                    _uiState.update { it.copy(checking = false, problem = BackendSaveProblem.UNREACHABLE) }
+                    return@launch
+                }
+                is BackendProbeResult.Failed -> {
+                    if (result.failures.isEmpty()) {
+                        // A malformed/empty failure report must never become a save.
+                        _uiState.update {
+                            it.copy(checking = false, problem = BackendSaveProblem.UNREACHABLE)
+                        }
+                    } else {
+                        _uiState.update { it.copy(checking = false, probeFailures = result.failures) }
+                    }
+                    return@launch
+                }
             }
             val previous = settings.current.value
             val needsRestart = previous != null && previous != config
-            if (needsRestart && settings.isCustom && previous != null) {
+            if (previous != null && previous != config && settings.isCustom) {
                 runCatching { wipe(previous.storageKey) }
             }
             settings.saveCustom(config)

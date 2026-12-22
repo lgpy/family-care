@@ -15,6 +15,8 @@ backend/
 │  ├─ sync-config.yaml    what each phone downloads (Sync Streams)
 │  ├─ check-sync-tests.sh  fails when a stream is not covered by a pgTAP test
 │  └─ README.md           how to deploy it + the manual replication-role SQL
+├─ setup_cloud.py        safety-first replication-role/JWKS helper (dry-run default)
+├─ setup_cloud_test.py   secret-handling, SQL and local HTTP tests
 ├─ verify_setup.py       read-only cloud probes + opt-in connection-link output
 └─ verify_setup_test.py  unit tests + a local HTTP probe test
 ```
@@ -24,8 +26,9 @@ backend/
 New operators should start with [docs/self-hosting.md](../docs/self-hosting.md).
 After the explicit dashboard and migration steps, `python verify_setup.py` from
 this directory runs read-only GET probes against the supplied Supabase and
-PowerSync URLs. It never links or pushes a project, deploys configuration, or
-writes to the database. Its default report redacts the publishable key and lists
+PowerSync URLs: Auth health, all four PostgREST schemas, JWKS reachability,
+and PowerSync `/probes/liveness`. It never links or pushes a project, deploys
+configuration, or writes to the database. Its default report redacts the publishable key and lists
 the manual checks that remain. After all requested probes pass,
 `--print-connection-link` explicitly prints a `familycare://connect` payload
 containing only the public server identifiers and publishable key; the Android
@@ -33,6 +36,16 @@ app uses that link to prefill its existing form, never to save or switch a
 server automatically. See [the guide](../docs/self-hosting.md) for the command,
 payload format, safety rules, limitations, and the separate true-self-hosting
 assessment.
+
+For the replication role, `python setup_cloud.py` prints a no-network, no-secret
+dry-run plan. Its guided modes generate least-privilege SQL, write a secret-bearing
+file only outside the repository, or execute through psql after the operator types
+the exact project ref back. Passwords come from a hidden prompt, environment, or
+piped stdin, never argv. `--check-jwks` is read-only. The generated SQL is text-tested
+but has not been live-executed against PostgreSQL; guarded revokes can emit warnings
+that must be reviewed, and all dashboard, JWT-audience, Sync Streams, backup, and
+second-phone checks remain manual. See [the guide](../docs/self-hosting.md) for the
+commands and the manual SQL alternative.
 
 ## Prerequisites
 

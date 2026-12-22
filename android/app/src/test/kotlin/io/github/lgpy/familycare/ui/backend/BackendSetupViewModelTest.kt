@@ -221,4 +221,60 @@ class BackendSetupViewModelTest {
         assertTrue(vm.uiState.value.saved)
         assertEquals("https://abc.supabase.co", store.saved?.supabaseUrl)
     }
+
+    @Test
+    fun `detailed preflight failures block both save and old-server wipe`() = runTest {
+        val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
+        store.saved = old
+        val wiped = mutableListOf<String>()
+        val failure = BackendProbeFailure(
+            component = BackendProbeComponent.POSTGREST_SCHEMA,
+            issue = BackendProbeIssue.SCHEMA_NOT_EXPOSED,
+            schema = "meds",
+            statusCode = 400,
+        )
+        probe.result = BackendProbeResult.Failed(listOf(failure))
+        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+        vm.onDraftChange(validDraft)
+
+        vm.submit()
+
+        assertEquals(listOf(failure), vm.uiState.value.probeFailures)
+        assertNull(vm.uiState.value.problem)
+        assertFalse(vm.uiState.value.checking)
+        assertFalse(vm.uiState.value.saved)
+        assertEquals(old, store.saved)
+        assertTrue(wiped.isEmpty())
+    }
+
+    @Test
+    fun `an empty detailed failure report still fails closed`() = runTest {
+        probe.result = BackendProbeResult.Failed(emptyList())
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onDraftChange(validDraft)
+
+        vm.submit()
+
+        assertEquals(BackendSaveProblem.UNREACHABLE, vm.uiState.value.problem)
+        assertFalse(vm.uiState.value.saved)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `editing clears detailed preflight failures`() = runTest {
+        val failure = BackendProbeFailure(
+            component = BackendProbeComponent.POWERSYNC,
+            issue = BackendProbeIssue.NETWORK_ERROR,
+        )
+        probe.result = BackendProbeResult.Failed(listOf(failure))
+        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+        assertEquals(listOf(failure), vm.uiState.value.probeFailures)
+
+        vm.onDraftChange(validDraft.copy(powerSyncUrl = "https://new.powersync.journeyapps.com"))
+
+        assertTrue(vm.uiState.value.probeFailures.isEmpty())
+        assertNull(vm.uiState.value.problem)
+    }
 }
