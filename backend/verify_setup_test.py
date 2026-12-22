@@ -3,6 +3,7 @@ import io
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
 
 import verify_setup
 
@@ -115,10 +116,61 @@ class VerifySetupTests(unittest.TestCase):
             thread.join(timeout=2)
         self.assertEqual(result, 0, output.getvalue())
         self.assertNotIn(expected_key, output.getvalue())
+        self.assertNotIn("familycare://", output.getvalue())
         self.assertTrue(all(method == "GET" for method, _, _, _ in seen))
         self.assertEqual({profile for _, path, _, profile in seen if path == "/rest/v1/"}, set(verify_setup.SCHEMAS))
         self.assertEqual(redirect_result.status, 302)
         self.assertEqual(sum(1 for _, path, _, _ in seen if path == "/powersync"), powersync_hits)
+
+    def test_connection_link_contains_only_public_configuration(self):
+        link = verify_setup.build_connection_link(
+            "https://example.supabase.co",
+            KEY,
+            "https://example.powersync.test",
+            "1234.apps.googleusercontent.com",
+        )
+        parsed = urlsplit(link)
+        values = parse_qs(parsed.query)
+        self.assertEqual(parsed.scheme, "familycare")
+        self.assertEqual(parsed.netloc, "connect")
+        self.assertEqual(set(values), {"supabase_url", "supabase_key", "powersync_url", "google_client_id"})
+        self.assertEqual(values["supabase_key"], [KEY])
+        self.assertNotIn("password", parsed.query.lower())
+        self.assertNotIn("secret", parsed.query.lower())
+
+    def test_connection_link_output_is_explicit_and_suppressed_on_failure(self):
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            result = verify_setup.main([
+                "--supabase-url", "https://example.supabase.co",
+                "--publishable-key", KEY,
+                "--powersync-url", "https://example.powersync.test",
+                "--print-connection-link",
+            ], fetcher=FakeFetcher())
+        self.assertEqual(result, 0, output.getvalue())
+        self.assertIn("familycare://connect?", output.getvalue())
+        self.assertIn(KEY, output.getvalue())  # Explicit opt-in displays the public key.
+
+        failed_output = io.StringIO()
+        with contextlib.redirect_stdout(failed_output):
+            failed_result = verify_setup.main([
+                "--supabase-url", "https://example.supabase.co",
+                "--publishable-key", KEY,
+                "--powersync-url", "https://example.powersync.test",
+                "--print-connection-link",
+            ], fetcher=FakeFetcher(auth_status=401))
+        self.assertEqual(failed_result, 1)
+        self.assertNotIn("familycare://connect?", failed_output.getvalue())
+        self.assertIn("not generated", failed_output.getvalue())
+
+    def test_google_client_id_validation(self):
+        self.assertIsNone(verify_setup.validate_google_client_id(""))
+        self.assertEqual(
+            verify_setup.validate_google_client_id("1234.apps.googleusercontent.com"),
+            "1234.apps.googleusercontent.com",
+        )
+        with self.assertRaises(ValueError):
+            verify_setup.validate_google_client_id("not-a-google-client")
 
 
 if __name__ == "__main__":

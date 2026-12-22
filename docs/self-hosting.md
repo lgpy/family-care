@@ -17,8 +17,9 @@ separate true-self-hosting assessment. The family's own `-Pfamilycare.env=dev` /
    replication role using the SQL below.
 3. Connect PowerSync to Postgres, configure Supabase Auth (including JWT audience
    `authenticated`), and deploy `backend/powersync/sync-config.yaml`.
-4. Run the read-only verifier below, install the public APK, enter the four
-   connection values, and sign in.
+4. Run the read-only verifier below, install the public APK, then either enter
+   the connection values or open the verifier-generated connection link and
+   sign in.
 5. Do a real second-phone sync smoke test before putting health data in the
    project. An HTTP 200 is not proof that sync works.
 
@@ -192,16 +193,41 @@ python verify_setup.py \
 On Windows, `py verify_setup.py …` works as well. The values can instead be
 supplied as `FAMILYCARE_SUPABASE_URL`,
 `FAMILYCARE_SUPABASE_PUBLISHABLE_KEY`, and `FAMILYCARE_POWERSYNC_URL` environment
-variables. The tool:
+variables; the optional Google client ID can use `FAMILYCARE_GOOGLE_CLIENT_ID`.
+The tool:
 
 - sends only direct GET requests to the URLs you supply (redirects are not followed;
   use the final HTTPS URL explicitly);
 - checks Supabase Auth health and probes each app schema through PostgREST;
 - optionally checks that the PowerSync host answers (reachability only);
 - never links a project, pushes migrations, deploys configuration, writes to the
-  database, reads the family's built-in environment files, or stores/prints the
-  key;
-- rejects non-HTTPS remote URLs and obvious secret keys.
+  database, reads the family's built-in environment files, or stores the key;
+- redacts the publishable key in its default report and rejects non-HTTPS remote
+  URLs and obvious secret keys.
+
+After every requested probe passes, an explicit opt-in can also print a
+connection link for the public APK:
+
+```bash
+python verify_setup.py \
+  --supabase-url https://<ref>.supabase.co \
+  --publishable-key sb_publishable_… \
+  --powersync-url https://<id>.powersync.journeyapps.com \
+  --print-connection-link
+# Optional, only when you configured Google sign-in:
+# --google-client-id <id>.apps.googleusercontent.com
+```
+
+The output has this form (the values are URL-encoded):
+
+```text
+familycare://connect?supabase_url=…&supabase_key=…&powersync_url=…[&google_client_id=…]
+```
+
+No link is printed if a requested probe fails. The default report still redacts
+the key; `--print-connection-link` deliberately displays the **public**
+publishable key and server identifiers in that one payload. Never put a service
+role key, database password, user token, or family invitation code in a link.
 
 It intentionally expects the current `sb_publishable_…` key format. Its report
 lists the checks it cannot prove: RLS, replication grants/default privileges,
@@ -212,22 +238,31 @@ Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
 ## 4. In the app
 
 1. Install the public APK from GitHub Releases.
-2. On **Connect your server**, enter:
+2. On **Connect your server**, either enter the values manually or open the
+   verifier-generated `familycare://connect` link on the phone:
    - Supabase URL: `https://<ref>.supabase.co`
    - Supabase publishable key: `sb_publishable_…`
    - PowerSync URL: `https://<id>.powersync.journeyapps.com`
    - Google sign-in client ID: optional; it must end in
      `.apps.googleusercontent.com` when supplied.
-3. Review the values and press **Connect**. The app currently checks Supabase
+3. A connection link **only prefills the form**. It does not probe, save, switch
+   servers, or delete local data. Review the named target host and every value.
+   If a server is already configured, the link opens the explicit **Change
+   server** warning instead; cancelling changes nothing. Invalid or altered
+   links are never saved automatically; any field errors stay visible for manual
+   correction. Manual entry remains available at all times.
+4. Review the values and press **Connect** (or **Save** when changing servers).
+   The app currently checks Supabase
    Auth health before saving; it does **not** prove the PowerSync URL, schema
    exposure, replication role, JWT audience, or Sync Streams. Use the verifier
    and the manual checks above as well.
-4. Sign in with email/password (or Google if configured). **New here? Create an
+5. Sign in with email/password (or Google if configured). **New here? Create an
    account** registers on your project.
-5. Create your family circle, add the people you care for, then invite other
+6. Create your family circle, add the people you care for, then invite other
    caregivers from **More → Family circle**. They install the same APK and enter
-   the same server details.
-6. Before real health data, sign in on a second phone, create a harmless test
+   the same server details or open the same connection link, then review and
+   press **Connect**.
+7. Before real health data, sign in on a second phone, create a harmless test
    row, and confirm it arrives on the first phone. Test a correction and a
    removed-member sync as well.
 

@@ -3,8 +3,10 @@
 
 This tool deliberately has no deploy, link, migration, or database-write mode.
 It sends GET requests only to the explicit URLs supplied by the operator. The
-publishable key is sent as Supabase's ``apikey`` header, never printed or
-stored. A successful probe is not proof that PowerSync replication, JWT
+publishable key is sent as Supabase's ``apikey`` header and is never logged or
+stored. The explicit ``--print-connection-link`` option displays that public
+key in a generated link after all requested probes pass. A successful probe is
+not proof that PowerSync replication, JWT
 configuration, RLS, or an end-to-end sync round-trip works; the report lists
 those manual checks separately.
 """
@@ -18,7 +20,7 @@ import sys
 from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Sequence
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlsplit
+from urllib.parse import urlencode, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
@@ -176,12 +178,38 @@ def run_checks(
     return checks
 
 
+def validate_google_client_id(raw: Optional[str]) -> Optional[str]:
+    value = (raw or "").strip()
+    if not value:
+        return None
+    if any(character.isspace() for character in value) or not value.endswith(".apps.googleusercontent.com"):
+        raise ValueError("Enter a Google client ID ending in .apps.googleusercontent.com, or leave it empty.")
+    return value
+
+
+def build_connection_link(
+    supabase_url: str,
+    publishable_key: str,
+    powersync_url: str,
+    google_client_id: Optional[str] = None,
+) -> str:
+    """Build the public, prefill-only payload; never include credentials."""
+    values = [
+        ("supabase_url", supabase_url),
+        ("supabase_key", publishable_key),
+        ("powersync_url", powersync_url),
+    ]
+    if google_client_id:
+        values.append(("google_client_id", google_client_id))
+    return "familycare://connect?" + urlencode(values)
+
+
 def format_report(supabase_url: str, powersync_url: Optional[str], checks: Sequence[Check]) -> str:
     """Format a report without including the publishable key or response bodies."""
     lines = [
         "Family Care setup verification — read-only GET probes only",
         "Supabase target: " + supabase_url,
-        "Publishable key: supplied (not displayed)",
+        "Publishable key: supplied (not displayed in this report)",
         "PowerSync target: " + (powersync_url or "not supplied; reachability not checked"),
         "",
     ]
@@ -204,19 +232,31 @@ def main(argv: Optional[Sequence[str]] = None, fetcher: Fetcher = fetch_url) -> 
     parser.add_argument("--supabase-url", default=os.environ.get("FAMILYCARE_SUPABASE_URL"), help="Explicit Supabase project URL (or FAMILYCARE_SUPABASE_URL).")
     parser.add_argument("--publishable-key", default=os.environ.get("FAMILYCARE_SUPABASE_PUBLISHABLE_KEY"), help="Publishable key (or FAMILYCARE_SUPABASE_PUBLISHABLE_KEY); never a secret key.")
     parser.add_argument("--powersync-url", default=os.environ.get("FAMILYCARE_POWERSYNC_URL"), help="Optional PowerSync instance URL for a reachability-only probe.")
+    parser.add_argument("--google-client-id", default=os.environ.get("FAMILYCARE_GOOGLE_CLIENT_ID"), help="Optional public Google web client ID for the generated link.")
+    parser.add_argument("--print-connection-link", action="store_true", help="After all requested probes pass, print a prefill-only familycare://connect link (displays the public key).")
     parser.add_argument("--timeout", type=float, default=10.0, help="Per-request timeout in seconds (default: 10).")
     args = parser.parse_args(argv)
     try:
         supabase_url = normalize_url(args.supabase_url)
         publishable_key = validate_publishable_key(args.publishable_key)
         powersync_url = normalize_url(args.powersync_url) if args.powersync_url else None
+        google_client_id = validate_google_client_id(args.google_client_id)
+        if args.print_connection_link and powersync_url is None:
+            raise ValueError("--print-connection-link requires --powersync-url.")
         if not 0 < args.timeout <= 60:
             raise ValueError("Timeout must be greater than 0 and at most 60 seconds.")
     except ValueError as error:
         parser.error(str(error))
     checks = run_checks(supabase_url, publishable_key, powersync_url, args.timeout, fetcher)
+    failures = any(check.status == "FAIL" for check in checks)
     print(format_report(supabase_url, powersync_url, checks))
-    return 1 if any(check.status == "FAIL" for check in checks) else 0
+    if args.print_connection_link:
+        if failures:
+            print("\nConnection link not generated: fix the failed checks first.")
+        else:
+            print("\nExplicit connection link (public identifiers only; the publishable key is visible):")
+            print(build_connection_link(supabase_url, publishable_key, powersync_url, google_client_id))
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":
