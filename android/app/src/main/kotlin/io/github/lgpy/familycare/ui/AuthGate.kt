@@ -11,7 +11,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -101,18 +100,20 @@ private fun AuthContent(
     val authState by authRepository.state.collectAsState()
     var changingServer by rememberSaveable { mutableStateOf(false) }
 
-    // Show the warning in the same composition that receives a link; never
-    // render the signed-in content for a frame while deciding to switch.
-    LaunchedEffect(connectionLink) {
-        if (connectionLink != null) changingServer = true
-    }
-
+    // The link itself shows the setup screen for the first composition. Its
+    // child effect consumes the link, so latch changingServer in that SAME
+    // callback before clearing the activity's pending value. A parent
+    // LaunchedEffect(connectionLink) races with that recomposition and can be
+    // cancelled before it runs, dropping a warm VIEW intent back to content.
     if (changingServer || connectionLink != null) {
         BackendSetupScreen(
             initial = config,
             isChange = true,
             connectionLink = connectionLink,
-            onConnectionLinkConsumed = onBackendLinkConsumed,
+            onConnectionLinkConsumed = {
+                changingServer = true
+                onBackendLinkConsumed()
+            },
             onCancel = {
                 changingServer = false
                 onBackendLinkConsumed()

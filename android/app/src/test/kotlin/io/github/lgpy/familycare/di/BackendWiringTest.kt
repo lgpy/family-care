@@ -40,6 +40,23 @@ class BackendWiringTest {
     }
 
     @Test
+    fun `warm link consumption latches the change screen before clearing the pending link`() {
+        val gate = source("app/src/main/kotlin/io/github/lgpy/familycare/ui/AuthGate.kt")
+        val callback = gate.indexOf("onConnectionLinkConsumed = {")
+        val latch = gate.indexOf("changingServer = true", callback)
+        val clear = gate.indexOf("onBackendLinkConsumed()", callback)
+
+        assertTrue("AuthContent must consume the link with a state-latching callback", callback >= 0)
+        assertTrue("changingServer must be latched inside that callback", latch > callback)
+        assertTrue("the pending link must be cleared only after the latch", clear > latch)
+        val parentEffect = Regex("""(?m)^\s*LaunchedEffect\(connectionLink\)""")
+        assertTrue(
+            "a parent LaunchedEffect(connectionLink) can be cancelled by the child's consumption",
+            !parentEffect.containsMatchIn(gate),
+        )
+    }
+
+    @Test
     fun `cleartext is permitted only for the phone-local backend hosts`() {
         val file = File(androidRoot(), "app/src/main/res/xml/network_security_config.xml")
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)

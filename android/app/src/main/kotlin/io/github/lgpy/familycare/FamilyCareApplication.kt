@@ -18,12 +18,20 @@ import org.koin.core.Koin
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.get
 import org.koin.core.context.startKoin
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 /**
  * Koin is started once for the process; feature modules will contribute their
  * own Koin modules as they are added.
  */
 class FamilyCareApplication : Application() {
+
+    private val backendScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
     override fun onCreate() {
         super.onCreate()
         val koin = startKoin {
@@ -38,12 +46,23 @@ class FamilyCareApplication : Application() {
         AppointmentPush.ensureChannel(this)
 
         // D36: the data-layer services (sync, reminders, export cleanup, push
-        // registration) need a configured server. The public build has none
-        // until the user saves one on the setup screen, which then calls
-        // [BackendRuntime.startServices].
-        if (koin.get<BackendSettings>().current.value != null) {
+        // registration) need a configured server. Observe the setting for the
+        // life of the process: on a public build's first launch the setup
+        // screen leaves composition as soon as the server is saved, so a
+        // callback owned by that screen can be cancelled before it starts sync.
+        backendScope.observeBackendSettings(koin.get()) {
             BackendRuntime.startServices(koin)
         }
+    }
+}
+
+/** Starts services for an existing server and for the first server saved in the UI. */
+internal fun CoroutineScope.observeBackendSettings(
+    settings: BackendSettings,
+    onConfigured: () -> Unit,
+): Job = launch {
+    settings.current.collect { config ->
+        if (config != null) onConfigured()
     }
 }
 
