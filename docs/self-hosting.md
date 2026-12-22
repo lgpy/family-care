@@ -1,101 +1,274 @@
-# Self-hosting Family Care (bring your own backend)
+# Bring your own cloud backend (Supabase + PowerSync)
 
-Family Care can run against a Supabase project and a PowerSync instance that
-**you** own. The public APK on the GitHub Releases page ships with no server
-compiled in: on first launch it asks for your project's details, then signs you
-in against your own backend. Your family's data lives only there.
+Family Care's public APK ships with **no server compiled in**. On first launch it
+asks for a Supabase project and a PowerSync instance that **you** own, then signs
+you in against that backend. Your family's data lives there.
 
-This is the "bring your own backend" mode (decision D36). The family's own
-builds (`-Pfamilycare.env=dev` / `prod`) still compile their server in and do
-not show the setup screen.
+This is the D36 **bring-your-own-cloud** mode. It is not yet a one-command,
+operator-owned Docker deployment; see
+[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md) for the
+separate true-self-hosting assessment. The family's own `-Pfamilycare.env=dev` /
+`prod` builds still compile their server in and do not show the setup screen.
+
+## Fast path
+
+1. Create a Supabase project and a PowerSync Cloud instance.
+2. Apply the repository migrations, expose the four app schemas, and create the
+   replication role using the SQL below.
+3. Connect PowerSync to Postgres, configure Supabase Auth (including JWT audience
+   `authenticated`), and deploy `backend/powersync/sync-config.yaml`.
+4. Run the read-only verifier below, install the public APK, enter the four
+   connection values, and sign in.
+5. Do a real second-phone sync smoke test before putting health data in the
+   project. An HTTP 200 is not proof that sync works.
+
+The dashboard steps are intentionally explicit: account creation, provider
+settings, secrets, and PowerSync instance wiring cannot be completed by a
+repository script alone.
 
 ## What you need
 
-- A [Supabase](https://supabase.com) project (the free tier is enough for one
-  family; EU region recommended).
-- A [PowerSync](https://www.powersync.com) Cloud instance (free tier) pointed
-  at that Supabase project, with the sync configuration below deployed.
-- Optionally a Google OAuth **web client id** if you want "Sign in with
-  Google". Without it the app signs in with email and password.
+- A [Supabase](https://supabase.com) project (the free tier is enough to try one
+  family; choose an EU region appropriate for your family).
+- A [PowerSync](https://www.powersync.com) Cloud instance pointed at that
+  Supabase Postgres database.
+- Node.js/npx for the Supabase CLI, and Python 3 for the optional read-only
+  verifier. No Docker is needed for this cloud path.
+- A password manager for the database and replication-role passwords.
+- Optionally a Google OAuth **web client id** if you want Sign in with Google.
+  Without it, use email and password.
+
+Never put a Supabase `service_role` key, `sb_secret_…` key, database password,
+or PowerSync admin token in the APK, a connection link, or this repository.
 
 ## 1. Supabase project
 
-1. Create the project and note its **Project URL** (`https://<ref>.supabase.co`)
-   and **publishable key** (Project Settings → API keys; it starts with
-   `sb_publishable_`). Never put the `service_role` / secret key in the app.
-2. Apply the schema. With the Supabase CLI:
+### 1.1 Create the project and apply the schema
+
+1. Create the project and note its **Project URL**
+   (`https://<ref>.supabase.co`) and **publishable key** (Project Settings →
+   API keys; current keys start with `sb_publishable_`). The publishable key is
+   intended for the app; the service-role/secret key is not.
+2. From a clone of the repository, apply the migrations to the **explicitly
+   named project**:
 
    ```bash
    git clone https://github.com/lgpy/family-care.git
    cd family-care/backend
-   npx supabase@latest link --project-ref <your-project-ref>
+   npx supabase@latest link <your-project-ref>
    npx supabase@latest db push --remote
    ```
 
+   The CLI tracks applied migrations. Do not edit an already-applied migration
+   or run individual migration files by hand. After pulling a newer repository,
+   run `db push --remote` again for that same explicit project. When scripting
+   this flow, pin a CLI version you have tested instead of always floating
+   `@latest`, and keep the remote target and confirmation explicit so a stray
+   command cannot mutate another project.
+
    The migrations create the `core`, `meds`, `appointments` and `info` schemas,
-   row-level security, the RPCs the app calls and the `powersync` publication.
-   All of them are idempotent and additive; re-run `db push` after pulling a
-   newer version of the repository.
-3. Authentication: Authentication → Providers.
-   - **Email**: enable it. Either turn "Confirm email" off (sign-up signs in at
-     once) or leave it on (the app tells the user to open the link we sent).
-   - **Google** (optional): enable it and paste your Web client id and secret.
-     Add `https://github.com/lgpy/family-care` or your own site as a redirect
-     URL if the provider asks.
+   RLS, the RPCs, and the `powersync` publication. They do **not** configure
+   hosted Data API settings, Auth providers, the replication role, or PowerSync.
 
-## 2. PowerSync instance
+### 1.2 Expose the app schemas to PostgREST
 
-1. Create a PowerSync Cloud instance connected to your Supabase project's
-   database (use the Postgres connection string Supabase shows under Connect;
-   PowerSync needs the replication role as described in its onboarding).
-2. Open **Sync Streams**, paste the content of
-   `backend/powersync/sync-config.yaml` from the repository and deploy it.
-   It is the same file the family's own instances use: every stream is scoped
-   to the signed-in user's care circles through `auth.user_id()`.
-3. Copy the instance URL (`https://<id>.powersync.journeyapps.com`).
+In the Supabase Dashboard, open **Integrations → Data API → Settings → Exposed
+schemas** and add all four:
 
-## 3. In the app
+```text
+core
+meds
+appointments
+info
+```
 
-1. Install the public APK (GitHub Releases).
+`backend/supabase/config.toml` lists these schemas for the **local** stack; that
+file does not by itself change a hosted project's dashboard setting. If this
+step is missed, requests fail with `PGRST106 Invalid schema`, even though the
+migrations and the app's Auth health check succeeded.
+
+### 1.3 Configure authentication
+
+Open **Authentication → Providers**:
+
+- **Email**: enable it. Either turn **Confirm email** off for immediate sign-up,
+  or leave it on and follow the app's instruction to open the confirmation link.
+  For a real deployment, configure a production SMTP provider and test account
+  recovery rather than relying on a local/default mail setup.
+- **Google** (optional): enable it and enter your own web client id and secret.
+  Configure the provider redirect URL it shows you. The app also needs the web
+  client id in its connection form. Email/password remains the fallback.
+
+### 1.4 Create the PowerSync replication role
+
+The publication is created by the migrations, but the replication **role** is
+not: it carries a password and must be created separately. Run the following
+**once**, as the database administrator in the Supabase SQL editor. Generate a
+long random password, store it in your password manager, and replace the
+placeholder; do not put the real password in a script, shell history, or a
+commit.
+
+```sql
+-- Run once as the database administrator. Replace <password> with a generated
+-- secret stored in your password manager.
+create role powersync_role with replication bypassrls login password '<password>';
+
+-- Read-only access to the module schemas PowerSync replicates.
+grant usage on schema core to powersync_role;
+grant select on all tables in schema core to powersync_role;
+grant usage on schema meds to powersync_role;
+grant select on all tables in schema meds to powersync_role;
+grant usage on schema appointments to powersync_role;
+grant select on all tables in schema appointments to powersync_role;
+grant usage on schema info to powersync_role;
+grant select on all tables in schema info to powersync_role;
+
+-- Cover tables added by future migrations. Run these as the role that owns
+-- the future tables (normally postgres), not as powersync_role.
+alter default privileges in schema core grant select on tables to powersync_role;
+alter default privileges in schema meds grant select on tables to powersync_role;
+alter default privileges in schema appointments grant select on tables to powersync_role;
+alter default privileges in schema info grant select on tables to powersync_role;
+```
+
+`bypassrls` is required because one PowerSync connection reads rows for many
+users; per-user filtering is in `sync-config.yaml`, not in RLS. Do not grant
+write access, access to `auth`, or reuse this role for the app. The complete
+background and troubleshooting notes are in
+[backend/powersync/README.md](../backend/powersync/README.md).
+
+## 2. PowerSync Cloud instance
+
+1. Create an instance and connect it to the Supabase Postgres database using
+   the `powersync_role` credentials. Use the connection details Supabase shows
+   under **Connect**, with SSL `verify-full` as described in the PowerSync
+   onboarding. Keep the password in your password manager.
+2. Open **Client Auth** and configure Supabase Auth:
+   - If the dashboard's **Use Supabase Auth** flow recognises your project, it
+     configures the project JWKS URI and JWT audience for you; verify the result.
+   - Otherwise enter the JWKS URI
+     `https://<ref>.supabase.co/auth/v1/.well-known/jwks.json` and add
+     **`authenticated`** as an accepted **JWT Audience**. For a non-standard or
+     self-hosted Supabase URL, use the manual JWKS/audience form rather than
+     assuming auto-detection will work.
+3. Open **Sync Streams**, paste the contents of
+   [`backend/powersync/sync-config.yaml`](../backend/powersync/sync-config.yaml),
+   and **Deploy**. Deploying validates the queries against the source database.
+4. **Wait for each `Deploying` operation to finish before saving another
+   dashboard page.** The project has previously seen a connection wiped when
+   Client Auth was saved while the database connection was still deploying.
+5. Check **Health** shows replication running, then copy the instance URL
+   (`https://<id>.powersync.journeyapps.com`).
+
+The official [PowerSync CLI](https://docs.powersync.com/tools/cli.md) is a beta
+alternative for validating and deploying configuration; its deploy commands
+support `--dry-run`. It is version-sensitive (the configuration layout changed
+in 0.9.0), so pin and test the version you use, authenticate with your own
+token, and preview with `powersync validate` and
+`powersync deploy sync-config --dry-run` before a real deploy. Do not paste
+admin tokens or database passwords into repository files.
+
+### PowerSync failure modes to recognise
+
+| Symptom | What to check |
+|---|---|
+| `PSYNC_S2105` / uploads work but downloads do not | JWT audience must include `authenticated`; verify the JWKS URI and Client Auth deployment. |
+| Local rows disappear after a checkpoint | Check the same JWT/audience and Sync Streams configuration before changing app data. |
+| Sync Streams deploy fails | Read the query error; confirm the migrations and publication are present and the replication role can read every synced table. |
+| Dashboard connection disappears after saving another page | Wait for each deployment to finish before the next save; reconnect and redeploy deliberately. |
+
+## 3. Verify the setup without changing it
+
+From `backend/`, run the read-only verifier with the **explicit** values for the
+project you just created:
+
+```bash
+python verify_setup.py \
+  --supabase-url https://<ref>.supabase.co \
+  --publishable-key sb_publishable_… \
+  --powersync-url https://<id>.powersync.journeyapps.com
+```
+
+On Windows, `py verify_setup.py …` works as well. The values can instead be
+supplied as `FAMILYCARE_SUPABASE_URL`,
+`FAMILYCARE_SUPABASE_PUBLISHABLE_KEY`, and `FAMILYCARE_POWERSYNC_URL` environment
+variables. The tool:
+
+- sends only direct GET requests to the URLs you supply (redirects are not followed;
+  use the final HTTPS URL explicitly);
+- checks Supabase Auth health and probes each app schema through PostgREST;
+- optionally checks that the PowerSync host answers (reachability only);
+- never links a project, pushes migrations, deploys configuration, writes to the
+  database, reads the family's built-in environment files, or stores/prints the
+  key;
+- rejects non-HTTPS remote URLs and obvious secret keys.
+
+It intentionally expects the current `sb_publishable_…` key format. Its report
+lists the checks it cannot prove: RLS, replication grants/default privileges,
+PowerSync JWT/JWKS and Sync Streams, backups, and an authenticated sync
+round-trip. A passing probe is therefore a starting point, not a certification.
+Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
+
+## 4. In the app
+
+1. Install the public APK from GitHub Releases.
 2. On **Connect your server**, enter:
    - Supabase URL: `https://<ref>.supabase.co`
    - Supabase publishable key: `sb_publishable_…`
    - PowerSync URL: `https://<id>.powersync.journeyapps.com`
-   - Google sign-in client ID: optional; if given it must end in
-     `.apps.googleusercontent.com`.
-   The app checks that the Supabase project answers with that key before
-   saving. The self-hosting guide link on the screen opens this document.
-3. Sign in with email and password (or Google, if configured). "New here?
-   Create an account" registers on your project.
-4. Create your family circle, add the people you care for, then invite the
-   other caregivers from **More → Family circle**. They install the same APK
-   and enter the same server details.
+   - Google sign-in client ID: optional; it must end in
+     `.apps.googleusercontent.com` when supplied.
+3. Review the values and press **Connect**. The app currently checks Supabase
+   Auth health before saving; it does **not** prove the PowerSync URL, schema
+   exposure, replication role, JWT audience, or Sync Streams. Use the verifier
+   and the manual checks above as well.
+4. Sign in with email/password (or Google if configured). **New here? Create an
+   account** registers on your project.
+5. Create your family circle, add the people you care for, then invite other
+   caregivers from **More → Family circle**. They install the same APK and enter
+   the same server details.
+6. Before real health data, sign in on a second phone, create a harmless test
+   row, and confirm it arrives on the first phone. Test a correction and a
+   removed-member sync as well.
 
 To point the app at a different server later: sign out, then **Change server**
-on the sign-in screen. The phone's local copy of the old server's data is
-deleted when the new server is saved.
-
-## What does not work on a self-hosted server
-
-- **Server push notifications** (dose escalations, low-stock alerts,
-  appointment changes). They need a Firebase project of the app's own, which
-  a self-hosted server does not have. **Local reminders and alarms on the
-  phone work normally**, including "Given ✓" and "Snooze" from the
-  notification.
-- **Sign in with Google** unless you entered your own client id and enabled
-  the provider. Email and password always work.
+on the sign-in screen. Review the warning carefully: the phone's local copy of
+the old server's data is deleted when the new server is saved. A connection
+link or imported value must never bypass that explicit review.
 
 ## Updating
 
 Pull the repository and run `npx supabase@latest db push --remote` again for
-your project, and redeploy `backend/powersync/sync-config.yaml` if it changed.
-Install newer APKs over the old one; your data stays on your server.
+the explicit project, then redeploy `backend/powersync/sync-config.yaml` if it
+changed. Install newer APKs over the old one; your server data stays on your
+server. Migrations, sync configuration, and the APK must be upgraded in a
+compatible order; there are no down-migrations, so rollback means restoring a
+backup with the matching repository release rather than simply installing an
+older APK.
 
-## Notes
+## Honest limits
 
-- Data is encrypted on the phone (SQLite with a Keystore-wrapped key) and in
-  transit (https), and row-level security on your Supabase project is what
-  keeps families apart. It is not end-to-end encrypted, same as the family's
-  own deployment.
-- You are responsible for backups of your project. Supabase free projects
-  pause after a week without activity; the app works offline meanwhile.
+- **Server push notifications** (dose escalations, low-stock alerts, appointment
+  changes) need a Firebase project and an app build configured for it. The
+  public build has push disabled. **Local reminders and alarms on the phone
+  work normally**, including Given ✓ and Snooze from the notification.
+- **Sign in with Google** works only when you configured your own provider and
+  entered its web client id. Email/password always remains available.
+- Data is encrypted on the phone and in transit for the HTTPS URLs accepted by
+  the app; plain HTTP is allowed only for local test hosts. It is **not**
+  end-to-end encrypted.
+- You are responsible for backups, including the `auth` schema, and for restore
+  tests. Supabase free projects can pause after inactivity; the app works
+  offline meanwhile, but that is not a backup strategy.
+- Email/password accounts need the operator's own account-security controls
+  (MFA where available, recovery email, and a production SMTP provider).
+
+## True self-hosting follow-up
+
+A deployment on your own server is feasible with official Supabase Docker and
+PowerSync self-hosted components, but it adds HTTPS/DNS, SMTP, a separate
+PowerSync bucket store, JWT key management, backups/monitoring/upgrades, and a
+push-versus-push-less decision. It is not a drop-in reuse of the local
+`config.toml`. See [self-hosting-docker-assessment.md](self-hosting-docker-assessment.md)
+before attempting it; no Docker deployment is created by this guide or the
+verifier.
