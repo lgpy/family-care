@@ -4,11 +4,13 @@ Family Care's public APK ships with **no server compiled in**. On first launch i
 asks for a Supabase project and a PowerSync instance that **you** own, then signs
 you in against that backend. Your family's data lives there.
 
-This is the D36 **bring-your-own-cloud** mode. It is not yet a one-command,
-operator-owned Docker deployment; see
-[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md) for the
-separate true-self-hosting assessment. The family's own `-Pfamilycare.env=dev` /
-`prod` builds still compile their server in and do not show the setup screen.
+This is the D36 **bring-your-own-cloud** mode. For an operator-owned Docker
+server instead, see [self-hosting-docker.md](self-hosting-docker.md): its local
+stack is verified with disposable data, while public DNS/TLS and real-data
+deployment remain gated. The earlier feasibility analysis is
+[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md). The
+family's own `-Pfamilycare.env=dev` / `prod` builds still compile their server
+in and do not show the setup screen.
 
 ## Fast path
 
@@ -342,12 +344,14 @@ older APK.
 - Email/password accounts need the operator's own account-security controls
   (MFA where available, recovery email, and a production SMTP provider).
 
-## True self-hosting follow-up
+## True self-hosting on your own server
 
-A deployment on your own server is feasible with official Supabase Docker and
-PowerSync self-hosted components, but it adds HTTPS/DNS, SMTP, a separate
-PowerSync bucket store, JWT key management, backups/monitoring/upgrades, and a
-push-versus-push-less decision. It is not a drop-in reuse of the local
-`config.toml`. See [self-hosting-docker-assessment.md](self-hosting-docker-assessment.md)
-before attempting it; no Docker deployment is created by this guide or the
-verifier.
+The [Docker operator guide](self-hosting-docker.md) now provides a locally
+verified Slice-1 stack with official Supabase Docker and PowerSync components,
+including backup/restore tooling and a disposable quick start. It still adds
+HTTPS/DNS, SMTP, a separate PowerSync bucket store, JWT key management,
+backups/monitoring/upgrades, and a push-versus-push-less decision. It is not a
+drop-in reuse of the local `config.toml`, and public DNS/TLS plus real-data
+deployment remain gated. See
+[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md) for the
+original risk analysis.

@@ -1,0 +1,47 @@
+# Family Care PowerSync 1.31.1 — production-safe network default.
+#
+# The connection keys, !env string substitution, Sync Streams edition 3,
+# hostname/username fields, and unified startup were verified locally on
+# 2026-12-22. [UNVERIFIED] The public-DNS/HTTPS JWKS path has NOT been tested yet.
+#
+# SAFE DEFAULT: block_local_jwks is true. PS_POWERSYNC_JWKS_URI must therefore
+# be a public HTTPS URL, not localhost, a private IP, or the Docker-only
+# api-gw name. For disposable loopback verification ONLY, select
+# ./powersync/service.local.yaml with POWERSYNC_SERVICE_CONFIG instead.
+#
+# !env substitutes STRINGS only. A boolean written as !env was live-tested and
+# rejected by PowerSync 1.31.1 ("type must be boolean, received string"), so
+# block_local_jwks is intentionally a literal in each config file.
+#
+# sslmode=disable is acceptable only inside this private compose network.
+# Use verify-full with the appropriate CA for any database connection that
+# leaves the host. Passwords are never embedded in URIs.
+# yaml-language-server: $schema=https://unpkg.com/@powersync/service-schema@latest/json-schema/powersync-config.json
+
+port: 8080
+replication:
+  connections:
+    - type: postgresql
+      hostname: db
+      port: 5432
+      database: postgres
+      username: powersync_role
+      password: !env PS_POWERSYNC_ROLE_PASSWORD
+      sslmode: disable
+storage:
+  type: postgresql
+  hostname: db
+  port: 5432
+  database: powersync_bucket
+  username: powersync_storage
+  password: !env PS_POWERSYNC_STORAGE_PASSWORD
+  sslmode: disable
+sync_config:
+  path: /config/sync-config.yaml
+client_auth:
+  jwks_uri: !env PS_POWERSYNC_JWKS_URI
+  audience:
+    - authenticated
+  block_local_jwks: true
+telemetry:
+  disable_telemetry_sharing: true

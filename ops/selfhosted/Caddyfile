@@ -1,0 +1,29 @@
+# Family Care self-hosted Slice 1 — Caddyfile TEMPLATE; NOT VERIFIED.
+#
+# Do not enable compose profile `tls` yet. The compose Caddy image is an
+# explicit lowercase placeholder (caddy:unverified-pin-this-tag). Pin a real
+# tag and test public DNS, ports 80/443, Let's Encrypt issuance/renewal, both
+# app URLs, and certificate trust on a physical Android phone before real use.
+#
+# Required .env values: CADDY_SUPABASE_DOMAIN, CADDY_POWERSYNC_DOMAIN and
+# CADDY_ACME_EMAIL. Use public DNS names; stock Android does not trust a
+# self-signed/internal CA without a user CA install. Local verification does
+# NOT use Caddy: the app explicitly allows plain HTTP only on
+# localhost/127.0.0.1/10.0.2.2.
+#
+# Upstreams below match the integrated compose file: Envoy api-gw listens on
+# 8000 and PowerSync on 8080 inside the private compose network.
+
+{
+	email {$CADDY_ACME_EMAIL}
+}
+
+{$CADDY_SUPABASE_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy api-gw:8000
+}
+
+{$CADDY_POWERSYNC_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy powersync:8080
+}

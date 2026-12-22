@@ -1,0 +1,40 @@
+# LOCAL DISPOSABLE VERIFICATION ONLY — never use for a real deployment.
+#
+# This is the exact network policy used by the verified 2026-12-22 loopback
+# stack: PowerSync fetches JWKS from http://api-gw:8000 inside the private
+# compose network, so local-address blocking must be false. Select this file
+# with POWERSYNC_SERVICE_CONFIG=./powersync/service.local.yaml and use only
+# disposable accounts/data on localhost/10.0.2.2.
+#
+# For any public deployment use ./powersync/service.yaml (block_local_jwks:
+# true) and a public HTTPS JWKS URL. !env substitutes strings only; boolean
+# environment substitution was live-tested and rejected by PowerSync 1.31.1.
+# yaml-language-server: $schema=https://unpkg.com/@powersync/service-schema@latest/json-schema/powersync-config.json
+
+port: 8080
+replication:
+  connections:
+    - type: postgresql
+      hostname: db
+      port: 5432
+      database: postgres
+      username: powersync_role
+      password: !env PS_POWERSYNC_ROLE_PASSWORD
+      sslmode: disable
+storage:
+  type: postgresql
+  hostname: db
+  port: 5432
+  database: powersync_bucket
+  username: powersync_storage
+  password: !env PS_POWERSYNC_STORAGE_PASSWORD
+  sslmode: disable
+sync_config:
+  path: /config/sync-config.yaml
+client_auth:
+  jwks_uri: !env PS_POWERSYNC_JWKS_URI
+  audience:
+    - authenticated
+  block_local_jwks: false
+telemetry:
+  disable_telemetry_sharing: true

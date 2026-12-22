@@ -1,0 +1,19 @@
+# Local secrets and generated files — never commit these.
+.env
+.env.old
+secrets.env
+# Backups made if somebody runs the upstream key utilities directly.
+docker-compose.yml.old
+docker-compose.yml.tmp
+
+# Copied from backend/powersync/sync-config.yaml at deploy time by
+# copy-sync-config.sh. The single source of truth stays in backend/powersync/;
+# this copy exists only so the PowerSync container can mount it. It is ignored
+# so a stale copy can never be committed and drift from the real one.
+powersync/sync-config.yaml
+
+# Local backup output (keep backups outside the repo in real deployments).
+backups/
+
+# Scratch restore stack state.
+scratch/
