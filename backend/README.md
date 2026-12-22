@@ -11,11 +11,23 @@ backend/
 │  ├─ migrations/         versioned schema, one schema per module
 │  ├─ functions/          edge functions (escalate, dose-confirmed, stock-low) + Deno tests
 │  └─ tests/              pgTAP database tests (access isolation, ...)
-└─ powersync/
-   ├─ sync-config.yaml    what each phone downloads (Sync Streams)
-   ├─ check-sync-tests.sh  fails when a stream is not covered by a pgTAP test
-   └─ README.md           how to deploy it + the manual replication-role SQL
+├─ powersync/
+│  ├─ sync-config.yaml    what each phone downloads (Sync Streams)
+│  ├─ check-sync-tests.sh  fails when a stream is not covered by a pgTAP test
+│  └─ README.md           how to deploy it + the manual replication-role SQL
+├─ verify_setup.py       read-only cloud-setup probes (no link/push/deploy)
+└─ verify_setup_test.py  unit tests + a local HTTP probe test
 ```
+
+## Bring your own cloud setup
+
+New operators should start with [docs/self-hosting.md](../docs/self-hosting.md).
+After the explicit dashboard and migration steps, `python verify_setup.py` from
+this directory runs read-only GET probes against the supplied Supabase and
+PowerSync URLs. It never links or pushes a project, deploys configuration,
+writes to the database, or prints the publishable key; its report lists the
+manual checks that remain. See the guide for the command, limitations, and the
+separate true-self-hosting assessment.
 
 ## Prerequisites
 

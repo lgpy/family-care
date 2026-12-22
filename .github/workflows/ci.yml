@@ -128,6 +128,20 @@ jobs:
         if: always()
         run: supabase stop --no-backup
 
+  setup-verifier:
+    name: Self-host setup verifier
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      # Standard-library only: no remote project, credentials, or services.
+      - name: Run read-only setup verifier tests
+        run: python3 -m unittest -v verify_setup_test.py
+
   functions:
     name: Edge function tests (Deno)
     runs-on: ubuntu-latest
