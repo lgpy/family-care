@@ -81,6 +81,7 @@ import io.github.lgpy.familycare.feature.patientinfo.profile.PatientInfoAlerts
 import io.github.lgpy.familycare.feature.patientinfo.profile.PatientInfoPatientSummarySource
 import io.github.lgpy.familycare.ui.MoreViewModel
 import io.github.lgpy.familycare.ui.SignInViewModel
+import io.github.lgpy.familycare.ui.backend.BackendProbe
 import io.github.lgpy.familycare.ui.backend.BackendSetupViewModel
 import io.github.lgpy.familycare.ui.backend.HttpBackendProbe
 import io.github.lgpy.familycare.ui.activity.ActivityViewModel
@@ -120,6 +121,16 @@ import org.koin.dsl.module
 val appModule: Module = module {
 
     single { AppLanguageController(context = androidContext()) }
+
+    // D36: the active server is either the saved custom configuration or the
+    // environment compiled into this build. Register it before any data-layer
+    // collaborator asks for it (including Application.onCreate).
+    single {
+        BackendSettings(
+            store = SharedPreferencesBackendConfigStore(androidContext()),
+            builtIn = builtInBackend(),
+        )
+    }
 
     // D12: Supabase session, plus the sync layer (one Supabase client and one
     // encrypted PowerSync database for the process). The publishable key is
@@ -435,7 +446,7 @@ val appModule: Module = module {
             wipe = { scope -> AndroidBackendStorage.wipe(androidContext(), scope) },
         )
     }
-    single { HttpBackendProbe() }
+    single<BackendProbe> { HttpBackendProbe() }
 
     // M2 screens. Each view model exposes a StateFlow of UI state and takes the
     // domain interfaces, so the unit tests run against fakes.
