@@ -63,17 +63,19 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             FamilyCareTheme {
-                // D32: one order-based patient palette for the whole app, all
-                // screens and every feature module, archived patients included.
-                OrderedPatientColors {
-                    // D12: the Supabase session comes first, then the care-circle
-                    // gate (M2). A signed-out user, or one who belongs to no
-                    // family, never sees app content.
-                    AuthGate(
-                        activity = this@MainActivity,
-                        pendingBackendLink = pendingBackendLink,
-                        onBackendLinkConsumed = { pendingBackendLink = null },
-                    ) {
+                // D12: the Supabase session comes first, then the care-circle
+                // gate (M2). A signed-out user, or one who belongs to no
+                // family, never sees app content.
+                AuthGate(
+                    activity = this@MainActivity,
+                    pendingBackendLink = pendingBackendLink,
+                    onBackendLinkConsumed = { pendingBackendLink = null },
+                ) {
+                    // D32: the patient palette needs the configured data layer,
+                    // so compose it only inside the server/auth gates. This
+                    // keeps a public first launch on the setup screen instead
+                    // of requesting PatientRepository before a server exists.
+                    OrderedPatientColors {
                         // D8: a new phone follows the account's language until
                         // the user chooses one here.
                         ProfileLanguageSync()
