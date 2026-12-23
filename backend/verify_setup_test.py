@@ -10,15 +10,25 @@ import verify_setup
 
 KEY = "sb_publishable_" + ("x" * 32)
 PROBE_PATH = "/rest/v1/" + verify_setup.SCHEMA_PROBE_TABLE
+AUTH_BODY = '{"name":"GoTrue","version":"test"}'
+JWKS_BODY = '{"keys":[{"kty":"EC","kid":"test"}]}'
+POWERSYNC_BODY = '{"started":true,"touched_at":"2026-12-22T00:00:00Z"}'
 
 
 class FakeFetcher:
-    def __init__(self, schema_failures=(), auth_status=200, jwks_status=200, powersync_status=200, network_error=False):
+    def __init__(self, schema_failures=(), auth_status=200, jwks_status=200, powersync_status=200, network_error=False,
+                 auth_body=AUTH_BODY, jwks_body=JWKS_BODY, powersync_body=POWERSYNC_BODY,
+                 schema_status=404, schema_body='{"code":"PGRST205"}'):
         self.schema_failures = set(schema_failures)
         self.auth_status = auth_status
         self.jwks_status = jwks_status
         self.powersync_status = powersync_status
         self.network_error = network_error
+        self.auth_body = auth_body
+        self.jwks_body = jwks_body
+        self.powersync_body = powersync_body
+        self.schema_status = schema_status
+        self.schema_body = schema_body
         self.calls = []
 
     def __call__(self, url, headers, timeout):
@@ -26,16 +36,16 @@ class FakeFetcher:
         if self.network_error:
             return verify_setup.FetchResult(status=None, error="URLError")
         if url.endswith("/auth/v1/health"):
-            return verify_setup.FetchResult(status=self.auth_status, body="{}")
+            return verify_setup.FetchResult(status=self.auth_status, body=self.auth_body)
         if url.split("?", 1)[0].endswith(PROBE_PATH):
             schema = headers["Accept-Profile"]
             if schema in self.schema_failures:
                 return verify_setup.FetchResult(status=406, body='{"code":"PGRST106"}')
-            return verify_setup.FetchResult(status=404, body='{"code":"PGRST205"}')
+            return verify_setup.FetchResult(status=self.schema_status, body=self.schema_body)
         if url.endswith("/auth/v1/.well-known/jwks.json"):
-            return verify_setup.FetchResult(status=self.jwks_status, body='{"keys":[]}')
+            return verify_setup.FetchResult(status=self.jwks_status, body=self.jwks_body)
         if url.endswith("/probes/liveness"):
-            return verify_setup.FetchResult(status=self.powersync_status, body="{}")
+            return verify_setup.FetchResult(status=self.powersync_status, body=self.powersync_body)
         return verify_setup.FetchResult(status=404, body="{}")
 
 
@@ -110,13 +120,16 @@ class VerifySetupTests(unittest.TestCase):
                 path = self.path.split("?", 1)[0]
                 if path == "/auth/v1/health":
                     status = 200 if self.headers.get("apikey") == expected_key else 401
-                    body = "{}"
+                    body = AUTH_BODY
                 elif path == PROBE_PATH:
                     status = 404
                     body = '{"code":"PGRST205"}'
-                elif path in ("/auth/v1/.well-known/jwks.json", "/probes/liveness"):
+                elif path == "/auth/v1/.well-known/jwks.json":
                     status = 200
-                    body = "{}"
+                    body = JWKS_BODY
+                elif path == "/probes/liveness":
+                    status = 200
+                    body = POWERSYNC_BODY
                 else:
                     status = 404
                     body = "{}"
@@ -196,6 +209,55 @@ class VerifySetupTests(unittest.TestCase):
         self.assertEqual(failed_result, 1)
         self.assertNotIn("familycare://connect?", failed_output.getvalue())
         self.assertIn("not generated", failed_output.getvalue())
+
+    def test_malformed_ports_are_clean_errors_not_tracebacks(self):
+        for raw in ("https://example.com:badport", "https://example.com:99999999"):
+            with self.assertRaises(ValueError):
+                verify_setup.normalize_url(raw)
+        result = verify_setup.fetch_url("https://example.com:badport", {}, 0.01)
+        self.assertIsNone(result.status)
+        self.assertEqual(result.error, "InvalidURL")
+
+    def test_pgrst205_with_server_error_status_is_not_a_pass(self):
+        fetcher = FakeFetcher(schema_status=500, schema_body='{"code":"PGRST205"}')
+        checks = verify_setup.run_checks("https://example.supabase.co", KEY, None, fetcher=fetcher)
+        schema_checks = [check for check in checks if check.name.startswith("PostgREST schema")]
+        self.assertEqual(len(schema_checks), 4)
+        self.assertTrue(all(check.status == "FAIL" for check in schema_checks), schema_checks)
+
+    def test_generic_200_responses_and_empty_jwks_fail_closed(self):
+        fetcher = FakeFetcher(
+            auth_body="{}",
+            jwks_body='{"keys":[]}',
+            powersync_body="{}",
+            schema_status=200,
+            schema_body="not json",
+        )
+        checks = verify_setup.run_checks(
+            "https://example.supabase.co", KEY, "https://example.powersync.test", fetcher=fetcher,
+        )
+        self.assertEqual(len(checks), 7)
+        self.assertTrue(all(check.status == "FAIL" for check in checks), checks)
+
+    def test_public_jwks_rejects_symmetric_and_private_key_material(self):
+        bodies = (
+            '{"keys":[{"kty":"oct","k":"symmetric-secret"}]}',
+            '{"keys":[{"kty":"EC","d":"private-scalar"}]}',
+            '{"keys":[{"kty":"RSA","p":"private-prime"}]}',
+        )
+        for body in bodies:
+            with self.subTest(body=body):
+                fetcher = FakeFetcher(jwks_body=body)
+                checks = verify_setup.run_checks("https://example.supabase.co", KEY, None, fetcher=fetcher)
+                jwks = next(check for check in checks if check.name == "Supabase JWKS reachability")
+                self.assertEqual(jwks.status, "FAIL")
+                self.assertIn("public JWKS", jwks.detail)
+
+    def test_empty_postgrest_array_is_a_valid_compatible_success(self):
+        fetcher = FakeFetcher(schema_status=200, schema_body="[]")
+        checks = verify_setup.run_checks("https://example.supabase.co", KEY, None, fetcher=fetcher)
+        schema_checks = [check for check in checks if check.name.startswith("PostgREST schema")]
+        self.assertTrue(all(check.status == "PASS" for check in schema_checks), schema_checks)
 
     def test_google_client_id_validation(self):
         self.assertIsNone(verify_setup.validate_google_client_id(""))

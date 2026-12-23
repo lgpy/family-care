@@ -161,35 +161,47 @@ is not: it carries a password, and secrets never live in the repository
 (security-and-privacy §4). Run this by hand, once, against **dev** and later
 **prod**, with the password taken from the password manager:
 
+For a **fresh** role, the exact grants are below. For an existing role, do not
+run only this block: use `backend/setup_cloud.py` to generate the guarded SQL,
+which revokes broad direct/default privileges first and then applies these same
+exact grants and negative assertions.
+
 ```sql
 -- Password: generate with `openssl rand -base64 32`, store in the password manager.
 create role powersync_role with replication bypassrls login password '<password>';
 
--- Read-only access to the module schemas that PowerSync replicates.
 grant usage on schema core to powersync_role;
-grant select on all tables in schema core to powersync_role;
 grant usage on schema meds to powersync_role;
-grant select on all tables in schema meds to powersync_role;
 grant usage on schema appointments to powersync_role;
-grant select on all tables in schema appointments to powersync_role;
 grant usage on schema info to powersync_role;
-grant select on all tables in schema info to powersync_role;
-
--- Cover tables added by future migrations (they are created by the `postgres`
--- role, which is the role that must own this default privilege).
-alter default privileges in schema core grant select on tables to powersync_role;
-alter default privileges in schema meds grant select on tables to powersync_role;
-alter default privileges in schema appointments grant select on tables to powersync_role;
-alter default privileges in schema info grant select on tables to powersync_role;
+grant select on table core.care_circles to powersync_role;
+grant select on table core.memberships to powersync_role;
+grant select on table core.profiles to powersync_role;
+grant select on table core.patients to powersync_role;
+grant select on table meds.medications to powersync_role;
+grant select on table meds.regimens to powersync_role;
+grant select on table meds.dose_log to powersync_role;
+grant select on table meds.stock_movements to powersync_role;
+grant select on table meds.pill_organizers to powersync_role;
+grant select on table appointments.appointments to powersync_role;
+grant select on table info.patient_info to powersync_role;
 ```
+
+There are deliberately **no schema-wide or default SELECT grants**. A future
+synced table requires a reviewed change to the publication, `sync-config.yaml`,
+the exact grant list and the negative checks together. In particular,
+`core.invitations`, `core.audit_log`, `core.patient_access_overrides`,
+`core.push_devices`, `core.member_removal_unlinks`, `meds.escalations` and
+`meds.stock_alerts` must remain unreadable by this role.
 
 `bypassrls` is required because PowerSync reads rows for *many* users from one
 connection; the per-user filtering happens in the sync config above, never in
 Row-Level Security. Do not grant write access, and do not reuse this role for the
 app.
 
-If replication later fails with "permission denied for table ...", the table was
-added after `alter default privileges` and needs an explicit `grant select`.
+If replication later fails with "permission denied for table ...", a new table
+was added without the required reviewed publication/grant/sync-config change;
+do not fix it with a schema-wide grant.
 
 ## Testing the streams: the drift check
 

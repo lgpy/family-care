@@ -7,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -18,6 +19,7 @@ HOST = "db." + REF + ".supabase.co"
 ROLE_PW = "RolePw-" + "x" * 40
 ADMIN_PW = "AdminPw-" + "y" * 40
 KEY_ENV = setup_cloud.PASSWORD_ENV
+JWKS_BODY = '{"keys":[{"kty":"EC","kid":"test"}]}'
 
 
 def boom(*args, **kwargs):
@@ -56,14 +58,15 @@ class FakeRunner:
 
 
 class FakeFetcher:
-    def __init__(self, status=200, error=None):
+    def __init__(self, status=200, error=None, body=JWKS_BODY):
         self.status = status
         self.error = error
+        self.body = body
         self.calls = []
 
     def __call__(self, url, headers, timeout):
         self.calls.append((url, dict(headers), timeout))
-        return setup_cloud.FetchResult(status=self.status, error=self.error, body="{}")
+        return setup_cloud.FetchResult(status=self.status, error=self.error, body=self.body)
 
 
 def fake_getpass_sequence(*values):
@@ -137,21 +140,25 @@ class ValidatePasswordTests(unittest.TestCase):
 
 
 class BuildSqlTests(unittest.TestCase):
-    def test_idempotent_structure_and_grants(self):
+    def test_idempotent_structure_and_exact_grants(self):
         sql = setup_cloud.build_sql(REF, ROLE_PW)
         self.assertIn("if not exists (select 1 from pg_roles where rolname = 'powersync_role')", sql)
         self.assertIn("if not exists (select 1 from pg_publication where pubname = 'powersync')", sql)
+        self.assertNotIn("grant select on all tables", sql)
+        self.assertNotIn("alter default privileges in schema core grant select", sql)
         for schema in setup_cloud.SCHEMAS:
             self.assertIn("grant usage on schema {0} to powersync_role;".format(schema), sql)
-            self.assertIn("grant select on all tables in schema {0} to powersync_role;".format(schema), sql)
-            self.assertIn(
-                "alter default privileges in schema {0} grant select on tables to powersync_role;".format(schema), sql
-            )
-            self.assertIn("revoke create on schema {0} from powersync_role".format(schema), sql)
-            self.assertIn(
-                "revoke insert, update, delete, truncate, references, trigger on all tables in schema {0} from powersync_role".format(schema),
-                sql,
-            )
+            self.assertIn("revoke all on schema {0} from powersync_role".format(schema), sql)
+            self.assertIn("revoke all on all tables in schema {0} from powersync_role".format(schema), sql)
+        for table in setup_cloud.PUBLISHED_TABLES:
+            self.assertEqual(sql.count("grant select on table {0} to powersync_role;".format(table)), 1)
+        self.assertEqual(sql.count("grant select on table "), len(setup_cloud.PUBLISHED_TABLES))
+        # Broad revokes must precede every exact grant, otherwise they would
+        # either leave excess access behind or remove the grants just added.
+        self.assertLess(sql.index("revoke all on all tables in schema core"), sql.index("grant select on table core.care_circles"))
+        self.assertIn("core.invitations", sql)
+        self.assertIn("core.audit_log", sql)
+        self.assertIn("raise exception 'powersync_role can SELECT non-published tables:", sql)
 
     def test_least_privilege_no_write_grants_and_no_auth_grants(self):
         sql = setup_cloud.build_sql(REF, ROLE_PW)
@@ -213,11 +220,12 @@ class DynamicExecuteFormTests(unittest.TestCase):
         self.assertEqual(inner.replace("''", "'"), statement)
 
     def test_verification_status_is_labeled_honestly(self):
-        self.assertIn("NOT live-executed", setup_cloud.VERIFICATION_NOTE)
-        self.assertIn("primary PostgreSQL documentation", setup_cloud.VERIFICATION_NOTE)
+        self.assertIn("live-executed twice", setup_cloud.VERIFICATION_NOTE)
+        self.assertIn("remote --execute transport was NOT tested", setup_cloud.VERIFICATION_NOTE)
         result, output = run_main(["--project-ref", REF], env={}, stdin=FakeStdin([]))
         self.assertEqual(result, 0)
-        self.assertIn("NOT live-executed", output)
+        self.assertIn("live-executed twice", output)
+        self.assertIn("remote --execute transport was NOT tested", output)
 
 
 class PreExistingOverPrivilegedRoleTests(unittest.TestCase):
@@ -234,11 +242,13 @@ class PreExistingOverPrivilegedRoleTests(unittest.TestCase):
         ]
         for schema in setup_cloud.SCHEMAS:
             expected += [
-                "revoke create on schema {0} from powersync_role".format(schema),
-                "revoke insert, update, delete, truncate, references, trigger on all tables in schema {0} from powersync_role".format(schema),
+                "revoke all on schema {0} from powersync_role".format(schema),
+                "revoke all on all tables in schema {0} from powersync_role".format(schema),
                 "revoke all on all sequences in schema {0} from powersync_role".format(schema),
                 "revoke all on all functions in schema {0} from powersync_role".format(schema),
-                "alter default privileges in schema {0} revoke insert, update, delete, truncate, references, trigger on tables from powersync_role".format(schema),
+                "alter default privileges in schema {0} revoke select, insert, update, delete, truncate, references, trigger on tables from powersync_role".format(schema),
+                "alter default privileges in schema {0} revoke all on sequences from powersync_role".format(schema),
+                "alter default privileges in schema {0} revoke all on functions from powersync_role".format(schema),
             ]
         for statement in expected:
             self.assertIn("'{0}'".format(statement), sql)  # each runs via dynamic EXECUTE
@@ -248,27 +258,28 @@ class PreExistingOverPrivilegedRoleTests(unittest.TestCase):
         self.assertIn("foreach stmt in array stmts loop", sql)
         self.assertIn("execute stmt;", sql)
         self.assertIn(
-            "when insufficient_privilege or undefined_schema or undefined_table or undefined_object then", sql
+            "when sqlstate '42501' or sqlstate '3F000' or sqlstate '42P01' or sqlstate '42704' then", sql
         )
         self.assertIn("raise warning 'least-privilege guard could not run: % (%)', stmt, sqlerrm;", sql)
         array_start = sql.index("stmts text[] := array[")
         array_end = sql.index("];", array_start)
         self.assertIn("revoke all on schema auth from powersync_role", sql[array_start:array_end])
 
-    def test_enforcement_preserves_privileges_powersync_needs(self):
+    def test_enforcement_then_restores_only_required_privileges(self):
         sql = setup_cloud.build_sql(REF, ROLE_PW)
         lowered = sql.lower()
-        self.assertNotIn("revoke select", lowered)
-        self.assertNotIn("revoke usage", lowered)
-        for schema in setup_cloud.SCHEMAS:
-            self.assertNotIn("revoke all on schema {0}".format(schema), lowered)
+        # Broad revokes intentionally include SELECT/USAGE; exact grants are
+        # emitted afterward, so the final state is still readable but narrow.
+        self.assertIn("revoke all on all tables in schema core", lowered)
+        self.assertIn("revoke select, insert", lowered)
+        self.assertLess(sql.index("revoke all on schema core"), sql.index("grant usage on schema core"))
         # Database-level CONNECT is deliberately kept for login.
         self.assertNotIn("on database", lowered)
-        # The default-privilege revoke lists write privileges only, so it cannot
-        # remove this script's own SELECT default grant.
-        for line in sql.splitlines():
-            if "alter default privileges" in line and "revoke" in line:
-                self.assertNotIn("select", line.lower())
+        for table in setup_cloud.PUBLISHED_TABLES:
+            grant = "grant select on table {0} to powersync_role;".format(table)
+            self.assertIn(grant, sql)
+            self.assertLess(sql.index("revoke all on all tables in schema " + table.split(".")[0]), sql.index(grant))
+        self.assertNotIn("alter default privileges in schema core grant select", lowered)
 
     def test_claims_are_scoped_to_what_the_guards_guarantee(self):
         sql = setup_cloud.build_sql(REF, ROLE_PW)
@@ -482,7 +493,7 @@ class ExecuteModeTests(unittest.TestCase):
         self.assertNotIn(ROLE_PW, output)
         self.assertNotIn(ADMIN_PW, output)
         self.assertIn(setup_cloud.PLACEHOLDER, output)
-        self.assertIn("NOT live-executed", output)
+        self.assertIn("remote --execute transport was NOT tested", output)
         self.assertIn("CANNOT perform", output)
 
     def test_typed_confirmation_mismatch_aborts_before_any_send(self):
@@ -704,7 +715,7 @@ class CheckJwksModeTests(unittest.TestCase):
             def do_GET(self):
                 seen.append((self.command, self.path))
                 if self.path == "/auth/v1/.well-known/jwks.json":
-                    body = b'{"keys": []}'
+                    body = JWKS_BODY.encode()
                     self.send_response(200)
                 elif self.path == "/redirect":
                     self.send_response(302)
@@ -747,6 +758,61 @@ class CheckJwksModeTests(unittest.TestCase):
             thread.join(timeout=2)
 
 
+class AdversarialRegressionTests(unittest.TestCase):
+    def test_redaction_covers_nested_sql_escaped_passwords(self):
+        password = "ab'cd" + ("e" * 20)
+        escaped = password.replace("'", "''")
+        double_escaped = escaped.replace("'", "''")
+        for rendered in (password, escaped, double_escaped):
+            redacted = setup_cloud.redact("psql ERROR: " + rendered + " LINE 1", [password])
+            self.assertNotIn(rendered, redacted)
+            self.assertNotIn(password, redacted)
+
+    def test_redaction_handles_overlapping_secrets_globally(self):
+        redacted = setup_cloud.redact("abcdef and abc", ["abc", "abcdef"])
+        self.assertNotIn("abcdef", redacted)
+        self.assertNotIn("abc", redacted)
+        self.assertEqual(redacted.count("***"), 2)
+
+    def test_malformed_ports_are_clean_errors(self):
+        for raw in ("https://example.com:badport", "https://example.com:99999999"):
+            with self.assertRaises(ValueError):
+                setup_cloud.normalize_url(raw)
+        result = setup_cloud.fetch_url("https://example.com:badport", {}, 0.01)
+        self.assertIsNone(result.status)
+        self.assertEqual(result.error, "InvalidURL")
+        with self.assertRaises(SystemExit) as ctx:
+            run_main(["--execute", "--project-ref", REF, "--port", "0"], env={}, stdin=FakeStdin([]))
+        self.assertEqual(ctx.exception.code, 2)
+
+    def test_empty_jwks_is_not_a_pass(self):
+        result, output = run_main(
+            ["--check-jwks", "--project-ref", REF],
+            env={},
+            stdin=FakeStdin([]),
+            fetcher=FakeFetcher(status=200, body='{"keys":[]}'),
+        )
+        self.assertEqual(result, 1)
+        self.assertIn("non-empty", output)
+
+    @unittest.skipIf(os.name == "nt", "POSIX device and symlink semantics")
+    def test_secret_output_rejects_devices_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target.sql"
+            target.write_text("unchanged", encoding="utf-8")
+            link = root / "link.sql"
+            link.symlink_to(target)
+            with self.assertRaises((OSError, ValueError)):
+                setup_cloud.write_secret_file(link, "secret sql", force=True)
+            self.assertEqual(target.read_text(encoding="utf-8"), "unchanged")
+            # The device is rejected before os.open, so no device-side open or
+            # truncate side effect can occur even with force=True.
+            with mock.patch.object(setup_cloud.os, "open", side_effect=AssertionError("device was opened")):
+                with self.assertRaises(ValueError):
+                    setup_cloud.write_secret_file(Path("/dev/null"), "secret sql", force=True)
+
+
 class PlanAndCliTests(unittest.TestCase):
     def test_plan_is_a_true_dry_run(self):
         result, output = run_main(
@@ -775,7 +841,8 @@ class PlanAndCliTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertTrue(output.startswith("-- Family Care PowerSync replication role"))
         self.assertIn(setup_cloud.PLACEHOLDER, output)
-        self.assertIn("grant select on all tables in schema core to powersync_role;", output)
+        self.assertIn("grant select on table core.care_circles to powersync_role;", output)
+        self.assertNotIn("grant select on all tables", output)
         self.assertNotIn(ROLE_PW, output)
 
     def test_no_secret_argv_flags_exist(self):

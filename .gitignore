@@ -47,5 +47,7 @@ desktop.ini
 # --- Tooling caches ----------------------------------------------------------
 .kotlin/
 **/.kotlin/
+__pycache__/
+*.py[cod]
 captures/
 .cache/

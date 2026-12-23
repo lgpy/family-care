@@ -137,39 +137,44 @@ passwords out of argv. Review every warning and the manual-step report.
 
 The helper is idempotent and attempts to remove direct excess privileges from an
 existing role, but inherited/PUBLIC privileges, other grantors' default privileges,
-and auth-owned objects can require manual review. Its SQL is text-tested and follows
-PostgreSQL's documented dynamic-SQL forms, but **has not been live-executed against
-PostgreSQL during development**. Dashboard schemas/providers, PowerSync connection,
-Client Auth/JWT audience, Sync Streams, backups, and the second-phone test remain
-manual.
+and auth-owned objects can require manual review. Its generated SQL was
+**live-executed twice on disposable PostgreSQL 17.6.1.136** (with a disposable role
+name), including dynamic creation, exact grants, negative assertions and password
+preservation. The remote `--execute` transport has **not** been tested against a
+live Supabase project. Dashboard schemas/providers, PowerSync connection, Client
+Auth/JWT audience, Sync Streams, backups, and the second-phone test remain manual.
 
-**Manual SQL editor alternative.** Run the following **once**, as the database
-administrator in the Supabase SQL editor. Generate a long random password, store it
-in your password manager, and replace the placeholder; do not put the real password
-in a script, shell history, or a commit.
+**Manual SQL editor alternative.** For a **fresh** role, run the following once
+as the database administrator in the Supabase SQL editor. Generate a long random
+password, store it in your password manager, and replace the placeholder; do not
+put the real password in a script, shell history, or a commit. For an existing
+role, use the generated `setup_cloud.py` SQL instead: it revokes broad
+direct/default privileges before applying these exact grants and assertions.
 
 ```sql
--- Run once as the database administrator. Replace <password> with a generated
--- secret stored in your password manager.
 create role powersync_role with replication bypassrls login password '<password>';
 
--- Read-only access to the module schemas PowerSync replicates.
 grant usage on schema core to powersync_role;
-grant select on all tables in schema core to powersync_role;
 grant usage on schema meds to powersync_role;
-grant select on all tables in schema meds to powersync_role;
 grant usage on schema appointments to powersync_role;
-grant select on all tables in schema appointments to powersync_role;
 grant usage on schema info to powersync_role;
-grant select on all tables in schema info to powersync_role;
-
--- Cover tables added by future migrations. Run these as the role that owns
--- the future tables (normally postgres), not as powersync_role.
-alter default privileges in schema core grant select on tables to powersync_role;
-alter default privileges in schema meds grant select on tables to powersync_role;
-alter default privileges in schema appointments grant select on tables to powersync_role;
-alter default privileges in schema info grant select on tables to powersync_role;
+grant select on table core.care_circles to powersync_role;
+grant select on table core.memberships to powersync_role;
+grant select on table core.profiles to powersync_role;
+grant select on table core.patients to powersync_role;
+grant select on table meds.medications to powersync_role;
+grant select on table meds.regimens to powersync_role;
+grant select on table meds.dose_log to powersync_role;
+grant select on table meds.stock_movements to powersync_role;
+grant select on table meds.pill_organizers to powersync_role;
+grant select on table appointments.appointments to powersync_role;
+grant select on table info.patient_info to powersync_role;
 ```
+
+There are no schema-wide or default SELECT grants. Future synced tables require
+a reviewed publication + sync-config + exact-grant change. Sensitive
+non-published tables including `core.invitations`, `core.audit_log`,
+`core.push_devices` and `meds.escalations` must remain unreadable.
 
 `bypassrls` is required because one PowerSync connection reads rows for many
 users; per-user filtering is in `sync-config.yaml`, not in RLS. Do not grant
@@ -238,9 +243,11 @@ The tool:
 - sends only direct GET requests to the URLs you supply (redirects are not followed;
   use the final HTTPS URL explicitly);
 - checks Supabase Auth health, probes each app schema through PostgREST using a
-  deliberately absent table (`PGRST205` means exposed; `PGRST106` means not
-  exposed), and checks JWKS reachability; it never uses the admin-only root
-  OpenAPI route or reads table rows;
+  deliberately absent table (`PGRST205` **with HTTP 404** means exposed;
+  `PGRST106` **with HTTP 406** means not exposed; the same code at any other
+  status, including 500, is a failure), and checks that JWKS returns non-empty
+  public keys without `oct` or private JWK fields; it never
+  uses the admin-only root OpenAPI route or reads table rows;
 - optionally checks PowerSync `GET /probes/liveness` (liveness only; any
   non-2xx answer fails);
 - never links a project, pushes migrations, deploys configuration, writes to the
@@ -273,9 +280,9 @@ publishable key and server identifiers in that one payload. Never put a service
 role key, database password, user token, or family invitation code in a link.
 
 It intentionally expects the current `sb_publishable_…` key format. Its report
-lists the checks it cannot prove: RLS, replication grants/default privileges,
+lists the checks it cannot prove: RLS, effective/inherited replication privileges,
 PowerSync JWT audience/JWKS key alignment and Sync Streams, backups, and an
-authenticated sync round-trip. JWKS reachability and PowerSync liveness are
+authenticated sync round-trip. Public-JWKS shape and PowerSync liveness are
 checked, but those two reachability checks do not prove correct sync auth. A passing probe is therefore a starting point, not a certification.
 Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
 
@@ -296,8 +303,8 @@ Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
    links are never saved automatically; any field errors stay visible for manual
    correction. Manual entry remains available at all times.
 4. Review the values and press **Connect** (or **Save** when changing servers).
-   The app checks Supabase Auth/key, all four PostgREST schemas, JWKS
-   reachability, and PowerSync liveness before saving. A failed check names the
+   The app checks Supabase Auth/key, all four PostgREST schemas, public JWKS
+   shape (rejecting symmetric/private key material), and PowerSync liveness before saving. A failed check names the
    component and blocks both saving and old-server cleanup. These checks do
    **not** prove the replication role, JWT audience/key alignment, Sync
    Streams, RLS, or an authenticated sync round-trip; use the manual checks

@@ -27,8 +27,8 @@ New operators should start with [docs/self-hosting.md](../docs/self-hosting.md).
 After the explicit dashboard and migration steps, `python verify_setup.py` from
 this directory runs read-only GET probes against the supplied Supabase and
 PowerSync URLs: Auth health, all four PostgREST schemas (via a deliberately
-absent table: `PGRST205` passes, `PGRST106` fails), JWKS reachability, and
-PowerSync `/probes/liveness`. It does not use the admin-only root OpenAPI
+absent table: `PGRST205` passes, `PGRST106` fails), public JWKS shape without
+symmetric/private key material, and PowerSync `/probes/liveness`. It does not use the admin-only root OpenAPI
 route. It never links or pushes a project, deploys configuration, or writes to
 the database. Its default report redacts the publishable key and lists
 the manual checks that remain. After all requested probes pass,
@@ -43,15 +43,19 @@ For the replication role, `python setup_cloud.py` prints a no-network, no-secret
 dry-run plan. Its guided modes generate least-privilege SQL, write a secret-bearing
 file only outside the repository, or execute through psql after the operator types
 the exact project ref back. Passwords come from a hidden prompt, environment, or
-piped stdin, never argv. `--check-jwks` is read-only. The generated SQL is text-tested
-but has not been live-executed against PostgreSQL; guarded revokes can emit warnings
-that must be reviewed, and all dashboard, JWT-audience, Sync Streams, backup, and
-second-phone checks remain manual. See [the guide](../docs/self-hosting.md) for the
+piped stdin, never argv. `--check-jwks` is read-only. The generated SQL was
+live-executed twice on disposable PostgreSQL 17.6.1.136 (with a disposable role
+name), including dynamic creation, exact grants, negative assertions and password
+preservation; the remote `--execute` transport remains untested against a live
+Supabase project. Guarded revokes can emit warnings that must be reviewed, and all
+dashboard, JWT-audience, Sync Streams, backup, and second-phone checks remain manual. See [the guide](../docs/self-hosting.md) for the
 commands and the manual SQL alternative.
 
 ## Prerequisites
 
-- Docker Desktop (the Supabase CLI runs Postgres, auth, Studio etc. in containers).
+- Docker Desktop **for local Supabase CLI development only** (the CLI runs
+  Postgres, auth, Studio etc. in containers). It is not required for the
+  hosted-project `setup_cloud.py` helper or the read-only verifier.
 - Node.js, only to run the CLI through `npx`.
 
 No secrets are needed locally and none are committed: `supabase start` creates

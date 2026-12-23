@@ -3,13 +3,11 @@
 
 Automates only what a script can do safely:
   - generates the idempotent SQL for the PowerSync replication role
-    (powersync_role: replication + bypassrls + login, usage/select only on the
-    core, meds, appointments and info schemas, default privileges for future
-    tables) plus a guarded enforcement block that revokes direct pre-existing
-    grants beyond read (writes on app tables, CREATE on app schemas, sequences,
-    functions, excess default privileges, and anything on the auth schema),
-    raising a WARNING instead of aborting when the executing role lacks grant
-    option;
+    (powersync_role: replication + bypassrls + login, usage on the four app
+    schemas and SELECT only on the exact 11 published tables) plus a guarded
+    enforcement block that revokes broad direct/default pre-existing grants
+    before those exact grants, raising a WARNING instead of aborting when the
+    executing role lacks grant option;
   - --write-sql PATH writes that SQL with the real password to a file outside
     the repository; --execute applies it through psql after the operator types
     the explicit project ref back; --check-jwks performs a read-only GET of the
@@ -27,22 +25,24 @@ Secrets are read only from the environment, a hidden prompt, or piped stdin;
 they never appear in argv, output, logs, or files inside the repository.
 Standard library only.
 
-Verification status: the generated SQL is unit-tested at text level; its
-PL/pgSQL forms (dynamic EXECUTE inside DO blocks) follow the primary
-PostgreSQL documentation (PL/pgSQL "Basic Statements" and "Executing Dynamic
-Commands"). It was NOT live-executed against a real PostgreSQL server during
-development (none was available on this machine), so --execute remains
-untested live.
+Verification status: the generated SQL was live-executed twice against a
+disposable PostgreSQL 17.6.1.136 stack on 2026-12-22 (using a disposable role
+name), covering dynamic role creation, exact grants, negative assertions and
+password preservation. The remote --execute transport has NOT been tested
+against a live Supabase project; dashboard and PowerSync steps remain manual.
 """
 
 from __future__ import print_function
 
 import argparse
 import getpass
+import json
 import os
 import re
+import stat
 import subprocess
 import sys
+from http.client import InvalidURL
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, Optional, Sequence
@@ -52,6 +52,21 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 
 SCHEMAS = ("core", "meds", "appointments", "info")
+# Keep this in sync with backend/powersync/sync-config.yaml, the publication,
+# ops/selfhosted/sql/01-replication-role.sql and 03-restore-post.sql.
+PUBLISHED_TABLES = (
+    "core.care_circles",
+    "core.memberships",
+    "core.profiles",
+    "core.patients",
+    "meds.medications",
+    "meds.regimens",
+    "meds.dose_log",
+    "meds.stock_movements",
+    "meds.pill_organizers",
+    "appointments.appointments",
+    "info.patient_info",
+)
 ROLE_NAME = "powersync_role"
 PUBLICATION_NAME = "powersync"
 PROJECT_REF_RE = re.compile(r"^[a-z0-9]{20}$")
@@ -65,9 +80,9 @@ LOCAL_HOSTS = frozenset(("localhost", "127.0.0.1", "10.0.2.2"))
 MAX_BODY_BYTES = 4096
 
 VERIFICATION_NOTE = (
-    "Verification status: the generated SQL is unit-tested at text level and its PL/pgSQL forms follow the primary"
-    " PostgreSQL documentation (PL/pgSQL 'Basic Statements' and 'Executing Dynamic Commands'); it was NOT"
-    " live-executed against a real server during development."
+    "Verification status: generated SQL was live-executed twice on disposable PostgreSQL 17.6.1.136 (2026-12-22,"
+    " disposable role name), including dynamic creation, exact grants, negative assertions and password preservation."
+    " The remote --execute transport was NOT tested against a live Supabase project."
 )
 
 PIPED_STDIN_HELP = """Piped stdin protocol (when stdin is not a TTY): one value per line, in this
@@ -161,6 +176,12 @@ def normalize_url(raw: Optional[str]) -> str:
         raise ValueError("Enter an absolute http(s) URL with a host.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("The URL must not contain credentials, a query, or a fragment.")
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Enter a valid TCP port between 1 and 65535.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("Enter a valid TCP port between 1 and 65535.")
     if scheme == "http" and host not in LOCAL_HOSTS:
         raise ValueError("Plain HTTP is allowed only for localhost, 127.0.0.1, or 10.0.2.2.")
     return value
@@ -208,9 +229,9 @@ def build_sql(project_ref: Optional[str], password: Optional[str] = None, placeh
         "end",
         "{0};".format(tag),
         "",
-        "-- Create the replication role once, via dynamic EXECUTE (its quoting is unit-tested;",
-        "-- see the verification status note: PL/pgSQL forms follow the primary PostgreSQL",
-        "-- documentation but were not live-executed during development). replication +",
+        "-- Create the replication role once, via dynamic EXECUTE (quoting is unit-tested;",
+        "-- the generated form was also live-executed on disposable PostgreSQL 17.6.1.136).",
+        "-- replication +",
         "-- bypassrls are required because one PowerSync connection reads rows for many",
         "-- users; per-user filtering lives in backend/powersync/sync-config.yaml, not RLS.",
         "-- This script grants no write or auth access; the enforcement block below removes",
@@ -226,42 +247,30 @@ def build_sql(project_ref: Optional[str], password: Optional[str] = None, placeh
         "end",
         "{0};".format(tag),
         "",
-        "-- Read-only access (usage + select only) to the schemas PowerSync replicates.",
+        "-- Broad privileges are revoked below before the exact grants are added.",
     ]
-    for schema in SCHEMAS:
-        parts.append("grant usage on schema {0} to {1};".format(schema, ROLE_NAME))
-        parts.append("grant select on all tables in schema {0} to {1};".format(schema, ROLE_NAME))
-    parts += [
-        "",
-        "-- Cover tables added by future migrations. Run as the role that owns the future",
-        "-- tables (normally postgres), not as {0}.".format(ROLE_NAME),
-    ]
-    for schema in SCHEMAS:
-        parts.append("alter default privileges in schema {0} grant select on tables to {1};".format(schema, ROLE_NAME))
     revokes = []
     for schema in SCHEMAS:
-        revokes.append("revoke create on schema {0} from {1}".format(schema, ROLE_NAME))
-        revokes.append(
-            "revoke insert, update, delete, truncate, references, trigger on all tables in schema {0} from {1}".format(schema, ROLE_NAME)
-        )
+        revokes.append("revoke all on schema {0} from {1}".format(schema, ROLE_NAME))
+        revokes.append("revoke all on all tables in schema {0} from {1}".format(schema, ROLE_NAME))
         revokes.append("revoke all on all sequences in schema {0} from {1}".format(schema, ROLE_NAME))
         revokes.append("revoke all on all functions in schema {0} from {1}".format(schema, ROLE_NAME))
         revokes.append(
-            "alter default privileges in schema {0} revoke insert, update, delete, truncate, references, trigger on tables from {1}".format(
+            "alter default privileges in schema {0} revoke select, insert, update, delete, truncate, references, trigger on tables from {1}".format(
                 schema, ROLE_NAME
             )
         )
+        revokes.append("alter default privileges in schema {0} revoke all on sequences from {1}".format(schema, ROLE_NAME))
+        revokes.append("alter default privileges in schema {0} revoke all on functions from {1}".format(schema, ROLE_NAME))
     revokes.append("revoke all on schema auth from {0}".format(ROLE_NAME))
     revokes.append("revoke all on all tables in schema auth from {0}".format(ROLE_NAME))
     revokes.append("revoke all on all sequences in schema auth from {0}".format(ROLE_NAME))
     revokes.append("revoke all on all functions in schema auth from {0}".format(ROLE_NAME))
     parts += [
         "",
-        "-- Least-privilege enforcement for a PRE-EXISTING {0}. The grants above are all".format(ROLE_NAME),
-        "-- this role needs; this block removes direct grants beyond them: write privileges",
-        "-- on app tables, CREATE on the app schemas, any privileges on app sequences and",
-        "-- functions, excess default privileges on app tables, and anything on the auth",
-        "-- schema. Each statement runs in its own sub-block: when the executing role lacks",
+        "-- Least-privilege enforcement for a PRE-EXISTING {0}. Broad direct and".format(ROLE_NAME),
+        "-- default privileges are removed before the exact publication grants below.",
+        "-- Each statement runs in its own sub-block: when the executing role lacks",
         "-- grant option (on Supabase the auth schema is owned by supabase_auth_admin, so its",
         "-- revokes can fail when run as postgres), a WARNING naming the statement is raised",
         "-- instead of aborting the run. REVIEW EVERY WARNING: a skipped revoke means manual",
@@ -284,15 +293,76 @@ def build_sql(project_ref: Optional[str], password: Optional[str] = None, placeh
         "    begin",
         "      execute stmt;",
         "    exception",
-        "      when insufficient_privilege or undefined_schema or undefined_table or undefined_object then",
+        "      when sqlstate '42501' or sqlstate '3F000' or sqlstate '42P01' or sqlstate '42704' then",
         "        raise warning 'least-privilege guard could not run: % (%)', stmt, sqlerrm;",
         "    end;",
         "  end loop;",
         "end",
         "{0};".format(tag),
         "",
-        "-- Read-only verification of the effective privileges (run as a role that can read",
-        "-- the catalogs; expect f / only SELECT rows on the four app schemas):",
+    ]
+    parts += [
+        "",
+        "-- Grant usage and SELECT only on the exact current publication set.",
+    ]
+    for schema in SCHEMAS:
+        parts.append("grant usage on schema {0} to {1};".format(schema, ROLE_NAME))
+    for table in PUBLISHED_TABLES:
+        parts.append("grant select on table {0} to {1};".format(table, ROLE_NAME))
+    parts += [
+        "",
+        "-- Fail closed on missing/writable published tables or readable sensitive",
+        "-- non-published tables. Missing published tables fail closed; absent",
+        "-- non-published tables are ignored for older migration states.",
+        "do {0}".format(tag),
+        "declare",
+        "  t text;",
+        "  missing text[] := array[]::text[];",
+        "  writable text[] := array[]::text[];",
+        "  forbidden text[] := array[]::text[];",
+    ]
+    parts.append("  synced text[] := array[{0}];".format(", ".join("'{0}'".format(table) for table in PUBLISHED_TABLES)))
+    parts += [
+        "  not_synced text[] := array['core.invitations', 'core.audit_log', 'core.patient_access_overrides', 'core.push_devices', 'core.member_removal_unlinks', 'meds.escalations', 'meds.stock_alerts'];",
+        "begin",
+        "  foreach t in array synced loop",
+        "    if not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace",
+        "      where n.nspname || '.' || c.relname = t",
+        "        and has_table_privilege('{0}', c.oid, 'SELECT')) then".format(ROLE_NAME),
+        "      missing := array_append(missing, t);",
+        "    end if;",
+        "    if exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace",
+        "      where n.nspname || '.' || c.relname = t and (",
+        "        has_table_privilege('{0}', c.oid, 'INSERT') or".format(ROLE_NAME),
+        "        has_table_privilege('{0}', c.oid, 'UPDATE') or".format(ROLE_NAME),
+        "        has_table_privilege('{0}', c.oid, 'DELETE') or".format(ROLE_NAME),
+        "        has_table_privilege('{0}', c.oid, 'TRUNCATE') or".format(ROLE_NAME),
+        "        has_table_privilege('{0}', c.oid, 'REFERENCES') or".format(ROLE_NAME),
+        "        has_table_privilege('{0}', c.oid, 'TRIGGER'))) then".format(ROLE_NAME),
+        "      writable := array_append(writable, t);",
+        "    end if;",
+        "  end loop;",
+        "  foreach t in array not_synced loop",
+        "    if exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace",
+        "      where n.nspname || '.' || c.relname = t",
+        "        and has_table_privilege('{0}', c.oid, 'SELECT')) then".format(ROLE_NAME),
+        "      forbidden := array_append(forbidden, t);",
+        "    end if;",
+        "  end loop;",
+        "  if array_length(missing, 1) is not null then",
+        "    raise exception 'powersync_role cannot SELECT published tables: %', array_to_string(missing, ', ');",
+        "  end if;",
+        "  if array_length(writable, 1) is not null then",
+        "    raise exception 'powersync_role has write privileges on published tables: %', array_to_string(writable, ', ');",
+        "  end if;",
+        "  if array_length(forbidden, 1) is not null then",
+        "    raise exception 'powersync_role can SELECT non-published tables: %', array_to_string(forbidden, ', ');",
+        "  end if;",
+        "end",
+        "{0};".format(tag),
+        "",
+        "-- Read-only verification of effective privileges (investigate PUBLIC/inherited",
+        "-- access separately; the guarded revokes cannot remove every grant path):",
         "--   select has_schema_privilege('{0}', 'auth', 'usage');".format(ROLE_NAME),
         "--   select has_table_privilege('{0}', 'auth.users', 'select');".format(ROLE_NAME),
         "--   select has_function_privilege('{0}', 'auth.uid()', 'execute');".format(ROLE_NAME),
@@ -335,6 +405,8 @@ def manual_steps_report(project_ref: Optional[str]) -> str:
             "  9. Replication-role effective privileges: run the read-only verification queries",
             "     printed at the bottom of the generated SQL; any WARNING from the enforcement",
             "     block (for example on the Supabase-owned auth schema) means a manual check.",
+            "     The generated assertions cover the exact 11 tables and sensitive non-published",
+            "     tables, but PUBLIC/inherited grants still need the catalog queries.",
         ]
     )
 
@@ -352,10 +424,10 @@ def format_plan(project_ref: Optional[str]) -> str:
             "",
             "What this script can automate:",
             "  - the idempotent SQL for the PowerSync replication role ({0}: replication,".format(ROLE_NAME),
-            "    bypassrls, login; usage+select only on {0}; default privileges for future".format(", ".join(SCHEMAS)),
-            "    tables) plus a guarded enforcement block revoking direct pre-existing excess",
-            "    grants (writes, schema CREATE, sequences, functions, auth schema) - it warns",
-            "    instead of aborting when the executing role lacks grant option.",
+            "    bypassrls, login; usage on {0} and SELECT only on the exact 11".format(", ".join(SCHEMAS)),
+            "    published tables) plus a guarded enforcement block revoking broad direct/default",
+            "    pre-existing grants before those exact grants - it warns instead of aborting",
+            "    when the executing role lacks grant option. Future tables are never implicit.",
             "  - --write-sql PATH: write that SQL with the real password to a file outside the",
             "    repository (mode 0600 where supported); --execute: apply it via psql after",
             "    typing the project ref back; --check-jwks: read-only GET of the JWKS endpoint.",
@@ -408,8 +480,8 @@ _OPENER = build_opener(_NoRedirect)
 
 def fetch_url(url: str, headers: Mapping[str, str], timeout: float) -> FetchResult:
     """Perform one direct GET, without following redirects."""
-    request = Request(url, headers=dict(headers), method="GET")
     try:
+        request = Request(url, headers=dict(headers), method="GET")
         with _OPENER.open(request, timeout=timeout) as response:
             body = response.read(MAX_BODY_BYTES).decode("utf-8", "replace")
             return FetchResult(status=response.status, body=body)
@@ -421,9 +493,19 @@ def fetch_url(url: str, headers: Mapping[str, str], timeout: float) -> FetchResu
         finally:
             error.close()
         return FetchResult(status=error.code, body=body)
-    except (URLError, TimeoutError, OSError) as error:
+    except (InvalidURL, URLError, TimeoutError, OSError) as error:
         # Do not include the exception text: it can contain URL or proxy details.
         return FetchResult(status=None, error=type(error).__name__)
+
+
+def _has_nonempty_jwks(body: str) -> bool:
+    try:
+        value = json.loads(body)
+    except (TypeError, ValueError):
+        return False
+    if not isinstance(value, dict) or not isinstance(value.get("keys"), list) or not value["keys"]:
+        return False
+    return any(isinstance(key, dict) and isinstance(key.get("kty"), str) and key["kty"] for key in value["keys"])
 
 
 def check_jwks(url: str, timeout: float = 10.0, fetcher: Fetcher = fetch_url) -> Check:
@@ -432,10 +514,12 @@ def check_jwks(url: str, timeout: float = 10.0, fetcher: Fetcher = fetch_url) ->
     if result.error:
         return Check(name, "FAIL", "No HTTP answer ({0}); check the URL, DNS, TLS, and network.".format(result.error))
     if result.status is not None and 200 <= result.status < 300:
+        if not _has_nonempty_jwks(result.body):
+            return Check(name, "FAIL", "HTTP {0} did not return a non-empty JWKS key set.".format(result.status))
         return Check(
             name,
             "PASS",
-            "HTTP {0}. This proves the JWKS endpoint exists; it does NOT prove the PowerSync Client Auth configuration, the JWKS URI setting, or the JWT audience 'authenticated'.".format(result.status),
+            "HTTP {0} with a non-empty key set. This does NOT prove the PowerSync Client Auth configuration, the JWKS URI setting, or the JWT audience 'authenticated'.".format(result.status),
         )
     if result.status is not None and 300 <= result.status < 400:
         return Check(name, "FAIL", "HTTP {0} redirect; redirects are not followed - use the final HTTPS URL explicitly.".format(result.status))
@@ -486,9 +570,21 @@ def read_confirmation(project_ref: str, host: str, stdin, interactive: bool, inp
 
 
 def redact(text: str, secrets: Sequence[str]) -> str:
+    """Redact raw secrets and nested SQL-literal renderings psql can echo."""
+    variants = set()
     for secret in secrets:
-        if secret:
-            text = text.replace(secret, "***")
+        if not secret:
+            continue
+        current = {secret}
+        # sql_literal and execute_literal each double single quotes. Include
+        # several generations so an error context cannot reveal a reversible
+        # escaped form merely because the raw substring is absent.
+        for _ in range(3):
+            current.update(value.replace("'", "''") for value in list(current))
+        variants.update(current)
+    # Global length ordering also handles one secret containing another.
+    for value in sorted(variants, key=len, reverse=True):
+        text = text.replace(value, "***")
     return text
 
 
@@ -506,16 +602,39 @@ def is_inside_directory(path: Path, directory: Path) -> bool:
 
 
 def write_secret_file(path: Path, content: str, force: bool = False) -> None:
-    """Write a secret-bearing file with owner-only permissions where supported."""
+    """Write only to a regular file, never a device or followed symlink.
+
+    lstat rejects devices/links before open. The descriptor is opened without
+    O_TRUNC and is validated again before any truncate/write, closing both the
+    destructive-open bug and the usual symlink race on POSIX (O_NOFOLLOW).
+    """
+    try:
+        existing = os.lstat(str(path))
+    except FileNotFoundError:
+        existing = None
+    if existing is not None and not stat.S_ISREG(existing.st_mode):
+        raise ValueError("The secret-bearing destination must be a regular file, not a device or link.")
+
     flags = os.O_WRONLY | os.O_CREAT
-    flags |= os.O_TRUNC if force else os.O_EXCL
+    if not force:
+        flags |= os.O_EXCL
+    flags |= getattr(os, "O_NOFOLLOW", 0)
     descriptor = os.open(str(path), flags, 0o600)
     with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as handle:
+        opened = os.fstat(handle.fileno())
+        current = os.lstat(str(path))
+        if not stat.S_ISREG(opened.st_mode) or not stat.S_ISREG(current.st_mode):
+            raise ValueError("The secret-bearing destination must be a regular file, not a device or link.")
+        if (opened.st_dev, opened.st_ino) != (current.st_dev, current.st_ino):
+            raise ValueError("The secret-bearing destination changed while it was being opened.")
+        if force:
+            os.ftruncate(handle.fileno(), 0)
+            os.lseek(handle.fileno(), 0, os.SEEK_SET)
+        try:
+            os.fchmod(handle.fileno(), 0o600)
+        except (AttributeError, OSError):
+            pass  # best effort; Windows ignores most mode bits
         handle.write(content)
-    try:
-        os.chmod(str(path), 0o600)
-    except OSError:
-        pass  # best effort; Windows ignores most mode bits
 
 
 def run_psql(
@@ -697,6 +816,8 @@ def main(
         parser.error("--port is only used with --execute.")
     if not 0 < args.timeout <= 60:
         parser.error("Timeout must be greater than 0 and at most 60 seconds.")
+    if not 1 <= args.port <= 65535:
+        parser.error("Port must be between 1 and 65535.")
 
     project_ref = None
     if args.project_ref:

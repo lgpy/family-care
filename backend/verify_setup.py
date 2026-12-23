@@ -16,9 +16,11 @@ report lists those manual checks separately.
 from __future__ import print_function
 
 import argparse
+import json
 import os
 import re
 import sys
+from http.client import InvalidURL
 from dataclasses import dataclass
 from typing import Callable, Mapping, Optional, Sequence
 from urllib.error import HTTPError, URLError
@@ -62,6 +64,12 @@ def normalize_url(raw: Optional[str]) -> str:
         raise ValueError("Enter an absolute http(s) URL with a host.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("The URL must not contain credentials, a query, or a fragment.")
+    try:
+        port = parsed.port
+    except ValueError:
+        raise ValueError("Enter a valid TCP port between 1 and 65535.")
+    if port is not None and not 1 <= port <= 65535:
+        raise ValueError("Enter a valid TCP port between 1 and 65535.")
     if scheme == "http" and host not in LOCAL_HOSTS:
         raise ValueError("Plain HTTP is allowed only for localhost, 127.0.0.1, or 10.0.2.2.")
     return value
@@ -91,8 +99,8 @@ _OPENER = build_opener(_NoRedirect)
 
 def fetch_url(url: str, headers: Mapping[str, str], timeout: float) -> FetchResult:
     """Perform one direct GET, without following redirects or returning headers."""
-    request = Request(url, headers=dict(headers), method="GET")
     try:
+        request = Request(url, headers=dict(headers), method="GET")
         with _OPENER.open(request, timeout=timeout) as response:
             body = response.read(MAX_BODY_BYTES).decode("utf-8", "replace")
             return FetchResult(status=response.status, body=body)
@@ -106,7 +114,7 @@ def fetch_url(url: str, headers: Mapping[str, str], timeout: float) -> FetchResu
         finally:
             error.close()
         return FetchResult(status=error.code, body=body)
-    except (URLError, TimeoutError, OSError) as error:
+    except (InvalidURL, URLError, TimeoutError, OSError) as error:
         # Do not include the exception text: it can contain a URL or proxy
         # details. The caller only needs to know that the probe did not answer.
         return FetchResult(status=None, error=type(error).__name__)
@@ -115,6 +123,50 @@ def fetch_url(url: str, headers: Mapping[str, str], timeout: float) -> FetchResu
 def _error_code(body: str) -> Optional[str]:
     match = re.search(r"PGRST[0-9]+", body)
     return match.group(0) if match else None
+
+
+def _json_value(body: str):
+    try:
+        return json.loads(body)
+    except (TypeError, ValueError, json.JSONDecodeError):
+        return None
+
+
+def _object_string(value, key: str) -> Optional[str]:
+    if not isinstance(value, dict):
+        return None
+    item = value.get(key)
+    return item if isinstance(item, str) else None
+
+
+def _is_gotrue_health(body: str) -> bool:
+    value = _json_value(body)
+    return _object_string(value, "name") == "GoTrue" and bool(_object_string(value, "version"))
+
+
+def _has_nonempty_jwks(body: str) -> bool:
+    value = _json_value(body)
+    if not isinstance(value, dict) or not isinstance(value.get("keys"), list) or not value["keys"]:
+        return False
+    private_fields = {"k", "d", "p", "q", "dp", "dq", "qi", "oth"}
+    for key in value["keys"]:
+        if not isinstance(key, dict) or not isinstance(key.get("kty"), str) or not key["kty"]:
+            return False
+        if key["kty"] == "oct" or private_fields.intersection(key):
+            return False
+    return True
+
+
+def _has_powersync_probe_state(body: str) -> bool:
+    value = _json_value(body)
+    if not isinstance(value, dict) or not isinstance(value.get("started"), bool):
+        return False
+    return isinstance(value.get("touched_at"), str) and bool(value["touched_at"])
+
+
+def _is_empty_json_array(body: str) -> bool:
+    value = _json_value(body)
+    return isinstance(value, list) and not value
 
 
 def _network_failure(name: str, result: FetchResult) -> Check:
@@ -138,7 +190,10 @@ def run_checks(
     if auth.error:
         checks.append(_network_failure("Supabase Auth health", auth))
     elif auth.status is not None and 200 <= auth.status < 300:
-        checks.append(Check("Supabase Auth health", "PASS", "The project answered with the publishable key."))
+        if _is_gotrue_health(auth.body):
+            checks.append(Check("Supabase Auth health", "PASS", "GoTrue answered with its named/versioned health payload; gateway key enforcement is not proven by this endpoint."))
+        else:
+            checks.append(Check("Supabase Auth health", "FAIL", "HTTP {} did not return the expected GoTrue health payload.".format(auth.status)))
     elif auth.status in (401, 403):
         checks.append(Check("Supabase Auth health", "FAIL", "Supabase rejected the publishable key (HTTP {}).".format(auth.status)))
     else:
@@ -159,10 +214,15 @@ def run_checks(
             checks.append(_network_failure(name, result))
             continue
         code = _error_code(result.body)
-        if code == "PGRST106":
+        if result.status == 406 and code == "PGRST106":
             checks.append(Check(name, "FAIL", "PGRST106: expose this schema under Data API → Exposed schemas."))
-        elif code == "PGRST205" or (result.status is not None and 200 <= result.status < 300):
-            checks.append(Check(name, "PASS", "The deliberately absent probe table returned PGRST205 after the schema was accepted; no table rows were read." if code == "PGRST205" else "The schema exposure probe answered successfully; no table rows were read."))
+        elif result.status == 404 and code == "PGRST205":
+            checks.append(Check(name, "PASS", "The deliberately absent probe table returned PGRST205 after the schema was accepted; no table rows were read."))
+        elif result.status is not None and 200 <= result.status < 300:
+            if _is_empty_json_array(result.body):
+                checks.append(Check(name, "PASS", "The schema exposure probe returned the expected empty JSON array; no table rows were read."))
+            else:
+                checks.append(Check(name, "FAIL", "HTTP {} did not return the expected empty PostgREST array.".format(result.status)))
         else:
             checks.append(Check(name, "FAIL", "Could not confirm exposure (HTTP {}, {}); verify Data API → Exposed schemas manually.".format(result.status, code or "no PostgREST error code")))
 
@@ -174,7 +234,10 @@ def run_checks(
     if jwks.error:
         checks.append(_network_failure("Supabase JWKS reachability", jwks))
     elif jwks.status is not None and 200 <= jwks.status < 300:
-        checks.append(Check("Supabase JWKS reachability", "PASS", "The JWKS endpoint answered successfully; this does not prove PowerSync audience or key alignment."))
+        if _has_nonempty_jwks(jwks.body):
+            checks.append(Check("Supabase JWKS reachability", "PASS", "The JWKS endpoint returned non-empty public keys without symmetric/private key material; this does not prove PowerSync audience or key alignment."))
+        else:
+            checks.append(Check("Supabase JWKS reachability", "FAIL", "HTTP {} did not return a non-empty public JWKS key set free of symmetric/private key material.".format(jwks.status)))
     elif jwks.status is not None and 300 <= jwks.status < 400:
         checks.append(Check("Supabase JWKS reachability", "FAIL", "HTTP {} redirect; use the final HTTPS URL explicitly (redirects are not followed).".format(jwks.status)))
     else:
@@ -185,7 +248,10 @@ def run_checks(
         if result.error:
             checks.append(_network_failure("PowerSync liveness", result))
         elif result.status is not None and 200 <= result.status < 300:
-            checks.append(Check("PowerSync liveness", "PASS", "The liveness endpoint answered HTTP {}. This proves liveness only, not sync configuration, JWT audience, or replication.".format(result.status)))
+            if _has_powersync_probe_state(result.body):
+                checks.append(Check("PowerSync liveness", "PASS", "The liveness endpoint returned HTTP {} and its probe-state JSON. This proves liveness only, not sync configuration, JWT audience, or replication.".format(result.status)))
+            else:
+                checks.append(Check("PowerSync liveness", "FAIL", "HTTP {} did not return the expected PowerSync probe-state JSON.".format(result.status)))
         elif result.status is not None and 300 <= result.status < 400:
             checks.append(Check("PowerSync liveness", "FAIL", "HTTP {} redirect; use the final HTTPS instance URL explicitly (redirects are not followed).".format(result.status)))
         else:
@@ -236,7 +302,7 @@ def format_report(supabase_url: str, powersync_url: Optional[str], checks: Seque
             "",
             "Result: {} check(s) failed.".format(failures),
             "This is not a complete setup certification. It does not prove RLS, the replication role/publication, PowerSync JWT audience or JWKS/key alignment, deployed Sync Streams, or an authenticated sync round-trip.",
-            "Still verify manually: replication-role grants and default privileges; PowerSync database connection, Client Auth (JWKS/key alignment and audience authenticated), Sync Streams deployment and Health; email/provider settings; backups; and a sign-in/write/read smoke test on a second phone.",
+            "Still verify manually: effective/inherited replication-role privileges; PowerSync database connection, Client Auth (JWKS/key alignment and audience authenticated), Sync Streams deployment and Health; email/provider settings; backups; and a sign-in/write/read smoke test on a second phone.",
         ]
     )
     return "\n".join(lines)
