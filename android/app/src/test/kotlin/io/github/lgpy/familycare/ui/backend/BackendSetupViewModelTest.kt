@@ -6,9 +6,12 @@ import io.github.lgpy.familycare.core.data.backend.BackendConfigDraft
 import io.github.lgpy.familycare.core.data.backend.BackendConfigStore
 import io.github.lgpy.familycare.core.data.backend.BackendField
 import io.github.lgpy.familycare.core.data.backend.BackendSettings
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
@@ -45,14 +48,28 @@ class BackendSetupViewModelTest {
         }
     }
 
+    private class BlockingProbe : BackendProbe {
+        val finish = CompletableDeferred<BackendProbeResult>()
+        override suspend fun check(config: BackendConfig): BackendProbeResult = finish.await()
+    }
+
     private lateinit var store: MemoryStore
     private lateinit var probe: FakeProbe
+    private lateinit var ioDispatcher: TestDispatcher
+
+    private fun viewModel(
+        initial: BackendConfig?,
+        settings: BackendSettings,
+        probe: BackendProbe = this.probe,
+        wipe: (String) -> Unit = {},
+    ) = BackendSetupViewModel(initial, settings, probe, wipe, ioDispatcher)
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
         store = MemoryStore()
         probe = FakeProbe()
+        ioDispatcher = UnconfinedTestDispatcher()
     }
 
     @After
@@ -62,7 +79,7 @@ class BackendSetupViewModelTest {
 
     @Test
     fun `an invalid form is not sent to the server`() {
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onDraftChange(BackendConfigDraft(supabaseUrl = "nope"))
         vm.submit()
 
@@ -78,7 +95,7 @@ class BackendSetupViewModelTest {
     @Test
     fun `a valid form is checked and then saved as the active server`() = runTest {
         val settings = BackendSettings(store, null)
-        val vm = BackendSetupViewModel(null, settings, probe)
+        val vm = viewModel(null, settings, probe)
         vm.onDraftChange(validDraft)
         vm.submit()
 
@@ -94,7 +111,7 @@ class BackendSetupViewModelTest {
     fun `an unreachable server is reported and nothing is saved`() = runTest {
         probe.result = BackendProbeResult.Unreachable
         val settings = BackendSettings(store, null)
-        val vm = BackendSetupViewModel(null, settings, probe)
+        val vm = viewModel(null, settings, probe)
         vm.onDraftChange(validDraft)
         vm.submit()
 
@@ -108,7 +125,7 @@ class BackendSetupViewModelTest {
     @Test
     fun `a refused key is reported`() = runTest {
         probe.result = BackendProbeResult.InvalidKey
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onDraftChange(validDraft)
         vm.submit()
 
@@ -122,7 +139,7 @@ class BackendSetupViewModelTest {
         store.saved = old
         val wiped = mutableListOf<String>()
         val settings = BackendSettings(store, null)
-        val vm = BackendSetupViewModel(old, settings, probe, wipe = { wiped += it })
+        val vm = viewModel(old, settings, probe, wipe = { wiped += it })
         vm.onDraftChange(validDraft)
         vm.submit()
 
@@ -140,7 +157,7 @@ class BackendSetupViewModelTest {
             "https://p.example.com",
             "123.apps.googleusercontent.com",
         )
-        val vm = BackendSetupViewModel(current, BackendSettings(store, null), probe)
+        val vm = viewModel(current, BackendSettings(store, null), probe)
 
         assertEquals("https://old.supabase.co", vm.uiState.value.draft.supabaseUrl)
         assertEquals("123.apps.googleusercontent.com", vm.uiState.value.draft.googleWebClientId)
@@ -151,7 +168,7 @@ class BackendSetupViewModelTest {
         val current = BackendConfig("https://abc.supabase.co", TEST_KEY, "https://abc.powersync.journeyapps.com")
         store.saved = current
         val settings = BackendSettings(store, null)
-        val vm = BackendSetupViewModel(current, settings, probe)
+        val vm = viewModel(current, settings, probe)
         vm.onDraftChange(validDraft)
         vm.submit()
 
@@ -164,7 +181,7 @@ class BackendSetupViewModelTest {
         val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
         store.saved = old
         val wiped = mutableListOf<String>()
-        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+        val vm = viewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
 
         vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
 
@@ -181,7 +198,7 @@ class BackendSetupViewModelTest {
         val old = BackendConfig("https://old.supabase.co", TEST_KEY, "https://p.example.com")
         store.saved = old
         val wiped = mutableListOf<String>()
-        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+        val vm = viewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
         val invalid = BackendConnectionLink.Invalid(
             draft = BackendConfigDraft(supabaseUrl = "not a url"),
             errors = setOf(BackendField.SUPABASE_URL),
@@ -198,7 +215,7 @@ class BackendSetupViewModelTest {
 
     @Test
     fun `editing a linked draft clears the stale link notice`() {
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
         vm.onDraftChange(validDraft.copy(supabaseUrl = "https://manual.supabase.co"))
 
@@ -210,7 +227,7 @@ class BackendSetupViewModelTest {
 
     @Test
     fun `the explicit submit action is still required after a link`() = runTest {
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onConnectionLink(BackendConnectionLink.Valid(validDraft))
         assertEquals(0, probe.calls)
         assertNull(store.saved)
@@ -234,7 +251,7 @@ class BackendSetupViewModelTest {
             statusCode = 400,
         )
         probe.result = BackendProbeResult.Failed(listOf(failure))
-        val vm = BackendSetupViewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
+        val vm = viewModel(old, BackendSettings(store, null), probe, wipe = { wiped += it })
         vm.onDraftChange(validDraft)
 
         vm.submit()
@@ -250,7 +267,7 @@ class BackendSetupViewModelTest {
     @Test
     fun `an empty detailed failure report still fails closed`() = runTest {
         probe.result = BackendProbeResult.Failed(emptyList())
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onDraftChange(validDraft)
 
         vm.submit()
@@ -261,13 +278,83 @@ class BackendSetupViewModelTest {
     }
 
     @Test
+    fun `changing only non-url fields never wipes the same storage scope`() = runTest {
+        val old = BackendConfig(
+            "https://abc.supabase.co",
+            TEST_KEY,
+            "https://old.powersync.example.com",
+            null,
+        )
+        store.saved = old
+        val wiped = mutableListOf<String>()
+        val settings = BackendSettings(store, null)
+        val vm = viewModel(old, settings, probe, wipe = { wiped += it })
+        val changed = validDraft.copy(
+            supabasePublishableKey = "sb_publishable_" + "n".repeat(30),
+            powerSyncUrl = "https://new.powersync.example.com",
+            googleWebClientId = "1234.apps.googleusercontent.com",
+        )
+        vm.onDraftChange(changed)
+
+        vm.submit()
+
+        assertTrue(wiped.isEmpty())
+        assertTrue(vm.uiState.value.saved)
+        assertTrue(vm.uiState.value.needsRestart)
+        assertEquals(changed.powerSyncUrl, store.saved?.powerSyncUrl)
+        assertEquals(changed.supabasePublishableKey, store.saved?.supabasePublishableKey)
+    }
+
+    @Test
+    fun `a link during a probe stays pending and can be reviewed afterwards`() = runTest {
+        val blocking = BlockingProbe()
+        val settings = BackendSettings(store, null)
+        val vm = viewModel(null, settings, blocking)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+        assertTrue(vm.uiState.value.checking)
+        val link = BackendConnectionLink.Valid(
+            validDraft.copy(supabaseUrl = "https://linked.supabase.co"),
+        )
+
+        assertFalse(vm.onConnectionLink(link))
+        assertEquals(validDraft, vm.uiState.value.draft)
+        blocking.finish.complete(BackendProbeResult.Unreachable)
+        advanceUntilIdle()
+        assertFalse(vm.uiState.value.checking)
+
+        assertTrue(vm.onConnectionLink(link))
+        assertEquals(link.draft, vm.uiState.value.draft)
+        assertNull(store.saved)
+    }
+
+    @Test
+    fun `a link after save is a new draft and never a second automatic save`() = runTest {
+        val settings = BackendSettings(store, null)
+        val vm = viewModel(null, settings, probe)
+        vm.onDraftChange(validDraft)
+        vm.submit()
+        assertTrue(vm.uiState.value.saved)
+        val link = BackendConnectionLink.Valid(
+            validDraft.copy(supabaseUrl = "https://linked.supabase.co"),
+        )
+
+        assertTrue(vm.onConnectionLink(link))
+
+        assertFalse(vm.uiState.value.saved)
+        assertEquals(link.draft, vm.uiState.value.draft)
+        assertEquals(1, probe.calls)
+        assertEquals(validDraft.supabaseUrl, store.saved?.supabaseUrl)
+    }
+
+    @Test
     fun `editing clears detailed preflight failures`() = runTest {
         val failure = BackendProbeFailure(
             component = BackendProbeComponent.POWERSYNC,
             issue = BackendProbeIssue.NETWORK_ERROR,
         )
         probe.result = BackendProbeResult.Failed(listOf(failure))
-        val vm = BackendSetupViewModel(null, BackendSettings(store, null), probe)
+        val vm = viewModel(null, BackendSettings(store, null), probe)
         vm.onDraftChange(validDraft)
         vm.submit()
         assertEquals(listOf(failure), vm.uiState.value.probeFailures)

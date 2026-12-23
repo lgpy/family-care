@@ -11,8 +11,11 @@ import io.github.lgpy.familycare.core.data.backend.BackendSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Why the form could not be saved yet. */
 enum class BackendSaveProblem {
@@ -56,6 +59,7 @@ class BackendSetupViewModel(
     private val settings: BackendSettings,
     private val probe: BackendProbe,
     private val wipe: (String) -> Unit = {},
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(
@@ -82,8 +86,11 @@ class BackendSetupViewModel(
      * Applies an untrusted link to the draft only. Deliberately no probe,
      * [BackendSettings.saveCustom], or wipe call lives in this path.
      */
-    fun onConnectionLink(link: BackendConnectionLink?) {
-        if (link == null || _uiState.value.checking || _uiState.value.saved) return
+    fun onConnectionLink(link: BackendConnectionLink?): Boolean {
+        // During a probe the activity keeps the intent pending; the screen
+        // retries when checking ends. A link received after a save becomes a
+        // fresh draft for explicit review, never an automatic second save.
+        if (link == null || _uiState.value.checking) return false
         when (link) {
             is BackendConnectionLink.Valid -> _uiState.update {
                 it.copy(
@@ -108,6 +115,7 @@ class BackendSetupViewModel(
                 )
             }
         }
+        return true
     }
 
     /** Validates, checks the server, then saves it. */
@@ -147,11 +155,17 @@ class BackendSetupViewModel(
                 }
             }
             val previous = settings.current.value
+            val previousIsCustom = previous != null && previous != settings.builtIn
             val needsRestart = previous != null && previous != config
-            if (previous != null && previous != config && settings.isCustom) {
-                runCatching { wipe(previous.storageKey) }
+            withContext(ioDispatcher) {
+                // Storage identity is the Supabase URL, not the whole config.
+                // Rotating a key or changing PowerSync/Google settings must not
+                // delete the live database for that same server.
+                if (previous != null && previous.storageKey != config.storageKey && previousIsCustom) {
+                    runCatching { wipe(previous.storageKey) }
+                }
+                settings.saveCustom(config)
             }
-            settings.saveCustom(config)
             _uiState.update { it.copy(checking = false, saved = true, needsRestart = needsRestart) }
         }
     }

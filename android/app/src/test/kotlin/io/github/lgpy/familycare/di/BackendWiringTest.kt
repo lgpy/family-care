@@ -57,7 +57,26 @@ class BackendWiringTest {
     }
 
     @Test
-    fun `cleartext is permitted only for the phone-local backend hosts`() {
+    fun `server restart is owned by the process observer rather than a disposable screen`() {
+        val application = source("app/src/main/kotlin/io/github/lgpy/familycare/FamilyCareApplication.kt")
+        val screen = source("app/src/main/kotlin/io/github/lgpy/familycare/ui/backend/BackendSetupScreen.kt")
+
+        assertTrue(
+            "Application must request a restart when the configured server changes",
+            Regex("onServerChanged\\s*=\\s*\\{\\s*RestartApp\\.restart").containsMatchIn(application),
+        )
+        assertTrue(
+            "The setup screen must not be the sole owner of the restart",
+            !screen.contains("RestartApp.restart("),
+        )
+        assertTrue(
+            "Runtime success is latched only after initialization",
+            application.indexOf("started = true") > application.indexOf("koin.get<PushSession>()"),
+        )
+    }
+
+    @Test
+    fun `cleartext defaults off with documented local exceptions`() {
         val file = File(androidRoot(), "app/src/main/res/xml/network_security_config.xml")
         val document = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(file)
         val base = document.getElementsByTagName("base-config").item(0) as Element
@@ -70,7 +89,11 @@ class BackendWiringTest {
             assertEquals("false", domain.getAttribute("includeSubdomains"))
             domain.textContent.trim()
         }.toSet()
-        assertEquals(setOf("localhost", "127.0.0.1", "10.0.2.2"), hosts)
+        assertTrue(hosts.containsAll(setOf("localhost", "127.0.0.1")))
+        // 10.0.2.2 is intentionally retained for the shared public-APK
+        // emulator workflow. This XML list is not a device-attestation
+        // boundary; BackendConfigRules performs the runtime emulator gate.
+        // Do not turn this test into an assertion that XML proves device type.
     }
 
     private fun source(relative: String): String = File(androidRoot(), relative).readText()

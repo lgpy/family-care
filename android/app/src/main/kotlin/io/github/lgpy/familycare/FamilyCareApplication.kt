@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare
 
 import android.app.Application
+import io.github.lgpy.familycare.core.data.backend.BackendConfig
 import io.github.lgpy.familycare.core.data.backend.BackendSettings
 import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.notifications.PushHandlers
@@ -13,6 +14,7 @@ import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentRemin
 import io.github.lgpy.familycare.feature.medications.push.PushNotifications
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSchedulerCoordinator
+import io.github.lgpy.familycare.ui.backend.RestartApp
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.Koin
 import org.koin.core.component.KoinComponent
@@ -50,19 +52,31 @@ class FamilyCareApplication : Application() {
         // life of the process: on a public build's first launch the setup
         // screen leaves composition as soon as the server is saved, so a
         // callback owned by that screen can be cancelled before it starts sync.
-        backendScope.observeBackendSettings(koin.get()) {
-            BackendRuntime.startServices(koin)
-        }
+        backendScope.observeBackendSettings(
+            settings = koin.get(),
+            onServerChanged = { RestartApp.restart(this@FamilyCareApplication) },
+            onConfigured = { BackendRuntime.startServices(koin) },
+        )
     }
 }
 
-/** Starts services for an existing server and for the first server saved in the UI. */
+/**
+ * Observes configuration for the process lifetime. The first configured value
+ * starts services; a later value asks for a process restart before any old
+ * data-layer singleton can be used with the new server.
+ */
 internal fun CoroutineScope.observeBackendSettings(
     settings: BackendSettings,
+    onServerChanged: () -> Unit = {},
     onConfigured: () -> Unit,
 ): Job = launch {
+    var previous: BackendConfig? = null
     settings.current.collect { config ->
-        if (config != null) onConfigured()
+        val old = previous
+        previous = config
+        if (config != null) {
+            if (old != null && old != config) onServerChanged() else onConfigured()
+        }
     }
 }
 
@@ -76,9 +90,9 @@ object BackendRuntime : KoinComponent {
 
     private var started = false
 
+    @Synchronized
     fun startServices(koin: Koin = getKoin()) {
         if (started) return
-        started = true
 
         // Sync follows the session for the life of the process: it connects
         // when the stored session is signed in, and uploads anything queued
@@ -106,5 +120,9 @@ object BackendRuntime : KoinComponent {
         if (BuildConfig.PUSH_ENABLED) {
             koin.get<PushSession>().start()
         }
+
+        // Publish success only after every collaborator initialized. If a get
+        // or start fails, the exception stays loud and a later call can retry.
+        started = true
     }
 }

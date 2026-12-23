@@ -28,7 +28,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -70,22 +69,23 @@ fun BackendSetupScreen(
 ) {
     val viewModel = koinViewModel<BackendSetupViewModel>(parameters = { parametersOf(initial) })
     val state by viewModel.uiState.collectAsState()
-    val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
 
+    // Process-lifetime observation in FamilyCareApplication owns server-change
+    // restarts. This effect only handles the non-restart first-save callback;
+    // a screen leaving composition cannot cancel the process restart.
     LaunchedEffect(state.saved) {
-        if (state.saved) {
-            if (state.needsRestart) RestartApp.restart(context) else onSaved()
-        }
+        if (state.saved && !state.needsRestart) onSaved()
     }
 
-    // A link is a one-shot draft input. Consuming it clears the activity's
-    // pending intent, while the ViewModel retains the review state. This
-    // effect never calls submit or any persistence/wipe collaborator.
-    LaunchedEffect(connectionLink) {
-        if (connectionLink != null) {
-            viewModel.onConnectionLink(connectionLink)
-            onConnectionLinkConsumed()
+    // A link is a one-shot draft input. Consume it only when the ViewModel
+    // applied it; during a probe the pending intent remains and this effect
+    // retries when checking ends. It never calls submit or persistence/wipe.
+    LaunchedEffect(connectionLink, state.checking) {
+        if (connectionLink != null && !state.checking) {
+            if (viewModel.onConnectionLink(connectionLink)) {
+                onConnectionLinkConsumed()
+            }
         }
     }
 

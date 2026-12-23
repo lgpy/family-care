@@ -18,6 +18,21 @@ import io.github.lgpy.familycare.ui.OrderedPatientColors
 import io.github.lgpy.familycare.ui.circle.CircleGate
 import io.github.lgpy.familycare.ui.profile.ProfileLanguageSync
 
+/** Pending values are merged, rather than cleared by an unrelated intent. */
+internal data class PendingIntents(
+    val route: String? = null,
+    val backendLink: String? = null,
+)
+
+internal fun mergePendingIntents(
+    current: PendingIntents,
+    route: String?,
+    backendLink: String?,
+): PendingIntents = current.copy(
+    route = route ?: current.route,
+    backendLink = backendLink ?: current.backendLink,
+)
+
 /**
  * Single-activity Compose host.
  */
@@ -95,7 +110,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val backendLink = consumeBackendLink(intent)
         setIntent(intent)
-        pendingRoute = intent.getStringExtra(ReminderContract.EXTRA_ROUTE)
-        pendingBackendLink = backendLink
+        val merged = mergePendingIntents(
+            current = PendingIntents(pendingRoute, pendingBackendLink),
+            route = intent.getStringExtra(ReminderContract.EXTRA_ROUTE),
+            backendLink = backendLink,
+        )
+        pendingRoute = merged.route
+        pendingBackendLink = merged.backendLink
     }
 }
