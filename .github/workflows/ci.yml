@@ -101,7 +101,8 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: "latest" needs a GitHub API lookup that gets rate limited.
+          version: 3.7.0
 
       # Starts the local Postgres container and applies every migration in
       # supabase/migrations/. No remote project is linked: nothing here can
@@ -183,7 +184,8 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: "latest" needs a GitHub API lookup that gets rate limited.
+          version: 3.7.0
 
       # Only what the upload path needs: Postgres, the API gateway (Kong),
       # GoTrue and PostgREST. Studio, storage, realtime, mail, analytics, the

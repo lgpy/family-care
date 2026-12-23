@@ -85,7 +85,8 @@ jobs:
       - name: Set up Supabase CLI
         uses: supabase/setup-cli@v1
         with:
-          version: latest
+          # Pinned: "latest" needs a GitHub API lookup that gets rate limited.
+          version: 3.7.0
 
       - name: Install age
         run: sudo apt-get update -qq && sudo apt-get install --yes --quiet age
