@@ -1011,12 +1011,11 @@
     <!-- Organizador de comprimidos -->
     <string name="organizer_setup_title">Organizador de comprimidos</string>
     <string name="organizer_fill_title">Encher o organizador</string>
-    <string name="organizer_setup_what">Como é o organizador?</string>
-    <string name="organizer_preset_week">Semana</string>
-    <string name="organizer_preset_month">Mês</string>
-    <string name="organizer_preset_one_day">Um dia</string>
-    <string name="organizer_preset_per_day">%1$d por dia</string>
-    <string name="organizer_preset_month_days">28 a 31 dias</string>
+    <string name="organizer_days_label">Número de dias</string>
+    <string name="organizer_days_helper">De 1 a 31.</string>
+    <string name="organizer_days_error">Indique um número de 1 a 31.</string>
+    <string name="organizer_compartments_per_day_label">Compartimentos por dia</string>
+    <string name="organizer_compartments_per_day_suffix">por dia</string>
     <string name="organizer_compartments_label">Compartimentos e as tomas que lá vão</string>
     <string name="organizer_compartment_range">%1$s às %2$s</string>
     <string name="organizer_compartment_range_times">%1$s às %2$s · agora %3$s</string>

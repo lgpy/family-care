@@ -36,11 +36,15 @@ data class OrganizerSetupUiState(
     val patientName: String? = null,
     val patientMissing: Boolean = false,
     val canWrite: Boolean = false,
+    /** The number-of-days field's raw text; [days] and [daysInvalid] come from it. */
+    val daysInput: String = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
+    /** Days parsed from [daysInput], or 0 while [daysInvalid]. */
     val days: Int = OrganizerPreset.WEEK_4_A_DAY.days,
+    /** True when [daysInput] is not a number from 1 to 31. */
+    val daysInvalid: Boolean = false,
     val compartments: List<OrganizerCompartment> =
         OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
     val weekStart: DayOfWeek = DayOfWeek.MONDAY,
-    val preset: OrganizerPreset? = OrganizerPreset.WEEK_4_A_DAY,
     val filledFrom: LocalDate? = null,
     val filledThrough: LocalDate? = null,
     val filledAt: Instant? = null,
@@ -74,9 +78,10 @@ class OrganizerSetupViewModel(
     private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
+    /** What the screen shows while the organizer is loaded; also the seed of the first edit. */
     private data class Draft(
         val loaded: Boolean = false,
-        val days: Int = OrganizerPreset.WEEK_4_A_DAY.days,
+        val daysInput: String = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
         val compartments: List<OrganizerCompartment> =
             OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
         val weekStart: DayOfWeek = DayOfWeek.MONDAY,
@@ -106,7 +111,7 @@ class OrganizerSetupViewModel(
             } else {
                 Draft(
                     loaded = true,
-                    days = visible.days,
+                    daysInput = visible.daysInput,
                     compartments = visible.compartments,
                     weekStart = visible.weekStart,
                     filledFrom = visible.filledFrom,
@@ -135,7 +140,7 @@ class OrganizerSetupViewModel(
             if (organizer != null) {
                 local.copy(
                     loaded = true,
-                    days = organizer.days,
+                    daysInput = organizer.days.toString(),
                     compartments = organizer.compartments,
                     weekStart = organizer.weekStart,
                     filledFrom = organizer.filledFrom,
@@ -147,7 +152,7 @@ class OrganizerSetupViewModel(
             } else {
                 local.copy(
                     loaded = true,
-                    days = OrganizerPreset.WEEK_4_A_DAY.days,
+                    daysInput = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
                     compartments = OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
                     weekStart = DayOfWeek.MONDAY,
                     filledFrom = null,
@@ -168,15 +173,18 @@ class OrganizerSetupViewModel(
             .distinctBy { it.id }
             .sortedWith(compareBy({ it.name.lowercase() }, { it.id.value }))
         val doseTimes = doseTimesByCompartment(initial.compartments, active)
+        val days = initial.daysInput.toIntOrNull()
+            ?.takeIf { it in OrganizerRules.MIN_DAYS..OrganizerRules.MAX_DAYS }
         OrganizerSetupUiState(
             loaded = true,
             patientName = patient?.displayName,
             patientMissing = patient == null,
             canWrite = patient != null && role.canWrite(patient),
-            days = initial.days,
+            daysInput = initial.daysInput,
+            days = days ?: 0,
+            daysInvalid = days == null,
             compartments = initial.compartments,
             weekStart = initial.weekStart,
-            preset = OrganizerPreset.matching(initial.days, initial.compartments.size),
             filledFrom = initial.filledFrom,
             filledThrough = initial.filledThrough,
             filledAt = initial.filledAt,
@@ -195,13 +203,32 @@ class OrganizerSetupViewModel(
         initialValue = OrganizerSetupUiState(),
     )
 
-    /** Picks one of the six preset cards, replacing the compartments with the preset defaults. */
-    fun selectPreset(preset: OrganizerPreset) {
+    /** Updates the number-of-days field; only digits are kept (1 to 31 is checked by the field). */
+    fun setDaysInput(value: String) {
         if (!uiState.value.loaded || !uiState.value.canWrite) return
+        val digits = value.filter { it.isDigit() }.take(3)
         edit {
             it.copy(
-                days = preset.days,
-                compartments = preset.defaultCompartments(),
+                daysInput = digits,
+                saved = false,
+                error = null,
+                validationErrors = it.validationErrors - MedicationField.ORGANIZER_DAYS,
+            )
+        }
+    }
+
+    /**
+     * Picks how many compartments a day the organizer has (1..4), replacing the
+     * compartments with that count's default starts and leaving the days alone.
+     */
+    fun setCompartmentsPerDay(count: Int) {
+        if (!uiState.value.loaded || !uiState.value.canWrite) return
+        if (count !in OrganizerRules.MIN_COMPARTMENTS..OrganizerRules.MAX_COMPARTMENTS) return
+        val starts = OrganizerPreset.startsFor(count) ?: return
+        edit { state ->
+            if (state.compartments.size == count) return@edit state
+            state.copy(
+                compartments = starts.map { OrganizerCompartment(starts = it, label = null) },
                 saved = false,
                 error = null,
                 validationErrors = emptySet(),
@@ -257,7 +284,7 @@ class OrganizerSetupViewModel(
      */
     fun save() {
         val state = uiState.value
-        if (state.saving || !state.loaded || !state.canWrite) return
+        if (state.saving || !state.loaded || !state.canWrite || state.daysInvalid) return
         val organizer = PillOrganizer(
             patientId = PatientId(patientId),
             days = state.days,

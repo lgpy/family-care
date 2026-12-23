@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -44,6 +45,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
@@ -51,12 +53,11 @@ import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import java.time.LocalTime
-import kotlin.math.min
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -83,9 +84,10 @@ fun CompartmentDot(index: Int, modifier: Modifier = Modifier) {
 
 /**
  * Set up the pill organizer (D35):
- * the six preset cards with their mini grid drawings, the compartments with
- * their dose range and a rename/start-time editor, the week start for week
- * organizers, the kept-out note and Save.
+ * the number-of-days field, the 1 to 4 compartments-a-day cards with their
+ * mini grid drawings, the compartments with their dose range and a
+ * rename/start-time editor, the week start for 7-day organizers, the kept-out
+ * note and Save.
  *
  * A viewer sees the same screen without Save and with an empty-room note; the
  * repository refuses a write anyway.
@@ -153,11 +155,18 @@ fun OrganizerSetupScreen(
                 )
             }
 
-            SectionLabel(stringResource(R.string.organizer_setup_what))
-            PresetGrid(
-                selected = uiState.preset,
+            OrganizerDaysField(
+                value = uiState.daysInput,
+                invalid = uiState.daysInvalid,
                 enabled = uiState.canWrite,
-                onSelect = viewModel::selectPreset,
+                onValueChange = viewModel::setDaysInput,
+            )
+
+            SectionLabel(stringResource(R.string.organizer_compartments_per_day_label))
+            CompartmentsPerDayCards(
+                selected = uiState.compartments.size,
+                enabled = uiState.canWrite,
+                onSelect = viewModel::setCompartmentsPerDay,
             )
 
             SectionLabel(stringResource(R.string.organizer_compartments_label))
@@ -279,7 +288,7 @@ fun OrganizerSetupScreen(
             ) {
                 Button(
                     onClick = viewModel::save,
-                    enabled = !uiState.saving,
+                    enabled = !uiState.saving && !uiState.daysInvalid,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(16.dp),
@@ -324,35 +333,63 @@ private fun ErrorText(text: String) {
     )
 }
 
+/** The number-of-days field: digits only, with the 1 to 31 range under it (or the error). */
 @Composable
-private fun PresetGrid(
-    selected: OrganizerPreset?,
+private fun OrganizerDaysField(
+    value: String,
+    invalid: Boolean,
     enabled: Boolean,
-    onSelect: (OrganizerPreset) -> Unit,
+    onValueChange: (String) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OrganizerPreset.entries.chunked(3).forEach { rowPresets ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                rowPresets.forEach { preset ->
-                    PresetCard(
-                        preset = preset,
-                        selected = preset == selected,
-                        enabled = enabled,
-                        onClick = { onSelect(preset) },
-                        modifier = Modifier.weight(1f),
-                    )
-                }
-            }
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        enabled = enabled,
+        singleLine = true,
+        isError = invalid,
+        label = { Text(text = stringResource(R.string.organizer_days_label)) },
+        supportingText = {
+            Text(
+                text = stringResource(
+                    if (invalid) {
+                        R.string.organizer_days_error
+                    } else {
+                        R.string.organizer_days_helper
+                    },
+                ),
+            )
+        },
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        modifier = Modifier.fillMaxWidth(),
+    )
+}
+
+/** The 1 to 4 compartments-a-day choices, each with a one-column drawing of its compartments. */
+@Composable
+private fun CompartmentsPerDayCards(
+    selected: Int,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        for (count in OrganizerRules.MIN_COMPARTMENTS..OrganizerRules.MAX_COMPARTMENTS) {
+            CompartmentsPerDayCard(
+                compartmentsPerDay = count,
+                selected = count == selected,
+                enabled = enabled,
+                onClick = { onSelect(count) },
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
 
 @Composable
-private fun PresetCard(
-    preset: OrganizerPreset,
+private fun CompartmentsPerDayCard(
+    compartmentsPerDay: Int,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -384,16 +421,16 @@ private fun PresetCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            PresetMiniGrid(preset = preset, selected = selected)
+            CompartmentColumn(compartmentsPerDay = compartmentsPerDay, selected = selected)
             Text(
-                text = presetTitle(preset),
+                text = compartmentsPerDay.toString(),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Text(
-                text = presetSubtitle(preset),
+                text = stringResource(R.string.organizer_compartments_per_day_suffix),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -402,74 +439,28 @@ private fun PresetCard(
     }
 }
 
+/** The small drawing on a compartments-a-day card: one column of [compartmentsPerDay] compartments. */
 @Composable
-private fun presetTitle(preset: OrganizerPreset): String = stringResource(
-    when (preset) {
-        OrganizerPreset.WEEK_1_A_DAY,
-        OrganizerPreset.WEEK_2_A_DAY,
-        OrganizerPreset.WEEK_3_A_DAY,
-        OrganizerPreset.WEEK_4_A_DAY -> R.string.organizer_preset_week
-        OrganizerPreset.MONTH_31_DAYS -> R.string.organizer_preset_month
-        OrganizerPreset.ONE_DAY_4_A_DAY -> R.string.organizer_preset_one_day
-    },
-)
-
-@Composable
-private fun presetSubtitle(preset: OrganizerPreset): String = when (preset) {
-    OrganizerPreset.WEEK_1_A_DAY -> stringResource(R.string.organizer_preset_per_day, 1)
-    OrganizerPreset.WEEK_2_A_DAY -> stringResource(R.string.organizer_preset_per_day, 2)
-    OrganizerPreset.WEEK_3_A_DAY -> stringResource(R.string.organizer_preset_per_day, 3)
-    OrganizerPreset.WEEK_4_A_DAY,
-    OrganizerPreset.ONE_DAY_4_A_DAY -> stringResource(R.string.organizer_preset_per_day, 4)
-    OrganizerPreset.MONTH_31_DAYS -> stringResource(R.string.organizer_preset_month_days)
-}
-
-/** The small drawing on a preset card: its columns and rows of compartments. */
-@Composable
-private fun PresetMiniGrid(preset: OrganizerPreset, selected: Boolean) {
-    val columns: Int
-    val rows: Int
-    when (preset) {
-        OrganizerPreset.MONTH_31_DAYS -> {
-            columns = 14
-            rows = 2
-        }
-        OrganizerPreset.ONE_DAY_4_A_DAY -> {
-            columns = 1
-            rows = 4
-        }
-        else -> {
-            columns = 7
-            rows = preset.compartmentsPerDay
-        }
-    }
+private fun CompartmentColumn(compartmentsPerDay: Int, selected: Boolean) {
     val fill = if (selected) {
         MaterialTheme.colorScheme.primary
     } else {
         MaterialTheme.colorScheme.outlineVariant
     }
-    Canvas(modifier = Modifier.size(width = 64.dp, height = 32.dp)) {
+    Canvas(modifier = Modifier.size(width = 32.dp, height = 32.dp)) {
         val gap = 2.dp.toPx()
-        val cell = min(
-            (size.width - gap * (columns - 1)) / columns,
-            (size.height - gap * (rows - 1)) / rows,
-        )
-        if (cell <= 0f) return@Canvas
-        val gridWidth = cell * columns + gap * (columns - 1)
-        val gridHeight = cell * rows + gap * (rows - 1)
-        val startX = (size.width - gridWidth) / 2f
-        val startY = (size.height - gridHeight) / 2f
-        for (row in 0 until rows) {
-            for (column in 0 until columns) {
-                val left = startX + column * (cell + gap)
-                val top = startY + row * (cell + gap)
-                drawRoundRect(
-                    color = fill,
-                    topLeft = Offset(left, top),
-                    size = Size(cell, cell),
-                    cornerRadius = CornerRadius(2.dp.toPx()),
-                )
-            }
+        val cellWidth = 7.dp.toPx()
+        val cellHeight = 5.dp.toPx()
+        val totalHeight = cellHeight * compartmentsPerDay + gap * (compartmentsPerDay - 1)
+        val startX = (size.width - cellWidth) / 2f
+        val startY = (size.height - totalHeight) / 2f
+        for (row in 0 until compartmentsPerDay) {
+            drawRoundRect(
+                color = fill,
+                topLeft = Offset(startX, startY + row * (cellHeight + gap)),
+                size = Size(cellWidth, cellHeight),
+                cornerRadius = CornerRadius(1.5.dp.toPx()),
+            )
         }
     }
 }

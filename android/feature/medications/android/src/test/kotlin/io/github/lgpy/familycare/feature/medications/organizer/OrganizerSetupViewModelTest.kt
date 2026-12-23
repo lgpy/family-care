@@ -70,15 +70,16 @@ class OrganizerSetupViewModelTest {
     )
 
     @Test
-    fun `a new organizer seeds the week 4 a day preset and saves it`() = runTest {
+    fun `a new organizer seeds the week 4 a day shape and saves it`() = runTest {
         patients.setPatient(patient(displayName = "Maria"))
         val viewModel = viewModel()
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded && it.canWrite }
             assertEquals("Maria", state.patientName)
+            assertEquals("7", state.daysInput)
             assertEquals(7, state.days)
+            assertFalse(state.daysInvalid)
             assertEquals(4, state.compartments.size)
-            assertEquals(OrganizerPreset.WEEK_4_A_DAY, state.preset)
             assertEquals(DayOfWeek.MONDAY, state.weekStart)
             assertFalse(state.hasExistingOrganizer)
 
@@ -96,25 +97,106 @@ class OrganizerSetupViewModelTest {
     }
 
     @Test
-    fun `selecting a preset replaces the shape and keeps the week start`() = runTest {
+    fun `any number of days from 1 to 31 can be typed and saved without touching the compartments`() =
+        runTest {
+            patients.setPatient(patient())
+            val viewModel = viewModel()
+            viewModel.uiState.test {
+                val initial = awaitWhere { it.loaded && it.canWrite }
+                val starts = initial.compartments.map { it.starts }
+                viewModel.setDaysInput("4")
+                val fourDays = awaitWhere { it.days == 4 }
+                assertFalse(fourDays.daysInvalid)
+                assertEquals("4", fourDays.daysInput)
+                assertEquals(starts, fourDays.compartments.map { it.starts })
+
+                viewModel.save()
+                awaitWhere { it.saved }
+                val saved = organizers.saves.single()
+                assertEquals(4, saved.days)
+                assertEquals(4, saved.compartments.size)
+                assertEquals(starts, saved.compartments.map { it.starts })
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
+    fun `the days field keeps digits only and rejects values outside 1 to 31`() = runTest {
         patients.setPatient(patient())
         val viewModel = viewModel()
         viewModel.uiState.test {
             awaitWhere { it.loaded && it.canWrite }
+            viewModel.setDaysInput("a1 b4")
+            assertEquals("14", awaitWhere { it.daysInput == "14" }.daysInput)
+            viewModel.setDaysInput("12345")
+            assertEquals("123", awaitWhere { it.daysInput == "123" }.daysInput)
+            assertTrue(viewModel.uiState.value.daysInvalid)
+
+            for (bad in listOf("", "0", "32", "40")) {
+                viewModel.setDaysInput(bad)
+                val state = awaitWhere { it.daysInput == bad }
+                assertTrue("'$bad' should be invalid", state.daysInvalid)
+                viewModel.save()
+                testScheduler.advanceUntilIdle()
+                assertTrue(organizers.saves.isEmpty())
+            }
+
+            viewModel.setDaysInput("31")
+            val last = awaitWhere { it.daysInput == "31" }
+            assertFalse(last.daysInvalid)
+            assertEquals(31, last.days)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `choosing compartments a day replaces the compartments and keeps the days`() = runTest {
+        patients.setPatient(patient())
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.canWrite }
+            viewModel.setDaysInput("4")
             viewModel.setWeekStart(DayOfWeek.SUNDAY)
-            viewModel.selectPreset(OrganizerPreset.WEEK_2_A_DAY)
-            val two = awaitWhere { it.preset == OrganizerPreset.WEEK_2_A_DAY }
-            assertEquals(7, two.days)
+            awaitWhere { it.days == 4 }
+            viewModel.setCompartmentsPerDay(2)
+            val two = awaitWhere { it.compartments.size == 2 }
+            assertEquals(4, two.days)
             assertEquals(
                 listOf(LocalTime.of(5, 0), LocalTime.of(16, 0)),
                 two.compartments.map { it.starts },
             )
             assertEquals(DayOfWeek.SUNDAY, two.weekStart)
 
-            viewModel.selectPreset(OrganizerPreset.ONE_DAY_4_A_DAY)
-            val oneDay = awaitWhere { it.preset == OrganizerPreset.ONE_DAY_4_A_DAY }
-            assertEquals(1, oneDay.days)
-            assertEquals(4, oneDay.compartments.size)
+            viewModel.setCompartmentsPerDay(1)
+            val one = awaitWhere { it.compartments.size == 1 }
+            assertEquals(listOf(LocalTime.of(5, 0)), one.compartments.map { it.starts })
+            assertNull(one.compartments[0].label)
+
+            viewModel.setCompartmentsPerDay(4)
+            val four = awaitWhere { it.compartments.size == 4 }
+            assertEquals(4, four.days)
+            assertEquals(
+                listOf(
+                    LocalTime.of(5, 0),
+                    LocalTime.of(11, 0),
+                    LocalTime.of(16, 0),
+                    LocalTime.of(21, 0),
+                ),
+                four.compartments.map { it.starts },
+            )
+
+            // The same count again leaves custom times alone.
+            viewModel.setCompartmentStart(0, LocalTime.of(6, 0))
+            awaitWhere { it.compartments[0].starts == LocalTime.of(6, 0) }
+            viewModel.setCompartmentsPerDay(4)
+            testScheduler.advanceUntilIdle()
+            assertEquals(LocalTime.of(6, 0), viewModel.uiState.value.compartments[0].starts)
+
+            // Counts outside 1 to 4 are ignored.
+            viewModel.setCompartmentsPerDay(0)
+            viewModel.setCompartmentsPerDay(5)
+            testScheduler.advanceUntilIdle()
+            assertEquals(4, viewModel.uiState.value.compartments.size)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -268,7 +350,8 @@ class OrganizerSetupViewModelTest {
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded }
             assertFalse(state.canWrite)
-            viewModel.selectPreset(OrganizerPreset.ONE_DAY_4_A_DAY)
+            viewModel.setDaysInput("1")
+            viewModel.setCompartmentsPerDay(4)
             viewModel.setWeekStart(DayOfWeek.SUNDAY)
             viewModel.renameCompartment(0, "Viewer edit")
             viewModel.save()

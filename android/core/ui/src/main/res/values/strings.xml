@@ -1006,12 +1006,11 @@
     <!-- Pill organizer -->
     <string name="organizer_setup_title">Pill organizer</string>
     <string name="organizer_fill_title">Fill pill organizer</string>
-    <string name="organizer_setup_what">What does the organizer look like?</string>
-    <string name="organizer_preset_week">Week</string>
-    <string name="organizer_preset_month">Month</string>
-    <string name="organizer_preset_one_day">One day</string>
-    <string name="organizer_preset_per_day">%1$d a day</string>
-    <string name="organizer_preset_month_days">28 to 31 days</string>
+    <string name="organizer_days_label">Number of days</string>
+    <string name="organizer_days_helper">From 1 to 31.</string>
+    <string name="organizer_days_error">Enter a number from 1 to 31.</string>
+    <string name="organizer_compartments_per_day_label">Compartments a day</string>
+    <string name="organizer_compartments_per_day_suffix">a day</string>
     <string name="organizer_compartments_label">Compartments and the doses that go in them</string>
     <string name="organizer_compartment_range">%1$s to %2$s</string>
     <string name="organizer_compartment_range_times">%1$s to %2$s · now %3$s</string>
