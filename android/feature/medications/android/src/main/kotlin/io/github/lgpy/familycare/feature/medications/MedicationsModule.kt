@@ -17,6 +17,7 @@ import io.github.lgpy.familycare.feature.medications.missed.MissedDosesViewModel
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillViewModel
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerGroupsViewModel
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupViewModel
+import io.github.lgpy.familycare.feature.medications.organizer.compartmentNames
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormViewModel
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsViewModel
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenViewModel
@@ -115,6 +116,7 @@ val medicationsModule: Module = module {
             stockRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
+            compartmentNames = { compartmentNames(androidContext(), it) },
         )
     }
 
@@ -125,6 +127,7 @@ val medicationsModule: Module = module {
             medicationRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
+            compartmentNames = { compartmentNames(androidContext(), it) },
         )
     }
 

@@ -1084,6 +1084,11 @@
     <string name="organizer_group_add">Add group</string>
     <string name="organizer_group_edit">Edit group</string>
     <string name="organizer_group_name_helper">Any name, up to 40 characters.</string>
+    <string name="organizer_group_goes_in">Goes in</string>
+    <string name="organizer_group_goes_by_time">Goes in by time</string>
+    <string name="organizer_group_space_label">Its pills go in</string>
+    <string name="organizer_group_space_by_time">By time</string>
+    <string name="organizer_group_space_by_time_note">Each pill goes in the compartment for its reminder time</string>
     <string name="organizer_group_delete">Delete group</string>
     <string name="organizer_group_delete_note">Deleting a group moves its medicines to the group next to it.</string>
     <string name="organizer_group_done">Done</string>

@@ -10,6 +10,7 @@ import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepository
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
@@ -93,6 +94,8 @@ class OrganizerFillViewModel(
     private val stockRepository: StockRepository,
     private val patientRepository: PatientRepository,
     private val careCircleRepository: CareCircleRepository,
+    private val compartmentNames: (List<OrganizerCompartment>) -> List<String> =
+        { compartments -> compartments.map { it.label.orEmpty() } },
     private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
@@ -135,6 +138,7 @@ class OrganizerFillViewModel(
                 from = from,
                 now = at,
                 stock = stock,
+                compartmentNames = compartmentNames(organizer.compartments),
             )
         } else {
             null

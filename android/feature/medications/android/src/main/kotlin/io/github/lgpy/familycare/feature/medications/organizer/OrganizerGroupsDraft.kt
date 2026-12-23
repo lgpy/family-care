@@ -15,12 +15,14 @@ data class DraftFillItem(
  * One group in the groups editor. [id] only identifies it on screen.
  *
  * [name] is null while a default group keeps the name of its
- * [compartmentIndex]; saving writes that name out.
+ * [compartmentIndex]; saving writes that name out. [space] is the compartment its
+ * pills go in, or null when each goes by time.
  */
 data class DraftFillGroup(
     val id: Int,
     val name: String?,
     val compartmentIndex: Int?,
+    val space: Int?,
     val items: List<DraftFillItem>,
 )
 

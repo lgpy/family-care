@@ -1089,6 +1089,11 @@
     <string name="organizer_group_add">Adicionar grupo</string>
     <string name="organizer_group_edit">Editar grupo</string>
     <string name="organizer_group_name_helper">Qualquer nome, até 40 caracteres.</string>
+    <string name="organizer_group_goes_in">Vai para</string>
+    <string name="organizer_group_goes_by_time">Vai pela hora</string>
+    <string name="organizer_group_space_label">Os comprimidos vão para</string>
+    <string name="organizer_group_space_by_time">Pela hora</string>
+    <string name="organizer_group_space_by_time_note">Cada comprimido vai para o compartimento da hora do lembrete</string>
     <string name="organizer_group_delete">Apagar grupo</string>
     <string name="organizer_group_delete_note">Ao apagar um grupo, os medicamentos passam para o grupo ao lado.</string>
     <string name="organizer_group_done">Concluído</string>

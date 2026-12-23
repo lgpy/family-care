@@ -59,6 +59,9 @@ data class OrganizerFillCell(
  * [short] is true when the slot is beyond the medication's tracked stock (the
  * plan walks slots chronologically); a short slot is left out of the cells and
  * listed in the shortage warnings instead.
+ *
+ * [compartmentIndex] is where it goes; [timeCompartmentIndex] is where its time
+ * belongs. They differ when the user's filling group has its own space (D38).
  */
 data class OrganizerDose(
     val medication: Medication,
@@ -67,10 +70,14 @@ data class OrganizerDose(
     val scheduledTime: LocalTime,
     val quantity: BigDecimal,
     val short: Boolean,
+    val timeCompartmentIndex: Int = compartmentIndex,
 ) {
 
     /** The cell this dose belongs to. */
     val key: OrganizerCellKey get() = OrganizerCellKey(date, compartmentIndex)
+
+    /** The row of the filling groups this dose is part of. */
+    val item: OrganizerFillItem get() = OrganizerFillItem(medication.id, timeCompartmentIndex)
 }
 
 /**
@@ -121,7 +128,8 @@ data class OrganizerMedicationPlan(
  * [cells] is keyed by (date, compartment index) and holds only cells that have
  * at least one filled entry or at least one short dose. [medications] lists the
  * eligible medicines with doses in the range, and [keptOut] the non-eligible
- * ones with doses in the range.
+ * ones with doses in the range. [groups] are the filling groups for the range,
+ * some possibly empty (D38).
  */
 data class OrganizerFillPlan(
     val organizer: PillOrganizer,
@@ -130,6 +138,7 @@ data class OrganizerFillPlan(
     val cells: Map<OrganizerCellKey, OrganizerFillCell>,
     val medications: List<OrganizerMedicationPlan>,
     val keptOut: List<Medication>,
+    val groups: List<OrganizerArrangedGroup> = emptyList(),
 ) {
 
     /** The cell at ([date], [compartmentIndex]), or null when nothing goes there. */
@@ -164,6 +173,10 @@ data class OrganizerFillPlan(
  * regimen row was not ended. Only tablets and capsules are placed; other forms
  * with doses in the range are listed in [OrganizerFillPlan.keptOut].
  *
+ * ### Compartments
+ * A dose goes in the compartment its time belongs to, unless its filling group
+ * has a space of its own (D38, [OrganizerGrouping]).
+ *
  * ### Stock
  * [stock] holds the tracked current quantity of each medication (the caller
  * takes it from `StockOverview.summary.stock` where `StockOverview.tracked`
@@ -180,6 +193,8 @@ object OrganizerPlanning {
      * @param stock Tracked current stock by medication id; missing means
      *   untracked (never short). Values may be negative; everything is short
      *   in that case.
+     * @param compartmentNames The compartments' names on screen, by index, for
+     *   groups that use the compartment they are named after.
      */
     fun fillPlan(
         organizer: PillOrganizer,
@@ -187,12 +202,13 @@ object OrganizerPlanning {
         from: LocalDate,
         now: Instant,
         stock: Map<MedicationId, BigDecimal> = emptyMap(),
+        compartmentNames: List<String> = organizer.compartments.map { it.label.orEmpty() },
     ): OrganizerFillPlan {
         require(organizer.compartments.isNotEmpty()) {
             "An organizer needs at least one compartment"
         }
         val through = organizer.fillThrough(from)
-        val medicationPlans = mutableListOf<OrganizerMedicationPlan>()
+        val dosesByTime = mutableListOf<List<OrganizerDose>>()
         val keptOut = mutableListOf<Medication>()
         val cellBuilders = linkedMapOf<OrganizerCellKey, CellBuilder>()
 
@@ -229,7 +245,7 @@ object OrganizerPlanning {
             }
 
             var cumulativeDue = BigDecimal.ZERO
-            val doses = rangeSlots.map { slot ->
+            dosesByTime += rangeSlots.map { slot ->
                 val quantity = QuantityRules.normalize(slot.quantity)
                 cumulativeDue = QuantityRules.normalize(cumulativeDue + quantity)
                 val short = available != null && cumulativeDue > available
@@ -243,7 +259,25 @@ object OrganizerPlanning {
                     short = short,
                 )
             }
+        }
 
+        dosesByTime.sortWith(
+            compareBy({ it.first().medication.name.lowercase() }, { it.first().medication.id.value }),
+        )
+        val groups = OrganizerGrouping.arrange(
+            available = dosesByTime.flatMap { doses ->
+                doses.map { it.item }.distinct().sortedBy { it.compartmentIndex }
+            },
+            groups = organizer.fillGroups,
+            compartmentNames = compartmentNames,
+        )
+        val compartmentOf = groups
+            .flatMap { group -> group.items.map { it to group.compartmentOf(it) } }
+            .toMap()
+
+        val medicationPlans = dosesByTime.map { byTime ->
+            val medication = byTime.first().medication
+            val doses = byTime.map { it.copy(compartmentIndex = compartmentOf.getValue(it.item)) }
             val filledDoses = doses.filterNot { it.short }
             val totalQuantity = QuantityRules.normalize(
                 filledDoses.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
@@ -269,7 +303,7 @@ object OrganizerPlanning {
                 }
             }
 
-            medicationPlans += OrganizerMedicationPlan(
+            OrganizerMedicationPlan(
                 medication = medication,
                 doses = doses,
                 totalQuantity = totalQuantity,
@@ -280,7 +314,6 @@ object OrganizerPlanning {
             )
         }
 
-        medicationPlans.sortWith(MEDICATION_ORDER)
         keptOut.sortWith(KEPT_OUT_ORDER)
 
         val cells = linkedMapOf<OrganizerCellKey, OrganizerFillCell>()
@@ -302,6 +335,7 @@ object OrganizerPlanning {
             cells = cells,
             medications = medicationPlans,
             keptOut = keptOut,
+            groups = groups,
         )
     }
 
@@ -349,12 +383,6 @@ object OrganizerPlanning {
             entries.values.sortedWith(compareBy({ it.medication.name.lowercase() }, { it.medication.id.value }))
     }
 }
-
-/** Applied, then medication name (case-insensitive), then id. */
-private val MEDICATION_ORDER: Comparator<OrganizerMedicationPlan> = compareBy(
-    { it.medication.name.lowercase() },
-    { it.medication.id.value },
-)
 
 private val KEPT_OUT_ORDER: Comparator<Medication> = compareBy(
     { it.name.lowercase() },

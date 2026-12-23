@@ -93,7 +93,7 @@ One row per patient in `meds.pill_organizers` with `id = patient_id`, edited in 
 - **Last fill stamps** — `filled_from` and `filled_through` (both set or both null, `filled_through >= filled_from`, inclusive), `filled_at` and `filled_by`. A trigger requires `filled_by` to be the signed-in caller whenever `filled_at` changes. `created_at`/`created_by`/`updated_at`/`updated_by` follow the other tables.
 
 ### Compartment mapping
-A dose time belongs to the **last compartment whose `starts` <= its time**. A time **before the first start belongs to the LAST compartment** — the overnight wrap: with starts 05:00, 11:00, 16:00, 21:00, 04:30 goes in the 21:00 Bedtime compartment, not in Breakfast. Each compartment's displayed range runs from its start to one minute before the next start, with the last wrapping over midnight ("05:00 to 10:59", "21:00 to 04:59").
+Unless its filling group has its own space (below), a dose time belongs to the **last compartment whose `starts` <= its time**. A time **before the first start belongs to the LAST compartment** — the overnight wrap: with starts 05:00, 11:00, 16:00, 21:00, 04:30 goes in the 21:00 Bedtime compartment, not in Breakfast. Each compartment's displayed range runs from its start to one minute before the next start, with the last wrapping over midnight ("05:00 to 10:59", "21:00 to 04:59").
 
 ### Eligible forms
 Only **tablet** and **capsule** medications go into the organizer. Drops, liquid, injection, inhaler, patch, cream and other forms are **"kept out of the organizer"**: the setup and fill screens list them separately when they have doses in the range, and the Medicines by-time view shows a form chip and "not in the organizer" when an organizer is set.
@@ -111,8 +111,8 @@ Computed on the phone from the organizer and the patient's medications and curre
 The "Take out of the boxes" list and the one-at-a-time walk follow groups the user names and orders ("Jejum", "Resto da manhã", "Almoço", "Jantar"), edited from **Edit groups** (D38). There are 1..20 groups with a name of 1..40 characters; until they are edited there is one per compartment, under the compartment's name.
 
 - A group holds `(medication, compartment)` items, so a medicine taken in the morning and at dinner is two rows that can sit in different groups, each with its own quantity.
-- Groups only order the filling. Which compartment a dose goes in still comes from its time.
-- An item that no longer matches a dose is skipped. A dose nobody placed yet (a new medicine, a changed time) goes to the end of the last group with something for the same compartment, else the last group with the same medicine, else the last group.
+- A group has a space: a compartment all its pills go in, or "by time". The grid, the list and the one-at-a-time walk all follow it; reminder times never change. A group saved without one uses the compartment it is named after, else goes by time. A space the organizer no longer has goes by time.
+- An item that no longer matches a dose is skipped. A dose nobody placed yet (a new medicine, a changed time) always goes where its time belongs: the last group with that space, else a by-time group with something for that compartment or the same medicine, else a group of its own at the end.
 - Half tablets carry over between the rows of one medicine: ½ in the morning and ½ at dinner for 7 days is "cut 4, keep the spare half" and then "cut 3 and use the spare half".
 
 ### Why filling does not deduct stock

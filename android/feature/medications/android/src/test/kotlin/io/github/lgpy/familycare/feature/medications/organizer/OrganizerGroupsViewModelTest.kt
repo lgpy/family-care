@@ -13,6 +13,7 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
 import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.medication
 import io.github.lgpy.familycare.feature.medications.patient
@@ -121,23 +122,23 @@ class OrganizerGroupsViewModelTest {
         val viewModel = viewModel()
         viewModel.uiState.test {
             awaitWhere { it.loaded }
-            viewModel.addGroup("  Jejum ")
+            viewModel.addGroup("  Jejum ", space = null)
             var groups = awaitWhere { it.groups.size == 4 }.groups
             val id = groups.last().id
             repeat(3) { groups = groups.moveGroup(id, down = false) }
             repeat(2) { groups = groups.moveItem(item("ome", 0), down = false) }
             viewModel.setGroups(groups)
-            viewModel.renameGroup(0, "Resto da manhã")
+            viewModel.editGroup(0, "Resto da manhã", space = 0)
             awaitWhere { it.groups[1].name == "Resto da manhã" }
 
             viewModel.save(names)
             awaitWhere { it.saved }
             assertEquals(
                 listOf(
-                    OrganizerFillGroup("Jejum", listOf(item("ome", 0))),
-                    OrganizerFillGroup("Resto da manhã", listOf(item("met", 0))),
-                    OrganizerFillGroup("Midday", emptyList()),
-                    OrganizerFillGroup("Evening", listOf(item("met", 2))),
+                    OrganizerFillGroup("Jejum", listOf(item("ome", 0)), OrganizerGroupSpace.ByTime),
+                    OrganizerFillGroup("Resto da manhã", listOf(item("met", 0)), OrganizerGroupSpace.Compartment(0)),
+                    OrganizerFillGroup("Midday", emptyList(), OrganizerGroupSpace.Compartment(1)),
+                    OrganizerFillGroup("Evening", listOf(item("met", 2)), OrganizerGroupSpace.Compartment(2)),
                 ),
                 organizers.groupSaves.single(),
             )
@@ -184,7 +185,7 @@ class OrganizerGroupsViewModelTest {
         val viewModel = viewModel()
         viewModel.uiState.test {
             awaitWhere { it.loaded }
-            viewModel.renameGroup(0, "Jejum")
+            viewModel.editGroup(0, "Jejum", space = 0)
             awaitWhere { it.changed }
             viewModel.save(names)
             val state = awaitWhere { it.error == MedsUiError.NotAllowed }
@@ -200,7 +201,7 @@ class OrganizerGroupsViewModelTest {
         val viewModel = viewModel()
         viewModel.uiState.test {
             awaitWhere { it.loaded }
-            viewModel.renameGroup(0, "Jejum")
+            viewModel.editGroup(0, "Jejum", space = 0)
             viewModel.save(names)
             assertFalse(viewModel.uiState.value.changed)
             assertTrue(organizers.groupSaves.isEmpty())

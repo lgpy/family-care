@@ -438,7 +438,7 @@ select lives_ok(
 -- Filling groups (D38).
 select lives_ok(
   $$ update meds.pill_organizers
-        set fill_groups = '[{"name":"Jejum","items":[{"medication_id":"50000000-0000-4000-8000-000000000001","compartment":0}]},{"name":"Jantar","items":[]}]'::jsonb
+        set fill_groups = '[{"name":"Jejum","items":[{"medication_id":"50000000-0000-4000-8000-000000000001","compartment":0}]},{"name":"Jantar","space":2,"items":[]},{"name":"Resto","space":"time","items":[]}]'::jsonb
       where id = '40000000-0000-4000-8000-000000000001' $$,
   'named fill groups, one of them empty, are accepted');
 

@@ -4,6 +4,7 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -74,14 +75,16 @@ class PillOrganizerRowsTest {
     fun `fill groups survive a round trip with their names and order`() {
         val groups = listOf(
             OrganizerFillGroup("Jejum", listOf(OrganizerFillItem(MedicationId("med-1"), 0))),
-            OrganizerFillGroup("Resto da manhã", emptyList()),
+            OrganizerFillGroup("Resto da manhã", emptyList(), OrganizerGroupSpace.ByTime),
+            OrganizerFillGroup("Almoço", emptyList(), OrganizerGroupSpace.Compartment(1)),
         )
 
         val json = formatFillGroups(groups)
 
         assertEquals(
             """[{"name":"Jejum","items":[{"medication_id":"med-1","compartment":0}]},""" +
-                """{"name":"Resto da manhã","items":[]}]""",
+                """{"name":"Resto da manhã","space":"time","items":[]},""" +
+                """{"name":"Almoço","space":1,"items":[]}]""",
             json,
         )
         assertEquals(groups, parseFillGroups(json))
@@ -96,6 +99,12 @@ class PillOrganizerRowsTest {
         assertNull(parseFillGroups("""[{"name":"A"}]"""))
         assertNull(parseFillGroups("""[{"name":"A","items":[{"medication_id":"m","compartment":"0"}]}]"""))
         assertNull(parseFillGroups("""[{"name":"A","items":[{"medication_id":"m","compartment":4}]}]"""))
+
+        // A space from a newer app goes by time instead of losing the groups.
+        assertEquals(
+            listOf(OrganizerFillGroup("A", emptyList(), OrganizerGroupSpace.ByTime)),
+            parseFillGroups("""[{"name":"A","space":9,"items":[]}]"""),
+        )
 
         val organizer = organizerRow().copy(fillGroups = "not json").toOrganizer()
         assertNotNull(organizer)

@@ -10,7 +10,9 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -152,13 +154,19 @@ internal fun parseCompartments(json: String?): List<OrganizerCompartment>? {
 
 /**
  * Filling groups as the JSON Postgres stores: an array of
- * `{"name":string,"items":[{"medication_id":uuid,"compartment":int}]}`.
+ * `{"name":string,"space":int|"time","items":[{"medication_id":uuid,"compartment":int}]}`.
+ * `space` is left out while it was never chosen.
  */
 internal fun formatFillGroups(groups: List<OrganizerFillGroup>): String =
     JsonArray(
         groups.map { group ->
             buildJsonObject {
                 put("name", group.name)
+                when (val space = group.space) {
+                    null -> Unit
+                    OrganizerGroupSpace.ByTime -> put("space", SPACE_BY_TIME)
+                    is OrganizerGroupSpace.Compartment -> put("space", space.index)
+                }
                 put(
                     "items",
                     JsonArray(
@@ -196,7 +204,19 @@ internal fun parseFillGroups(json: String?): List<OrganizerFillGroup>? {
                     ?.takeIf { !it.isString }?.intOrNull ?: return null
                 OrganizerFillItem(MedicationId(medicationId), compartment)
             },
+            space = parseSpace(group["space"] as? JsonPrimitive),
         )
     }
     return groups.takeIf { OrganizerGrouping.isValid(it) }
+}
+
+private const val SPACE_BY_TIME = "time"
+
+/** A group's space. One this app cannot read goes by time, the safe choice. */
+private fun parseSpace(value: JsonPrimitive?): OrganizerGroupSpace? = when {
+    value == null || value is JsonNull -> null
+    value.isString -> OrganizerGroupSpace.ByTime
+    else -> value.intOrNull?.takeIf { it in 0 until OrganizerRules.MAX_COMPARTMENTS }
+        ?.let(OrganizerGroupSpace::Compartment)
+        ?: OrganizerGroupSpace.ByTime
 }

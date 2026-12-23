@@ -1,5 +1,7 @@
 package io.github.lgpy.familycare.feature.medications.organizer
 
+import android.content.Context
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
@@ -31,8 +33,12 @@ fun hasFractionalPart(quantity: BigDecimal): Boolean =
 
 /** The localized default name of compartment [index] out of [count]. */
 @Composable
-fun defaultCompartmentName(count: Int, index: Int): String {
-    val res = when (count) {
+fun defaultCompartmentName(count: Int, index: Int): String =
+    stringResource(defaultCompartmentNameRes(count, index))
+
+@StringRes
+private fun defaultCompartmentNameRes(count: Int, index: Int): Int =
+    when (count) {
         1 -> R.string.organizer_default_every_day
         2 -> if (index == 0) R.string.organizer_default_morning else R.string.organizer_default_evening
         3 -> when (index) {
@@ -48,8 +54,12 @@ fun defaultCompartmentName(count: Int, index: Int): String {
         }
         else -> R.string.organizer_default_every_day
     }
-    return stringResource(res)
-}
+
+/** The names on screen of all [compartments], outside of Compose. */
+fun compartmentNames(context: Context, compartments: List<OrganizerCompartment>): List<String> =
+    compartments.mapIndexed { index, compartment ->
+        compartment.label ?: context.getString(defaultCompartmentNameRes(compartments.size, index))
+    }
 
 /** The name of compartment [index]: the user's label, or the localized default by position. */
 @Composable

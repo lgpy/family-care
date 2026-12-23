@@ -17,10 +17,12 @@ class OrganizerGroupingTest {
     private val met = MedicationId("met")
     private val new = MedicationId("new")
 
+    private val names = listOf("Fast", "Breakfast", "Dinner")
+
     private fun item(id: MedicationId, compartment: Int) = OrganizerFillItem(id, compartment)
 
     private fun arrange(available: List<OrganizerFillItem>, vararg groups: OrganizerFillGroup) =
-        OrganizerGrouping.arrange(available, groups.toList(), compartmentCount = 3)
+        OrganizerGrouping.arrange(available, groups.toList(), names)
             .map { it.name to it.items }
 
     @Test
@@ -28,7 +30,7 @@ class OrganizerGroupingTest {
         val result = OrganizerGrouping.arrange(
             available = listOf(item(met, 0), item(met, 2)),
             groups = null,
-            compartmentCount = 3,
+            compartmentNames = names,
         )
 
         assertEquals(listOf(null, null, null), result.map { it.name })
@@ -66,15 +68,82 @@ class OrganizerGroupingTest {
     }
 
     @Test
-    fun `a medicine whose time changed stays in its group, and anything else goes last`() {
+    fun `a medicine whose time changed stays in its by-time group, and anything else gets its own`() {
         assertEquals(
-            listOf("A" to listOf(item(lev, 1)), "B" to listOf(item(new, 2))),
+            listOf("A" to listOf(item(lev, 1)), "B" to emptyList(), null to listOf(item(new, 2))),
             arrange(
                 listOf(item(lev, 1), item(new, 2)),
                 OrganizerFillGroup("A", listOf(item(lev, 0))),
                 OrganizerFillGroup("B", emptyList()),
             ),
         )
+    }
+
+    @Test
+    fun `a group's space is the chosen one, else the compartment it is named after`() {
+        fun space(name: String, space: OrganizerGroupSpace? = null) =
+            OrganizerGrouping.spaceOf(OrganizerFillGroup(name, emptyList(), space), names)
+
+        assertEquals(0, space(" fast "))
+        assertEquals(null, space("Jejum"))
+        assertEquals(null, space("Fast", OrganizerGroupSpace.ByTime))
+        assertEquals(2, space("Fast", OrganizerGroupSpace.Compartment(2)))
+        assertEquals(null, space("Fast", OrganizerGroupSpace.Compartment(3)))
+    }
+
+    @Test
+    fun `a new medicine never lands in a group with another space`() {
+        val groups = OrganizerGrouping.arrange(
+            available = listOf(item(lev, 1), item(new, 1), item(met, 2)),
+            groups = listOf(
+                OrganizerFillGroup("Fast", listOf(item(lev, 1))),
+                OrganizerFillGroup("Dinner", listOf(item(met, 2))),
+            ),
+            compartmentNames = names,
+        )
+
+        assertEquals(listOf(listOf(item(lev, 1)), listOf(item(met, 2)), listOf(item(new, 1))), groups.map { it.items })
+        assertEquals(listOf(0, 2, 1), groups.map { it.space })
+    }
+
+    @Test
+    fun `moving a medicine to a group moves it in the box and nowhere else`() {
+        fun source(id: MedicationId) = OrganizerSource(
+            Fixtures.medication(id = id, name = id.value),
+            listOf(
+                Regimen(
+                    id = RegimenId("reg-${id.value}"),
+                    medicationId = id,
+                    scheduleType = ScheduleType.DAILY,
+                    startDate = LocalDate.of(2026, 12, 1),
+                    timeZone = Fixtures.zone,
+                    times = listOf(DoseTime(LocalTime.of(8, 0), BigDecimal.ONE)),
+                ),
+            ),
+        )
+        val plan = OrganizerPlanning.fillPlan(
+            organizer = PillOrganizer(
+                patientId = Fixtures.patientId,
+                days = 4,
+                compartments = listOf(5 to "Fast", 7 to "Breakfast", 17 to "Dinner")
+                    .map { (hour, label) -> OrganizerCompartment(LocalTime.of(hour, 0), label) },
+                fillGroups = listOf(
+                    OrganizerFillGroup("Fast", listOf(item(lev, 1))),
+                    OrganizerFillGroup("Breakfast", listOf(item(met, 1))),
+                ),
+            ),
+            sources = listOf(source(lev), source(met)),
+            from = from,
+            now = Instant.parse("2026-12-20T12:00:00Z"),
+        )
+
+        fun names(compartment: Int) = plan.cell(from, compartment)?.entries.orEmpty().map { it.medication.id }
+        assertEquals(listOf(lev), names(0))
+        assertEquals(listOf(met), names(1))
+        assertEquals(8, plan.cells.size)
+        val sections = OrganizerGrouping.sections(plan)
+        assertEquals(listOf("Fast", "Breakfast"), sections.map { it.name })
+        assertEquals(listOf(listOf(0), listOf(1)), sections.map { it.rows.single().plan.compartments })
     }
 
     @Test

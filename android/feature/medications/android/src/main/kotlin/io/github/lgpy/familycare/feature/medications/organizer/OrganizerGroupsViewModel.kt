@@ -13,6 +13,7 @@ import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepositor
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
@@ -53,6 +54,8 @@ class OrganizerGroupsViewModel(
     medicationRepository: MedicationRepository,
     patientRepository: PatientRepository,
     careCircleRepository: CareCircleRepository,
+    private val compartmentNames: (List<OrganizerCompartment>) -> List<String> =
+        { compartments -> compartments.map { it.label.orEmpty() } },
     private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
@@ -112,12 +115,13 @@ class OrganizerGroupsViewModel(
             }
             .associateBy { it.item }
         return OrganizerGrouping
-            .arrange(items.keys.toList(), organizer.fillGroups, organizer.compartments.size)
+            .arrange(items.keys.toList(), organizer.fillGroups, compartmentNames(organizer.compartments))
             .mapIndexed { index, group ->
                 DraftFillGroup(
                     id = index,
                     name = group.name,
                     compartmentIndex = group.compartmentIndex,
+                    space = group.space,
                     items = group.items.map(items::getValue),
                 )
             }
@@ -130,15 +134,15 @@ class OrganizerGroupsViewModel(
         local.update { it.copy(groups = groups, error = null) }
     }
 
-    /** Renames the group [id]; a blank name is ignored. */
-    fun renameGroup(id: Int, name: String) {
+    /** Names the group [id] and sets where its pills go, null for by time; a blank name is ignored. */
+    fun editGroup(id: Int, name: String, space: Int?) {
         val trimmed = name.trim().take(OrganizerGrouping.MAX_NAME_LENGTH)
         if (trimmed.isEmpty()) return
-        setGroups(uiState.value.groups.map { if (it.id == id) it.copy(name = trimmed) else it })
+        setGroups(uiState.value.groups.map { if (it.id == id) it.copy(name = trimmed, space = space) else it })
     }
 
-    /** Adds an empty group at the end; a blank name is ignored. */
-    fun addGroup(name: String) {
+    /** Adds an empty group at the end, see [editGroup]; a blank name is ignored. */
+    fun addGroup(name: String, space: Int?) {
         val trimmed = name.trim().take(OrganizerGrouping.MAX_NAME_LENGTH)
         val state = uiState.value
         if (trimmed.isEmpty() || !state.canAddGroup) return
@@ -148,6 +152,7 @@ class OrganizerGroupsViewModel(
                 id = id,
                 name = trimmed,
                 compartmentIndex = null,
+                space = space,
                 items = emptyList(),
             ),
         )
@@ -157,10 +162,10 @@ class OrganizerGroupsViewModel(
     fun removeGroup(id: Int) = setGroups(uiState.value.groups.deleteGroup(id))
 
     /**
-     * Saves the draft. [compartmentNames] are the names on screen, by index:
+     * Saves the draft. [names] are the names on screen, by index:
      * default groups are stored under them, so they keep that name.
      */
-    fun save(compartmentNames: List<String>) {
+    fun save(names: List<String>) {
         val state = uiState.value
         if (!state.canWrite || state.saving) return
         if (!state.changed) {
@@ -169,8 +174,9 @@ class OrganizerGroupsViewModel(
         }
         val groups = state.groups.map { group ->
             OrganizerFillGroup(
-                name = group.name ?: group.compartmentIndex?.let(compartmentNames::getOrNull).orEmpty(),
+                name = group.name ?: group.compartmentIndex?.let(names::getOrNull).orEmpty(),
                 items = group.items.map { it.item },
+                space = group.space?.let(OrganizerGroupSpace::Compartment) ?: OrganizerGroupSpace.ByTime,
             )
         }
         local.update { it.copy(saving = true, error = null) }
