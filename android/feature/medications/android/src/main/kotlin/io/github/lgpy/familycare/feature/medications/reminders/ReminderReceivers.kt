@@ -4,11 +4,13 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
+import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
-import io.github.lgpy.familycare.feature.medications.domain.DoseLogRules
+import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
+import io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -52,7 +54,7 @@ class DoseReminderReceiver : BroadcastReceiver() {
 
                 // Re-check the dose log; when it cannot be read in time the
                 // reminder is posted anyway.
-                val confirmed: Boolean? = if (koin == null) {
+                val openSlots: List<DoseSlot>? = if (koin == null) {
                     null
                 } else {
                     withTimeoutOrNull(DOSE_LOG_TIMEOUT_MILLIS) {
@@ -62,13 +64,12 @@ class DoseReminderReceiver : BroadcastReceiver() {
                                 from = group.scheduledLocal.toLocalDate(),
                                 to = group.scheduledLocal.toLocalDate(),
                             ).first()
-                            group.slots.any { slot ->
-                                DoseLogRules.effectiveEntries(slot.slotId, entries).isNotEmpty()
-                            }
+                            ReminderPlanning.openSlots(group.slots, entries)
                         }.getOrNull()
                     }
                 }
-                if (!ReminderDecisions.shouldPost(auth, confirmed)) return@launch
+                if (!ReminderDecisions.shouldPost(auth, openSlots?.isEmpty())) return@launch
+                val openGroup = if (openSlots == null) group else group.copy(slots = openSlots)
 
                 // The notification's large icon is a picture of this group's
                 // pills (D33): load the looks here, on Dispatchers.IO, so the
@@ -82,14 +83,14 @@ class DoseReminderReceiver : BroadcastReceiver() {
                                 .activeMedications
                                 .first()
                                 .associateBy { it.medication.id.value }
-                            group.slots.map { slot ->
+                            openGroup.slots.map { slot ->
                                 medications[slot.medicationId.value]?.medication?.pillLook
                             }
                         }.getOrNull()
                     }.orEmpty()
                 }
 
-                ReminderNotifications.post(appContext, group, patientName, store, pillLooks)
+                ReminderNotifications.post(appContext, openGroup, patientName, store, pillLooks)
             } catch (_: Exception) {
                 // A receiver must not crash the process; the next reschedule
                 // remains the safety net.
@@ -104,18 +105,28 @@ class DoseReminderReceiver : BroadcastReceiver() {
 private const val DOSE_LOG_TIMEOUT_MILLIS = 2_000L
 
 /**
+ * "Given" on a missed-dose alert waits this long for a sync, then uses local
+ * data. With the wait for the session it must stay under the 10 seconds a
+ * notification button has.
+ */
+private const val GIVE_SYNC_TIMEOUT_MILLIS = 3_000L
+
+/**
  * "Given ✓" and "Snooze 15 min" from the notification, without opening the app
  * (docs/ux/screens.md §2).
  *
- * **Given**: if any slot of the group already has an effective entry (someone
- * else confirmed it, possibly through sync), the notification is cancelled and
- * nothing is written — a second entry would read as a double dose. Otherwise the
- * whole group is confirmed in one [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
+ * **Given** confirms only the slots with no effective entry: a second entry for
+ * one that someone else confirmed (possibly through sync) would read as a double
+ * dose. With none left the notification is cancelled and nothing is written.
+ * Otherwise the open slots are confirmed in one [io.github.lgpy.familycare.feature.medications.data.DoseLogRepository.confirm]
  * call, one entry per medication, and the notification is cleared **only if
  * that write succeeded** — a failed write leaves it showing.
  *
  * **Snooze**: local only. It schedules a one-off alarm-clock alarm 15 minutes
  * later and clears the current notification.
+ *
+ * A missed-dose alert (D37) uses the same two actions. Its "Given" syncs first:
+ * the alert is about a dose someone else may have recorded in the meantime.
  */
 class DoseActionReceiver : BroadcastReceiver() {
 
@@ -132,8 +143,14 @@ class DoseActionReceiver : BroadcastReceiver() {
             try {
                 val koin = GlobalContext.getOrNull()
                 val store = ScheduledRemindersStore(appContext)
+                val notice = ReminderContract.noticeFrom(intent)
                 val id = io.github.lgpy.familycare.feature.medications.domain.ReminderIds
                     .requestCode(group.patientId, group.slots.minOf { it.instant })
+                fun cancelNotification() = if (notice == null) {
+                    ReminderNotifications.cancel(appContext, id, store)
+                } else {
+                    MissedDoseNotifications.cancel(appContext, notice.id, store)
+                }
 
                 when (action) {
                     ReminderContract.ACTION_GIVE -> {
@@ -145,22 +162,24 @@ class DoseActionReceiver : BroadcastReceiver() {
                             // A cold process may still be loading the session
                             // the write needs: wait for it (bounded).
                             ReminderDecisions.resolveAuth(koin.get<AuthRepository>().state)
+                            if (notice != null) {
+                                koin.get<SyncService>().refresh(GIVE_SYNC_TIMEOUT_MILLIS)
+                            }
                             val doseLog = koin.get<DoseLogRepository>()
                             val entries = doseLog.observeEntries(
                                 regimenIds = group.slots.map { it.regimenId },
                                 from = group.scheduledLocal.toLocalDate(),
                                 to = group.scheduledLocal.toLocalDate(),
                             ).first()
-                            val alreadyGiven = group.slots.any { slot ->
-                                DoseLogRules.effectiveEntries(slot.slotId, entries).isNotEmpty()
-                            }
+                            val open = ReminderPlanning.openSlots(group.slots, entries)
+                            val alreadyGiven = open.isEmpty()
                             val write = if (alreadyGiven) {
                                 null
                             } else {
-                                doseLog.confirm(group = group, givenBy = GivenBy.Me)
+                                doseLog.confirm(group = group.copy(slots = open), givenBy = GivenBy.Me)
                             }
                             if (ReminderDecisions.shouldCancelAfterGive(alreadyGiven, write)) {
-                                ReminderNotifications.cancel(appContext, id, store)
+                                cancelNotification()
                             }
                         }
                     }
@@ -169,8 +188,13 @@ class DoseActionReceiver : BroadcastReceiver() {
                         // Without the scheduler no snooze alarm exists, so the
                         // notification must stay rather than vanish.
                         if (koin != null) {
-                            koin.get<DoseReminderScheduler>().snooze(group, patientName)
-                            ReminderNotifications.cancel(appContext, id, store)
+                            val scheduler = koin.get<DoseReminderScheduler>()
+                            if (notice == null) {
+                                scheduler.snooze(group, patientName)
+                            } else {
+                                scheduler.snoozeAlert(notice)
+                            }
+                            cancelNotification()
                         }
                     }
                 }

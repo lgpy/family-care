@@ -8,7 +8,9 @@ import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
  * Who should be reminded on **this** phone (docs/domain/care-circle.md
  * "Reminder routing", D7/D11).
  *
- * This decides which local alarms to schedule. Nothing escalates yet (D37).
+ * This decides which local alarms to schedule: the reminder itself
+ * ([shouldRemindOnThisDevice]) and the later missed-dose alert
+ * ([shouldAlertOnThisDevice], D37).
  * A medication may override the patient's policy and primary caregiver, so the
  * *effective* values are computed first: the medication's override when set,
  * otherwise the patient's setting.
@@ -70,6 +72,22 @@ object ReminderRouting {
             ReminderPolicy.ROTA -> false
         }
     }
+
+    /**
+     * Whether this phone checks for a missed dose of [medication] after the
+     * escalation delay (D37): owners and caregivers other than the effective
+     * primary, under [ReminderPolicy.PRIMARY_WITH_ESCALATION] only. With no
+     * primary (D24) every caregiver is alerted, because nobody was reminded.
+     */
+    fun shouldAlertOnThisDevice(
+        patient: Patient,
+        medication: Medication,
+        myUserId: String?,
+        myRole: MemberRole?,
+    ): Boolean = myUserId != null &&
+        myRole.canBeReminded &&
+        effectivePolicy(patient, medication) == ReminderPolicy.PRIMARY_WITH_ESCALATION &&
+        effectivePrimaryCaregiverId(patient, medication) != myUserId
 
     /** Owners and caregivers can act; viewers are read-only and never reminded. */
     private val MemberRole?.canBeReminded: Boolean

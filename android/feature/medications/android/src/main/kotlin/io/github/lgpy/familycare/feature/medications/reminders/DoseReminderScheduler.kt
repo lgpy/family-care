@@ -18,6 +18,7 @@ import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
+import io.github.lgpy.familycare.feature.medications.domain.MissedDoseAlert
 import io.github.lgpy.familycare.feature.medications.domain.ReminderGroup
 import io.github.lgpy.familycare.feature.medications.domain.ReminderIds
 import io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
@@ -43,7 +44,10 @@ import kotlinx.coroutines.flow.first
  * 4. cancels notifications whose group is gone (confirmed by sync or removed).
  *    A group whose time has passed stays while it is still open: not confirmed
  *    and not yet missed (`ReminderPlanning.openGroups`);
- * 5. records the next alarm time for the health check.
+ * 5. records the next alarm time for the health check;
+ * 6. does the same for the missed-dose checks of doses someone else is reminded
+ *    of (D37, [MissedDoseChecker]). They are alarm-clock alarms too: that is what
+ *    ends Doze early enough for the check to reach the network.
  *
  * **Signed out, or no circle/role**: the plan is null and everything is
  * cancelled. A receiver must never crash in that state. A session that is still
@@ -127,7 +131,43 @@ class DoseReminderScheduler(
             myUserId = auth.userId,
             myRole = role,
         )
-        return PlanRead.Ready(planned, open)
+        val alerts = ReminderPlanning.missedDoseAlerts(
+            now = now(),
+            sources = sources,
+            patients = patients,
+            entries = entries,
+            myUserId = auth.userId,
+            myRole = role,
+        )
+        return PlanRead.Ready(planned, open, alerts)
+    }
+
+    /**
+     * The missed-dose alerts whose time has come and whose dose is unconfirmed
+     * in the local data; empty when signed out, null when it cannot be read.
+     */
+    internal suspend fun dueAlerts(): List<MissedDoseNotice>? =
+        when (val read = ReminderDecisions.guardedRead { readPlan() }) {
+            PlanRead.Unavailable -> null
+            PlanRead.NoPlan -> emptyList()
+            is PlanRead.Ready -> read.alerts.filter { !it.alertAt.isAfter(now()) }.notices()
+        }
+
+    private suspend fun List<MissedDoseAlert>.notices(): List<MissedDoseNotice> {
+        if (isEmpty()) return emptyList()
+        val patients = runCatching {
+            patientRepository.patients.first().associate { it.id to it.displayName }
+        }.getOrDefault(emptyMap())
+        val members = runCatching {
+            careCircleRepository.members.first().associate { it.userId to it.displayName }
+        }.getOrDefault(emptyMap())
+        return map { alert ->
+            MissedDoseNotice(
+                group = TimeSlotGroup(alert.group.patientId, alert.group.scheduledLocal, alert.group.slots),
+                patientName = patients[alert.group.patientId].orEmpty(),
+                primaryName = alert.primaryCaregiverId?.let(members::get)?.takeIf { it.isNotBlank() },
+            )
+        }
     }
 
     /**
@@ -169,8 +209,51 @@ class DoseReminderScheduler(
         }
         store.replaceScheduled(plannedIds + (previous - alarmsToCancel))
         store.setNextAlarmAt(planned.firstOrNull()?.instant?.toEpochMilli())
+        rescheduleAlerts(ready.alerts)
         scheduleDailySafety()
     }
+
+    /**
+     * One alarm per missed-dose check. A check whose time passed without running
+     * (the phone was off) runs now; one that already ran does not repeat.
+     */
+    private suspend fun rescheduleAlerts(alerts: List<MissedDoseAlert>) {
+        val notices = alerts.notices()
+        val current = notices.map { it.id }.toSet()
+        (store.scheduledAlerts() - current).forEach { cancelAlertAlarm(it) }
+        (store.postedAlerts() - current).forEach {
+            MissedDoseNotifications.cancel(applicationContext, it, store)
+        }
+        val handled = store.handledAlerts()
+        val scheduled = alerts.zip(notices).filter { (_, notice) -> notice.id !in handled }
+        scheduled.forEach { (alert, notice) ->
+            scheduleAlert(notice, maxOf(alert.alertAt, now()), notice.id, again = false)
+        }
+        store.replaceScheduledAlerts(scheduled.map { (_, notice) -> notice.id }.toSet(), current)
+    }
+
+    /** Checks [notice] again in [SNOOZE_MINUTES] ("Snooze 15 min" on the alert). */
+    internal fun snoozeAlert(notice: MissedDoseNotice) {
+        val at = now().plusSeconds(SNOOZE_MINUTES * 60L)
+        scheduleAlert(notice, at, snoozeRequestCode(notice.id, at), again = true)
+    }
+
+    private fun scheduleAlert(notice: MissedDoseNotice, at: Instant, requestCode: Int, again: Boolean) {
+        schedule(
+            requestCode = requestCode,
+            triggerAtMillis = at.toEpochMilli(),
+            intent = ReminderContract.putNotice(alertAlarmIntent(requestCode), notice)
+                .putExtra(ReminderContract.EXTRA_AGAIN, again),
+        )
+    }
+
+    private fun alertAlarmIntent(requestCode: Int): Intent =
+        Intent(applicationContext, MissedDoseReceiver::class.java)
+            .setAction(ReminderContract.ACTION_ALERT)
+            .setData(Uri.parse("familycare://missed-dose/$requestCode"))
+
+    private fun cancelAlertAlarm(requestCode: Int) =
+        cancelBroadcast(alertAlarmIntent(requestCode), requestCode)
 
     /** Schedules a one-off reminder [minutes] after [now] (local snooze, D26). */
     fun snooze(group: TimeSlotGroup, patientName: String, minutes: Long = SNOOZE_MINUTES) {
@@ -192,6 +275,9 @@ class DoseReminderScheduler(
         store.posted().forEach { cancelNotification(it) }
         store.replaceScheduled(emptySet())
         store.setNextAlarmAt(null)
+        store.scheduledAlerts().forEach { cancelAlertAlarm(it) }
+        store.postedAlerts().forEach { MissedDoseNotifications.cancel(applicationContext, it, store) }
+        store.replaceScheduledAlerts(emptySet(), emptySet())
     }
 
     private fun scheduleGroup(group: ReminderGroup, patientName: String) {
@@ -262,6 +348,10 @@ class DoseReminderScheduler(
         val intent = Intent(applicationContext, DoseReminderReceiver::class.java)
             .setAction(ReminderContract.ACTION_REMIND)
             .setData(Uri.parse("familycare://dose-reminder/$requestCode"))
+        cancelBroadcast(intent, requestCode)
+    }
+
+    private fun cancelBroadcast(intent: Intent, requestCode: Int) {
         val operation = PendingIntent.getBroadcast(
             applicationContext,
             requestCode,
@@ -300,8 +390,9 @@ class DoseReminderScheduler(
         )
     }
 
-    /** Creates the D26 channel once; re-creating it does not change user settings. */
+    /** Creates the D26 and D37 channels; re-creating them does not change user settings. */
     fun ensureChannel() {
+        MissedDoseNotifications.ensureChannel(applicationContext)
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             ReminderContract.CHANNEL_ID,

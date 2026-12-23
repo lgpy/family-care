@@ -259,6 +259,8 @@ class FakeSyncService(
         acknowledgedRejections += 1
         stateFlow.value = stateFlow.value.copy(rejectedUpload = null)
     }
+
+    override suspend fun refresh(timeoutMillis: Long): Boolean = stateFlow.value.connected
 }
 
 class FakeAuthRepository : AuthRepository {

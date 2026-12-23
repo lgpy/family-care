@@ -3,6 +3,11 @@ package io.github.lgpy.familycare.core.data.sync
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * The part of the sync layer the lifecycle logic drives. Kept as an interface so
@@ -47,14 +52,33 @@ internal class SyncLifecycle(
 ) {
 
     /** The user this process has connected for; null when not connected. */
-    private var connectedUserId: String? = null
+    private val connectedUser = MutableStateFlow<String?>(null)
+    private var connectedUserId: String? by connectedUser::value
 
-    suspend fun onAuthState(state: AuthState) {
+    /** A session change and a [reconnect] never interleave. */
+    private val mutex = Mutex()
+
+    suspend fun onAuthState(state: AuthState) = mutex.withLock {
         when (state) {
             AuthState.Loading -> Unit
             AuthState.SignedOut -> clearUnlessClean()
             is AuthState.SignedIn -> signIn(state.userId)
         }
+    }
+
+    /** Suspends until the session follower has connected someone. */
+    suspend fun awaitConnected() {
+        connectedUser.filterNotNull().first()
+    }
+
+    /**
+     * Drops the current connection and opens a new one for the same user, which
+     * makes the server send its latest state. Does nothing when nobody is
+     * connected: only [onAuthState] may decide whose data is synced.
+     */
+    suspend fun reconnect() = mutex.withLock {
+        connectedUserId?.let { session.connect(it) }
+        Unit
     }
 
     private suspend fun signIn(userId: String) {

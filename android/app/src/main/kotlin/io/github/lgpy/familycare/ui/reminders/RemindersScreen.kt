@@ -188,10 +188,10 @@ fun RemindersScreen(
                 ok = current.alarmsInSync,
             ) { refresh(reschedule = true) }
             CheckRow(
-                statusOn = stringResource(R.string.reminders_check_push_on),
-                statusOff = stringResource(R.string.reminders_check_push_off),
-                ok = current.pushRegistered,
-            )
+                statusOn = stringResource(R.string.reminders_check_missed_on),
+                statusOff = stringResource(R.string.reminders_check_missed_off),
+                ok = current.missedDoseAlertsOn,
+            ) { openNotificationSettings(context) }
             Text(
                 text = current.nextAlarmAt?.let { nextAlarmText(context, it) }
                     ?: stringResource(R.string.reminders_no_next_alarm),

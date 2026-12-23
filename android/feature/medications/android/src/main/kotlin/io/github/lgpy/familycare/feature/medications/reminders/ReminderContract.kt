@@ -25,6 +25,15 @@ object ReminderContract {
     /** Fired by the alarm scheduled for one time-slot group. */
     const val ACTION_REMIND = "io.github.lgpy.familycare.action.DOSE_REMIND"
 
+    /** The channel of the missed-dose alerts (D37). */
+    const val ALERT_CHANNEL_ID: String = "missed_dose_alerts"
+
+    /** Fired by the missed-dose alarm, after the escalation delay (D37). */
+    const val ACTION_ALERT = "io.github.lgpy.familycare.action.DOSE_ALERT"
+
+    /** Fired by "Check again" on a "couldn't check" alert. */
+    const val ACTION_CHECK_AGAIN = "io.github.lgpy.familycare.action.DOSE_CHECK_AGAIN"
+
     /** Fired by "Given ✓" on the notification. */
     const val ACTION_GIVE = "io.github.lgpy.familycare.action.DOSE_GIVE"
 
@@ -39,6 +48,13 @@ object ReminderContract {
     const val EXTRA_SCHEDULED_LOCAL = "scheduledLocal"
     const val EXTRA_INSTANT = "instant"
     const val EXTRA_SLOTS = "slots"
+
+    /** Marks an action as coming from a missed-dose alert, not a reminder. */
+    const val EXTRA_ALERT = "alert"
+    const val EXTRA_PRIMARY_NAME = "primaryName"
+
+    /** A snoozed alert: shown again although it was handled before. */
+    const val EXTRA_AGAIN = "again"
 
     /**
      * Extra the app shell reads to open a screen from a notification: the
@@ -97,6 +113,22 @@ object ReminderContract {
             patientId = PatientId(patientId),
             scheduledLocal = groupLocal,
             slots = slots,
+        )
+    }
+
+    /** Encodes a missed-dose alert: the group plus who was reminded. */
+    internal fun putNotice(intent: android.content.Intent, notice: MissedDoseNotice): android.content.Intent =
+        putGroup(intent, notice.group, notice.patientName)
+            .putExtra(EXTRA_ALERT, true)
+            .putExtra(EXTRA_PRIMARY_NAME, notice.primaryName)
+
+    /** The missed-dose alert [intent] carries, or null when it is not one. */
+    internal fun noticeFrom(intent: android.content.Intent): MissedDoseNotice? {
+        if (!intent.getBooleanExtra(EXTRA_ALERT, false)) return null
+        return MissedDoseNotice(
+            group = groupFrom(intent) ?: return null,
+            patientName = patientNameFrom(intent).orEmpty(),
+            primaryName = intent.getStringExtra(EXTRA_PRIMARY_NAME),
         )
     }
 

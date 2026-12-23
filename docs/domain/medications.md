@@ -55,7 +55,7 @@ Rules:
 |---|---|
 | upcoming | before scheduled time |
 | due | scheduled time passed, within escalation delay |
-| overdue | past escalation delay, not confirmed (will trigger escalation if the policy says so; not built yet, D37) |
+| overdue | past escalation delay, not confirmed (the other caregivers' phones alert them if the policy says so, D37) |
 | missed | past missed window, not confirmed |
 | taken / skipped | log entry exists |
 

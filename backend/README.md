@@ -218,10 +218,8 @@ server push pieces built in M4 were removed by
 `meds.escalations`, `meds.effective_reminder`, the Vault/pg_net webhook
 helpers, the `dose-confirmed` trigger and the five-minute cron job.
 
-There is no server push today. Under `primary_with_escalation` only the primary
-caregiver is reminded first; if they miss a dose, nobody else is alerted yet. A
-check by the other phones is planned, not built. Choosing `all_caregivers`
-reminds every caregiver today.
+There is no server push. Under `primary_with_escalation` the other caregivers'
+phones check for themselves after the escalation delay (D37).
 
 If an older deployment left Vault secrets `escalate_url`,
 `dose_confirmed_url`, `stock_low_url`, `appointment_changed_url` or

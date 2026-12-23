@@ -36,8 +36,10 @@ enter your server details and sign in.
 
 ## Before you rely on it
 
-- If one caregiver is reminded first and misses the dose, **the others are not
-  alerted yet**. To be safe, choose to remind every caregiver.
+- If one caregiver is reminded first and misses the dose, the other caregivers'
+  phones check and alert them. **This is newer than v0.11.0**; until your version
+  has it, choose to remind every caregiver. A phone that is offline can only say
+  that it couldn't check.
 - Data is encrypted on the phone and in transit, but **not end-to-end encrypted**:
   whoever runs the server can read it.
 - You are responsible for backups of your server.

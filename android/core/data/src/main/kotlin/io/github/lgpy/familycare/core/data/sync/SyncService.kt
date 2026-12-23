@@ -10,17 +10,21 @@ import io.github.lgpy.familycare.core.domain.sync.RejectedUpload
 import io.github.lgpy.familycare.core.domain.sync.SyncState
 import io.ktor.client.HttpClient
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.time.Clock
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * The sync layer as the rest of the app sees it: connection state and one call
@@ -43,6 +47,16 @@ interface SyncService {
      * and does not come back. A later refusal is a new event and shows again.
      */
     fun acknowledgeRejectedUpload()
+
+    /**
+     * Syncs now and reports whether a complete sync finished within
+     * [timeoutMillis] (D37). False means the local data may be out of date:
+     * offline, server unreachable, or signed out.
+     *
+     * The connection is reopened rather than trusted: after the phone has slept,
+     * an old one can look connected without receiving anything.
+     */
+    suspend fun refresh(timeoutMillis: Long): Boolean
 }
 
 /**
@@ -90,6 +104,21 @@ internal class PowerSyncSyncService(
 
     override fun acknowledgeRejectedUpload() {
         rejections.acknowledge()
+    }
+
+    override suspend fun refresh(timeoutMillis: Long): Boolean {
+        // The stored sync time has whole seconds.
+        val since = Clock.System.now().epochSeconds
+        return withTimeoutOrNull(timeoutMillis) {
+            lifecycle.awaitConnected()
+            // In the service's scope: a timeout must not cancel a reconnect
+            // halfway and leave the app disconnected.
+            scope.async { runCatching { lifecycle.reconnect() }.isSuccess }.await() &&
+                database.currentStatus.asFlow()
+                    .onStart { emit(database.currentStatus) }
+                    .first { (it.lastSyncedAt?.epochSeconds ?: 0L) >= since }
+                    .let { true }
+        } ?: false
     }
 
     /**

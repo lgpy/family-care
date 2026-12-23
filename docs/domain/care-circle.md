@@ -52,7 +52,7 @@ Reminder policy is a per-patient setting (D7, D11), optionally overridden per me
 
 | Policy | Behaviour | Used for |
 |---|---|---|
-| `primary_with_escalation` | Primary caregiver is reminded. Alerting the others after the escalation delay is planned but not built (D37). | Grandparents (primary = chosen caregiver); caregivers who are also patients (primary = themselves — "self-managed", D11) |
+| `primary_with_escalation` | Primary caregiver is reminded. After the escalation delay the others' phones sync and alert them if it is still unconfirmed (D37). | Grandparents (primary = chosen caregiver); caregivers who are also patients (primary = themselves — "self-managed", D11) |
 | `all_caregivers` | Every caregiver is reminded. First confirmation wins; other notifications are cleared. | Available, not used by default |
 | `primary_only` | Only the primary caregiver is reminded; nothing escalates. | A self-managed patient in a shared family circle, so the rest of the family is not pinged |
 | `rota` | Who is on duty depends on day/time. | Not built |

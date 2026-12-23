@@ -28,8 +28,9 @@ enum class ReminderProblem {
  * @param scheduledCount Alarm request codes in the local index.
  * @param plannedCount Groups the plan wants right now.
  * @param nextAlarmAt The earliest alarm the last pass wrote.
- * @param pushRegistered Always false since server push was removed (D37); the
- *   Reminders screen still shows it as "not registered".
+ * @param missedDoseAlertsOn Whether missed-dose alerts (D37) can be shown.
+ *   Reported on the Reminders screen; it does not affect this phone's own
+ *   reminders, so it is not part of [isHealthy].
  */
 data class ReminderHealth(
     val notificationsAllowed: Boolean,
@@ -39,13 +40,13 @@ data class ReminderHealth(
     val scheduledCount: Int,
     val plannedCount: Int,
     val nextAlarmAt: Instant?,
-    val pushRegistered: Boolean = false,
+    val missedDoseAlertsOn: Boolean = true,
 ) {
 
     /** Whether the phone should reliably remind as planned. */
     val alarmsInSync: Boolean get() = scheduledCount == plannedCount
 
-    /** Local reliability only; [pushRegistered] is reported but never blocks. */
+    /** Local reliability only; [missedDoseAlertsOn] is reported but never blocks. */
     val isHealthy: Boolean
         get() = notificationsAllowed &&
             channelEnabled &&
@@ -79,16 +80,17 @@ class ReminderHealthChecker(
 
     suspend fun check(): ReminderHealth {
         val notifications = NotificationManagerCompat.from(applicationContext)
-        val channel = applicationContext
-            .getSystemService(NotificationManager::class.java)
-            .getNotificationChannel(ReminderContract.CHANNEL_ID)
+        val manager = applicationContext.getSystemService(NotificationManager::class.java)
+        // A missing channel is not a problem: the next reschedule creates it.
+        fun channelOn(id: String) = manager.getNotificationChannel(id)?.importance !=
+            NotificationManager.IMPORTANCE_NONE
         val plan = runCatching { scheduler.currentPlan() }.getOrNull()
 
         return ReminderHealth(
             notificationsAllowed = notifications.areNotificationsEnabled(),
-            // A missing channel is not a problem: the next reschedule creates it.
-            channelEnabled = channel == null ||
-                channel.importance != NotificationManager.IMPORTANCE_NONE,
+            channelEnabled = channelOn(ReminderContract.CHANNEL_ID),
+            missedDoseAlertsOn = notifications.areNotificationsEnabled() &&
+                channelOn(ReminderContract.ALERT_CHANNEL_ID),
             exactAlarmsAllowed = runCatching {
                 applicationContext
                     .getSystemService(AlarmManager::class.java)

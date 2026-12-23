@@ -97,8 +97,8 @@
     <string name="patient_policy_helper">Quem é lembrado quando é hora de uma toma.</string>
     <string name="patient_primary_label">Cuidador principal</string>
     <string name="patient_primary_helper">É lembrado primeiro. Tem de ser proprietário ou cuidador do círculo.</string>
-    <string name="patient_escalation_label">Atraso de escalonamento (minutos)</string>
-    <string name="patient_escalation_helper">Ao fim deste tempo, os outros cuidadores são avisados.</string>
+    <string name="patient_escalation_label">Avisar os outros após (minutos)</string>
+    <string name="patient_escalation_helper">Se a toma não estiver confirmada até lá, os telemóveis dos outros cuidadores avisam-nos.</string>
     <string name="patient_missed_label">Tempo até estar em falta (minutos)</string>
     <string name="patient_missed_helper">Ao fim deste tempo, uma toma não confirmada aparece como em falta.</string>
     <string name="patient_note_label">Nota de consentimento (opcional)</string>
@@ -120,7 +120,7 @@
     <string name="patient_allergies_helper">Separe as alergias com vírgulas.</string>
     <string name="patient_allergies_none">Nenhuma conhecida</string>
     <string name="patient_more_options">Mais opções</string>
-    <string name="patient_more_summary">Escalonamento após %1$s min · em falta após %2$s min</string>
+    <string name="patient_more_summary">Outros avisados após %1$s min · em falta após %2$s min</string>
     <plurals name="patient_age_years">
         <item quantity="one">%1$d ano</item>
         <item quantity="other">%1$d anos</item>
@@ -705,6 +705,18 @@
         <item quantity="other">%1$d medicamentos</item>
     </plurals>
 
+    <!-- D37: missed-dose alerts for doses someone else was reminded of. -->
+    <string name="missed_alert_channel_name">Alertas de tomas por confirmar</string>
+    <string name="missed_alert_channel_description">Alertas quando uma toma lembrada a outra pessoa continua por confirmar. Não mostram dados de saúde no ecrã bloqueado.</string>
+    <string name="missed_alert_text">%1$s. Lembrete enviado a %2$s às %3$s. Confirme com %2$s antes de dar.</string>
+    <string name="missed_alert_text_nobody">%1$s. Confirme que ninguém a deu ainda.</string>
+    <string name="missed_alert_public_title">Uma toma precisa de atenção</string>
+    <string name="missed_alert_unsure_title">Não foi possível verificar %1$s às %2$s</string>
+    <string name="missed_alert_unsure_text">Este telemóvel está sem ligação, por isso a toma pode já ter sido dada. Pergunte a %1$s.</string>
+    <string name="missed_alert_unsure_text_nobody">Este telemóvel está sem ligação, por isso a toma pode já ter sido dada.</string>
+    <string name="missed_alert_unsure_public_title">Não foi possível verificar uma toma</string>
+    <string name="missed_alert_check_again">Verificar de novo</string>
+
     <string name="reminders_needs_attention_title">Precisa de atenção</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · por confirmar</string>
     <string name="reminders_health_card_title">Os lembretes precisam de atenção</string>
@@ -732,8 +744,8 @@
     <string name="reminders_check_battery_off">Otimização da bateria: ligada</string>
     <string name="reminders_check_alarms_on">Lembretes agendados: todos (%1$d)</string>
     <string name="reminders_check_alarms_off">Lembretes agendados: %1$d de %2$d</string>
-    <string name="reminders_check_push_on">Alertas de escalonamento: registados</string>
-    <string name="reminders_check_push_off">Alertas de escalonamento: não registados</string>
+    <string name="reminders_check_missed_on">Alertas de tomas por confirmar: ativos</string>
+    <string name="reminders_check_missed_off">Alertas de tomas por confirmar: inativos</string>
     <string name="reminders_next_alarm">Próximo lembrete: %1$s</string>
     <string name="reminders_no_next_alarm">Ainda não há lembretes agendados.</string>
     <string name="reminders_all_good">Os lembretes parecem fiáveis neste telemóvel.</string>

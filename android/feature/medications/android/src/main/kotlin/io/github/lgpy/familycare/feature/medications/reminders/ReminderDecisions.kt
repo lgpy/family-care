@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.feature.medications.reminders
 
 import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
+import io.github.lgpy.familycare.feature.medications.domain.MissedDoseAlert
 import io.github.lgpy.familycare.feature.medications.domain.ReminderGroup
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
@@ -59,13 +60,35 @@ internal object ReminderDecisions {
     fun shouldCancelAfterGive(alreadyConfirmed: Boolean, write: MedsResult<Unit>?): Boolean =
         alreadyConfirmed || write is MedsResult.Success
 
+    /** What a missed-dose check shows (D37). */
+    enum class AlertOutcome { NOTHING, NOT_CONFIRMED, COULD_NOT_CHECK }
+
+    /**
+     * [synced] is whether a complete sync finished during the check;
+     * [stillOpen] is null when the local data could not be read.
+     *
+     * A dose that is on record locally needs no sync to be settled. Otherwise
+     * only a sync proves that it is unconfirmed; without one the alert says so
+     * instead of staying silent.
+     */
+    fun alertOutcome(auth: AuthState, synced: Boolean, stillOpen: Boolean?): AlertOutcome = when {
+        auth is AuthState.SignedOut -> AlertOutcome.NOTHING
+        stillOpen == false -> AlertOutcome.NOTHING
+        stillOpen == true && synced -> AlertOutcome.NOT_CONFIRMED
+        else -> AlertOutcome.COULD_NOT_CHECK
+    }
+
     /** What a reschedule found out about the plan. */
     sealed interface PlanRead {
 
-        /** [planned] is the forward plan, [open] the due-but-unconfirmed groups. */
+        /**
+         * [planned] is the forward plan, [open] the due-but-unconfirmed groups
+         * and [alerts] the missed-dose checks for other people's reminders.
+         */
         data class Ready(
             val planned: List<ReminderGroup>,
             val open: List<ReminderGroup>,
+            val alerts: List<MissedDoseAlert> = emptyList(),
         ) : PlanRead
 
         /** Signed out, or no circle or role: nothing may stay scheduled. */

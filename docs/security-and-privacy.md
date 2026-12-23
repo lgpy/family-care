@@ -17,16 +17,14 @@ What we protect: medication, conditions, allergies, appointments, (later) docume
 | T3 | **Access-control bug** (data visible to the wrong user/circle) | Medium | Deny-by-default database policies, one access function, automated isolation tests, sync rules tested against the same cases |
 | T4 | **Misconfiguration / leaked secrets** (public bucket, admin key in the app) | Medium | Admin key only on the server, provider security checks, setup checklist, separate dev and prod projects |
 | T5 | **Data loss** (bad migration, accidental deletion, provider incident, compromised account deleting data) | Medium | Daily provider backups + independent encrypted backups that the app's accounts cannot delete, soft-delete, restore tests |
-| T6 | **Leaks through side channels** (notification text, logs, crash reports, Android cloud backup, recent-apps screenshot) | Medium | Generic lock-screen notification text, no health data in logs, no analytics SDKs, scrubbed crash reports, Android auto-backup disabled |
+| T6 | **Leaks through side channels** (notification text, logs, crash reports, Android cloud backup, recent-apps screenshot) | Medium | Generic lock-screen notification text when the phone hides sensitive notification content (an Android setting), no health data in logs, no analytics SDKs, scrubbed crash reports, Android auto-backup disabled |
 | T7 | **Access after it should end** (a removed caregiver keeps data on their phone) | Low | Revocation removes server access immediately; synced local data is wiped on the device's next sync |
 | T8 | **Provider breach or insider** | Low | EU hosting, DPAs, encryption at rest. Residual risk accepted for the MVP (D10) |
 
 Out of scope: a compromised phone operating system, targeted state-level attackers.
 
-Server push was removed (D37). Under the default `primary_with_escalation`
-policy only the primary caregiver is reminded first; if they miss a dose, nobody
-else is alerted yet. A check by the other phones is planned, not built.
-Choosing `all_caregivers` reminds every caregiver today.
+Server push was removed (D37). Missed-dose alerts are worked out on each
+caregiver's phone from synced data, so no notification passes through Google.
 
 ---
 

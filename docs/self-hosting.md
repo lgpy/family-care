@@ -322,14 +322,11 @@ older APK.
 ## Limits
 
 - **No server push.** The server no longer sends push notifications (D37):
-  dose escalations, low-stock alerts, appointment changes and cross-phone
-  clears are gone, and the push tables, functions, triggers and cron jobs were
+  low-stock alerts, appointment changes and instant cross-phone clears are gone, and the push tables, functions, triggers and cron jobs were
   removed. **Local reminders and alarms on the phone work normally**, including
   Given ✓ and Snooze from the notification. Under `primary_with_escalation`
-  only the primary caregiver is reminded first; if they miss a dose, nobody
-  else is alerted yet. A check by the other phones is planned, not built.
-  Choosing to remind every caregiver (`all_caregivers`) works today. If an
-  older deployment left Vault secrets `escalate_url`, `dose_confirmed_url`,
+  the other caregivers' phones check for a missed dose themselves, with no
+  setup. If an older deployment left Vault secrets `escalate_url`, `dose_confirmed_url`,
   `stock_low_url`, `appointment_changed_url` or `push_cron_secret`, delete
   them; nothing reads them any more.
 - **Sign in with Google** works only when you configured your own provider and

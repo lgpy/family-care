@@ -25,10 +25,9 @@ The [operator guide](../ops/selfhosted/README.md) has the commands and details:
 
 ## Limits to know before you start
 
-- **No server safety net.** There is no server push (D37). Under
-  `primary_with_escalation` only the primary caregiver is reminded first; if
-  they miss a dose, nobody else is alerted yet. A check by the other phones is
-  planned, not built. Choosing `all_caregivers` reminds every caregiver today.
+- **No server safety net.** There is no server push (D37). If
+  one caregiver misses a dose, the others' phones check with your server and
+  alert them. While the server is down they can only say they couldn't check.
 - **No provider backups.** You run them, store them off-site and test restores.
 - **No high availability.** While the server is down, phones keep working offline
   but do not sync.

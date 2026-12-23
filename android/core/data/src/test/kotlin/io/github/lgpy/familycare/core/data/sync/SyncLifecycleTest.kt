@@ -239,4 +239,27 @@ class SyncLifecycleTest {
 
         assertEquals(listOf("connect:user-a", "clear", "connect:user-b"), session.events)
     }
+
+    @Test
+    fun reconnectOpensANewConnectionForTheSameUserWithoutClearing() = runTest {
+        val lifecycle = lifecycle()
+        lifecycle.onAuthState(userA)
+
+        lifecycle.awaitConnected()
+        lifecycle.reconnect()
+
+        assertEquals(listOf("connect:user-a", "connect:user-a"), session.events)
+    }
+
+    @Test
+    fun reconnectNeverConnectsBeforeTheSessionDecidedWhoseDataItIs() = runTest {
+        val lifecycle = lifecycle()
+
+        lifecycle.reconnect()
+        lifecycle.onAuthState(userA)
+        lifecycle.onAuthState(AuthState.SignedOut)
+        lifecycle.reconnect()
+
+        assertEquals(listOf("connect:user-a", "clear"), session.events)
+    }
 }

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- D37: a job that waits for a network needs this from Android 14. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
 
     <application
         android:name=".FamilyCareApplication"
@@ -50,6 +52,16 @@
         <receiver
             android:name=".feature.medications.reminders.DoseActionReceiver"
             android:exported="false" />
+
+        <!-- D37: the missed-dose check after the escalation delay, and its retry
+             when the phone is back online. -->
+        <receiver
+            android:name=".feature.medications.reminders.MissedDoseReceiver"
+            android:exported="false" />
+        <service
+            android:name=".feature.medications.reminders.MissedDoseRecheckJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Reschedule triggers: boot, clock/zone changes, app update and the
              daily safety alarm. LOCKED_BOOT_COMPLETED is deliberately absent:

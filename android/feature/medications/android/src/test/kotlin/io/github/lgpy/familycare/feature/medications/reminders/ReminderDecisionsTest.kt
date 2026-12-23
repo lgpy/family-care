@@ -145,4 +145,48 @@ class ReminderDecisionsTest {
             // expected
         }
     }
+
+    private val me = AuthState.SignedIn(userId = "me", email = "me@example.com")
+
+    @Test
+    fun anUnconfirmedDoseIsReportedAsMissedOnlyAfterASync() {
+        assertEquals(
+            ReminderDecisions.AlertOutcome.NOT_CONFIRMED,
+            ReminderDecisions.alertOutcome(me, synced = true, stillOpen = true),
+        )
+        assertEquals(
+            ReminderDecisions.AlertOutcome.COULD_NOT_CHECK,
+            ReminderDecisions.alertOutcome(me, synced = false, stillOpen = true),
+        )
+    }
+
+    @Test
+    fun aDoseOnRecordIsSilentEvenOffline() {
+        listOf(true, false).forEach { synced ->
+            assertEquals(
+                ReminderDecisions.AlertOutcome.NOTHING,
+                ReminderDecisions.alertOutcome(me, synced = synced, stillOpen = false),
+            )
+        }
+    }
+
+    @Test
+    fun anUnreadableDatabaseOrSessionIsNeverSilent() {
+        assertEquals(
+            ReminderDecisions.AlertOutcome.COULD_NOT_CHECK,
+            ReminderDecisions.alertOutcome(me, synced = true, stillOpen = null),
+        )
+        assertEquals(
+            ReminderDecisions.AlertOutcome.COULD_NOT_CHECK,
+            ReminderDecisions.alertOutcome(AuthState.Loading, synced = false, stillOpen = null),
+        )
+    }
+
+    @Test
+    fun aSignedOutPhoneShowsNoAlert() {
+        assertEquals(
+            ReminderDecisions.AlertOutcome.NOTHING,
+            ReminderDecisions.alertOutcome(AuthState.SignedOut, synced = false, stillOpen = true),
+        )
+    }
 }

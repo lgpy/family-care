@@ -213,7 +213,7 @@ Estimated cost: **€0/month while building**; **~€25/month** after upgrading 
 Safety nets that don't depend on these settings:
 - Alarm-clock alarms (D19) are the type phone makers are least willing to block.
 - The reminder health check warns when something is off.
-- ~~Server escalation still alerts the other caregiver if a dose stays unconfirmed.~~ Removed in D37: there is no server push. Under `primary_with_escalation` only the primary caregiver is reminded first; if they miss a dose, nobody else is alerted yet. A check by the other phones is planned, not built. Choosing `all_caregivers` reminds every caregiver today.
+- ~~Server escalation still alerts the other caregiver if a dose stays unconfirmed.~~ Removed in D37: there is no server push. The other caregivers' phones check for themselves after the escalation delay.
 
 Both phones are in the M4 device test matrix. Settings names vary by system version; the guide is verified on the actual phones during M4 (reference: dontkillmyapp.com).
 

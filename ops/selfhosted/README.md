@@ -22,7 +22,7 @@ For the hosted alternative, see [docs/self-hosting.md](../../docs/self-hosting.m
 | Email and password sign-in | Tested locally |
 | Password-recovery email | Delivery tested to a local SMTP sink; the public redirect and app link are UNVERIFIED |
 | Reminders and alarms on the phone | Work; they do not depend on the server |
-| Server push | Removed (D37); no escalations, low-stock alerts, appointment pushes or cross-phone clears |
+| Server push | Removed (D37); phones check for missed doses themselves. No low-stock alerts, appointment pushes or instant cross-phone clears |
 | Google sign-in, Realtime, Storage, Studio, analytics | Not included |
 | Public DNS, Caddy/Let's Encrypt, TLS on a physical phone | UNVERIFIED |
 | Monitoring, off-site backup, restore drills | Tooling and runbooks below; you set them up |
@@ -291,16 +291,16 @@ and confirm a real app sync. Record every drill.
 
 ## Push
 
-There is no server push (D37): no dose escalations, low-stock alerts,
-appointment changes, or clearing of reminders on other phones. The old push
+There is no server push (D37): no low-stock alerts, appointment
+changes, or instant clearing of reminders on other phones. The old push
 tables, functions, triggers and cron jobs are removed by
 `20261223120000_remove_push.sql`.
 
 Local reminders still fire on each phone. Under the default
-`primary_with_escalation` policy only the primary caregiver is reminded first;
-if they miss a dose, **nobody else is alerted yet**. A check by the other phones
-is planned, not built. Choosing to remind every caregiver (`all_caregivers`)
-works today: every caregiver's phone is reminded.
+`primary_with_escalation` policy the primary caregiver is reminded first. After
+the escalation delay the other caregivers' phones sync with this server and
+alert them if the dose is still unconfirmed. If the server is unreachable they
+say they couldn't check.
 
 If an older deployment left push secrets in Vault (`escalate_url`,
 `dose_confirmed_url`, `stock_low_url`, `appointment_changed_url`,

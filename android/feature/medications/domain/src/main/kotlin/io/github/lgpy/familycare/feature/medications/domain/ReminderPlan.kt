@@ -48,6 +48,22 @@ data class ReminderGroup(
 }
 
 /**
+ * A check this phone makes for a dose someone else was reminded of (D37).
+ *
+ * @param group The unconfirmed slots of the time-slot group.
+ * @param alertAt When to check: the scheduled time plus the patient's escalation delay.
+ * @param until The last instant the alert is still worth showing.
+ * @param primaryCaregiverId Who was reminded, or null when nobody was or the
+ *   group's medications have different primaries.
+ */
+data class MissedDoseAlert(
+    val group: ReminderGroup,
+    val alertAt: Instant,
+    val until: Instant,
+    val primaryCaregiverId: String?,
+)
+
+/**
  * The local reminder plan for the next [DEFAULT_HORIZON]: which time-slot
  * groups to schedule on this phone, already filtered by routing and by doses
  * that are effectively confirmed.
@@ -73,6 +89,9 @@ object ReminderPlanning {
     /** The default scheduling horizon (docs/build-plan.md M4: the next 48 h). */
     val DEFAULT_HORIZON: Duration = Duration.ofHours(48)
 
+    /** The shortest time a missed-dose alert stays relevant. */
+    val MIN_ALERT_DURATION: Duration = Duration.ofHours(1)
+
     /**
      * @param now The instant "the next 48 h" starts from; also the upper bound
      *   of entries the caller passes.
@@ -89,7 +108,51 @@ object ReminderPlanning {
         horizon: Duration = DEFAULT_HORIZON,
     ): List<ReminderGroup> {
         if (horizon.isNegative || horizon.isZero) return emptyList()
-        return groups(now, now.plus(horizon), sources, patients, entries, myUserId, myRole)
+        return groups(now, now.plus(horizon), sources, patients, entries) { patient, medication ->
+            ReminderRouting.shouldRemindOnThisDevice(patient, medication, myUserId, myRole)
+        }
+    }
+
+    /**
+     * The missed-dose checks for this phone (D37), soonest first: the upcoming
+     * ones, and those whose `alertAt` has passed while the dose is still
+     * unconfirmed and its alert still worth showing.
+     *
+     * An alert stands until the missed window ends, and for at least
+     * [MIN_ALERT_DURATION] after `alertAt`, so a patient whose delay is close to
+     * (or longer than) the missed window is still alerted about.
+     *
+     * @param entries Entries covering at least the last two days before [now].
+     */
+    fun missedDoseAlerts(
+        now: Instant,
+        sources: List<ReminderSource>,
+        patients: Map<PatientId, Patient>,
+        entries: List<DoseLogEntry>,
+        myUserId: String?,
+        myRole: MemberRole?,
+        horizon: Duration = DEFAULT_HORIZON,
+    ): List<MissedDoseAlert> {
+        val medications = sources.associate { it.medication.id to it.medication }
+        val from = now.minus(Duration.ofMinutes(PatientRules.MAX_MISSED_WINDOW_MINUTES.toLong()))
+            .minus(MIN_ALERT_DURATION)
+        return groups(from, now.plus(horizon), sources, patients, entries) { patient, medication ->
+            ReminderRouting.shouldAlertOnThisDevice(patient, medication, myUserId, myRole)
+        }.mapNotNull { group ->
+            val patient = patients[group.patientId] ?: return@mapNotNull null
+            val alertAt = group.instant.plusSeconds(patient.escalationDelayMinutes * 60L)
+            val missedAt = group.instant.plusSeconds(patient.missedWindowMinutes * 60L)
+            MissedDoseAlert(
+                group = group,
+                alertAt = alertAt,
+                until = maxOf(missedAt, alertAt.plus(MIN_ALERT_DURATION)),
+                primaryCaregiverId = group.slots
+                    .mapNotNull { medications[it.medicationId] }
+                    .map { ReminderRouting.effectivePrimaryCaregiverId(patient, it) }
+                    .distinct()
+                    .singleOrNull(),
+            )
+        }.filter { !now.isAfter(it.until) }.sortedBy { it.alertAt }
     }
 
     /**
@@ -115,7 +178,9 @@ object ReminderPlanning {
         myRole: MemberRole?,
     ): List<ReminderGroup> {
         val from = now.minus(Duration.ofMinutes(PatientRules.MAX_MISSED_WINDOW_MINUTES.toLong()))
-        return groups(from, now, sources, patients, entries, myUserId, myRole)
+        return groups(from, now, sources, patients, entries) { patient, medication ->
+            ReminderRouting.shouldRemindOnThisDevice(patient, medication, myUserId, myRole)
+        }
             .filter { group ->
                 val patient = patients[group.patientId] ?: return@filter false
                 !now.isAfter(group.instant.plusSeconds(patient.missedWindowMinutes * 60L))
@@ -151,8 +216,7 @@ object ReminderPlanning {
         sources: List<ReminderSource>,
         patients: Map<PatientId, Patient>,
         entries: List<DoseLogEntry>,
-        myUserId: String?,
-        myRole: MemberRole?,
+        includes: (Patient, Medication) -> Boolean,
     ): List<ReminderGroup> {
         val grouped = linkedMapOf<Pair<PatientId, LocalDateTime>, MutableList<DoseSlot>>()
 
@@ -160,15 +224,7 @@ object ReminderPlanning {
             val medication = source.medication
             val patient = patients[medication.patientId] ?: return@forEach
             if (patient.isArchived) return@forEach
-            if (!ReminderRouting.shouldRemindOnThisDevice(
-                    patient = patient,
-                    medication = medication,
-                    myUserId = myUserId,
-                    myRole = myRole,
-                )
-            ) {
-                return@forEach
-            }
+            if (!includes(patient, medication)) return@forEach
 
             val slots = DoseSlotRules.slotsDueBetween(source.regimens, from, to)
                 .filter { slot ->
@@ -224,4 +280,12 @@ object ReminderIds {
 
     /** The same rule for a planned group. */
     fun requestCode(group: ReminderGroup): Int = requestCode(group.patientId, group.instant)
+
+    /**
+     * The code of the missed-dose alert (D37) for the same group. Separate from
+     * [requestCode], because one phone can hold both: its own reminder and an
+     * alert for a medication someone else is reminded of.
+     */
+    fun alertCode(patientId: PatientId, instant: Instant): Int =
+        "alert|${patientId.value}|${instant.epochSecond}".hashCode() and 0x7fffffff
 }

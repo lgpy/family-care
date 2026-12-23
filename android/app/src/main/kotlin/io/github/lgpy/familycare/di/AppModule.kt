@@ -56,6 +56,7 @@ import io.github.lgpy.familycare.feature.medications.profile.MedicationsPatientT
 import io.github.lgpy.familycare.feature.medications.profile.MedicationsPatientSummarySource
 import io.github.lgpy.familycare.feature.medications.profile.MedicationsTimelineSource
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
+import io.github.lgpy.familycare.feature.medications.reminders.MissedDoseChecker
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealthChecker
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderMoreStatusSource
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSchedulerCoordinator
@@ -302,6 +303,7 @@ val appModule: Module = module {
             alarmManager = androidContext().getSystemService(AlarmManager::class.java),
         )
     }
+    single { MissedDoseChecker(androidContext(), get(), get(), get(), get()) }
     single { ReminderHealthChecker(androidContext(), get(), get()) }
     // D5: More is the shell's screen, so the medications module contributes the
     // reminder row's status through this core contract instead of being named

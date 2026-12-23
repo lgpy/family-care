@@ -97,8 +97,8 @@
     <string name="patient_policy_helper">Who is reminded when a dose is due.</string>
     <string name="patient_primary_label">Primary caregiver</string>
     <string name="patient_primary_helper">Reminded first. Must be an owner or caregiver of the circle.</string>
-    <string name="patient_escalation_label">Escalation delay (minutes)</string>
-    <string name="patient_escalation_helper">After this long, the other caregivers are alerted.</string>
+    <string name="patient_escalation_label">Alert the others after (minutes)</string>
+    <string name="patient_escalation_helper">If the dose isn’t confirmed by then, the other caregivers’ phones alert them.</string>
     <string name="patient_missed_label">Missed window (minutes)</string>
     <string name="patient_missed_helper">After this long, an unconfirmed dose is shown as missed.</string>
     <string name="patient_note_label">Agreement note (optional)</string>
@@ -120,7 +120,7 @@
     <string name="patient_allergies_helper">Separate allergies with commas.</string>
     <string name="patient_allergies_none">None known</string>
     <string name="patient_more_options">More options</string>
-    <string name="patient_more_summary">Escalation after %1$s min · missed after %2$s min</string>
+    <string name="patient_more_summary">Others alerted after %1$s min · missed after %2$s min</string>
     <plurals name="patient_age_years">
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
@@ -699,6 +699,18 @@
         <item quantity="other">%1$d medicines</item>
     </plurals>
 
+    <!-- D37: missed-dose alerts for doses someone else was reminded of. -->
+    <string name="missed_alert_channel_name">Missed-dose alerts</string>
+    <string name="missed_alert_channel_description">Alerts when a dose someone else was reminded of is still not confirmed. They contain no health details on the lock screen.</string>
+    <string name="missed_alert_text">%1$s. %2$s was reminded at %3$s. Check with %2$s before giving it.</string>
+    <string name="missed_alert_text_nobody">%1$s. Check that nobody has given it already.</string>
+    <string name="missed_alert_public_title">A dose needs attention</string>
+    <string name="missed_alert_unsure_title">Couldn’t check %1$s’s %2$s</string>
+    <string name="missed_alert_unsure_text">This phone is offline, so the dose may already have been given. Ask %1$s.</string>
+    <string name="missed_alert_unsure_text_nobody">This phone is offline, so the dose may already have been given.</string>
+    <string name="missed_alert_unsure_public_title">Couldn’t check a dose</string>
+    <string name="missed_alert_check_again">Check again</string>
+
     <string name="reminders_needs_attention_title">Needs attention</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · not confirmed</string>
     <string name="reminders_health_card_title">Reminders need attention</string>
@@ -726,8 +738,8 @@
     <string name="reminders_check_battery_off">Battery optimisation: on</string>
     <string name="reminders_check_alarms_on">Scheduled reminders: all %1$d</string>
     <string name="reminders_check_alarms_off">Scheduled reminders: %1$d of %2$d</string>
-    <string name="reminders_check_push_on">Escalation alerts: registered</string>
-    <string name="reminders_check_push_off">Escalation alerts: not registered</string>
+    <string name="reminders_check_missed_on">Missed-dose alerts: on</string>
+    <string name="reminders_check_missed_off">Missed-dose alerts: off</string>
     <string name="reminders_next_alarm">Next reminder: %1$s</string>
     <string name="reminders_no_next_alarm">No reminder is scheduled yet.</string>
     <string name="reminders_all_good">Reminders look reliable on this phone.</string>

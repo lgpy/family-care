@@ -101,4 +101,4 @@ Rescheduling runs on app start, on patient/medication/regimen/dose-log/membershi
 
 The notification channel is `dose_reminders` (high importance, alarm sound) with `VISIBILITY_PRIVATE`: the public lock-screen version is only "Family Care · A dose is due" / "Family Care · Há uma toma para dar" (D26). The private text may name the patient, time and number of medications; nothing is logged. "Snooze 15 min" is local only. The health check (notifications, channel, exact alarms, battery optimisation, scheduled-vs-planned alarms) runs on app start and feeds a Today card; More → Reminders shows the per-brand guide from [build-plan §8](build-plan.md).
 
-There is no server push (D37). Under `primary_with_escalation` only the primary caregiver is reminded first; if they miss a dose, nobody else is alerted yet. A check by the other phones is planned, not built. Choosing `all_caregivers` reminds every caregiver today.
+There is no server push (D37). Under `primary_with_escalation` the primary caregiver is reminded first. After the escalation delay the other caregivers' phones wake, sync and alert if the dose is still unconfirmed, or say they couldn't check.

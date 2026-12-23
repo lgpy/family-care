@@ -48,6 +48,52 @@ class ScheduledRemindersStore(context: Context) {
             .apply()
     }
 
+    // --- Missed-dose alerts (D37). A receiver, the recheck job and a reschedule
+    // can run together, so every read-modify-write holds the lock. ------------
+
+    /** Alarm codes of the missed-dose checks scheduled now. */
+    fun scheduledAlerts(): Set<Int> = ids(KEY_ALERTS)
+
+    /** Checks that already ran; a reschedule does not run them a second time. */
+    fun handledAlerts(): Set<Int> = ids(KEY_HANDLED_ALERTS)
+
+    /** Alerts showing now. */
+    fun postedAlerts(): Set<Int> = ids(KEY_POSTED_ALERTS)
+
+    /** The showing alerts that say "couldn't check". */
+    fun unsureAlerts(): Set<Int> = ids(KEY_UNSURE_ALERTS)
+
+    fun addHandledAlert(id: Int) = change(KEY_HANDLED_ALERTS) { it + id }
+
+    fun addPostedAlert(id: Int, unsure: Boolean) {
+        change(KEY_POSTED_ALERTS) { it + id }
+        change(KEY_UNSURE_ALERTS) { if (unsure) it + id else it - id }
+    }
+
+    fun removePostedAlert(id: Int) {
+        change(KEY_POSTED_ALERTS) { it - id }
+        change(KEY_UNSURE_ALERTS) { it - id }
+    }
+
+    /** Records the scheduled checks and forgets handled ones that are over. */
+    fun replaceScheduledAlerts(scheduled: Set<Int>, current: Set<Int>) {
+        change(KEY_ALERTS) { scheduled }
+        change(KEY_HANDLED_ALERTS) { it intersect current }
+    }
+
+    private fun ids(key: String): Set<Int> = preferences.getStringSet(key, emptySet())
+        .orEmpty()
+        .mapNotNull { it.toIntOrNull() }
+        .toSet()
+
+    private fun change(key: String, transform: (Set<Int>) -> Set<Int>) {
+        synchronized(ALERT_LOCK) {
+            preferences.edit()
+                .putStringSet(key, transform(ids(key)).map { it.toString() }.toSet())
+                .commit()
+        }
+    }
+
     /** A pending snooze alarm and the group (notification id) it belongs to. */
     data class Snooze(val groupCode: Int, val requestCode: Int)
 
@@ -106,11 +152,16 @@ class ScheduledRemindersStore(context: Context) {
     private companion object {
         /** Shared by every instance of the store. */
         val SNOOZE_LOCK = Any()
+        val ALERT_LOCK = Any()
 
         const val PREFERENCES_NAME = "dose_reminder_alarms"
         const val KEY_SCHEDULED = "scheduled_ids"
         const val KEY_POSTED = "posted_ids"
         const val KEY_SNOOZES = "snoozes"
+        const val KEY_ALERTS = "alert_ids"
+        const val KEY_HANDLED_ALERTS = "handled_alert_ids"
+        const val KEY_POSTED_ALERTS = "posted_alert_ids"
+        const val KEY_UNSURE_ALERTS = "unsure_alert_ids"
         const val KEY_NEXT_ALARM = "next_alarm_epoch_ms"
 
         /** Unit separator: never part of a number. */
