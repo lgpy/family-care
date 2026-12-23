@@ -62,3 +62,10 @@ Building the app needs JDK 21 and the Android SDK (API 36). From `android/`:
 
 See [backend/README.md](backend/README.md) to run the backend locally, and
 [.githooks/README.md](.githooks/README.md) to turn on the secret scan before you commit.
+
+## Licence
+
+Family Care is free to use, change and share for noncommercial purposes under the
+[PolyForm Noncommercial License 1.0.0](LICENSE.md). Commercial use needs separate
+permission. Some included files and data have other terms, listed in
+[NOTICE.md](NOTICE.md).
