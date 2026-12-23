@@ -50,13 +50,14 @@ The short version is:
 cd ops/selfhosted
 sh utils/generate-env.sh --profile local
 bash copy-sync-config.sh
-docker compose up -d db api-gw auth rest
+docker compose up -d db auth
 ```
 
-Then load `secrets.env` (never source `.env`), apply every migration in
-`backend/supabase/migrations/` in filename order, run `sql/01-replication-role.sql`
-and `sql/02-bucket-storage.sql`, and start the remaining services. The complete
-commands, emulator URLs and preflight invocation are in the
+Wait for both health checks, load `secrets.env` through `lib.sh` (never execute
+it as shell code or source `.env`), then run `bash migrate.sh --apply` to apply
+pending migrations with history, run `sql/01-replication-role.sql` and
+`sql/02-bucket-storage.sql`, and start `api-gw`, `rest` and `powersync`. The
+complete health-wait commands, emulator URLs and preflight invocation are in the
 [operator README](../ops/selfhosted/README.md#disposable-local-quick-start).
 
 `--profile local` deliberately enables email autoconfirm and the loopback JWKS
@@ -120,30 +121,45 @@ and no real health data or remote commands.
 | Generator | Local Node and network-disabled Docker fallback passed both profiles: chmod 600, overwrite refusal, unchanged compose, no output/argv leaks. `node --test utils/generate-keys.test.js`: 2/2 pass |
 | Fresh repo-file stack | A clean scratch copy generated new keys and passed 17/17 migrations, 7/7 preflight checks and 749/749 pgTAP assertions in 12 files. Supabase CLI used for pgTAP: **3.7.0** |
 | Sync configuration | 11 publication tables, 11 streams covered by drift checks, one replication slot, clean sync-config load. A restrictive-umask EACCES bug was fixed by making the non-secret copied config mode 0644 |
+| Public JWKS | Live gateway returned exactly 1 EC key and no `oct`, `k` or `d`; both final probes reject symmetric/private JWK material. Client tools tested: psql/pg_dump 17.12 and age 1.3.2 (including dash-prefixed input with `--`) |
 | Fresh app round-trip | Explicit Connect and disposable sign-in completed checkpoint 0. Circle `46c57060-7cc2-47cc-abfe-155376931ccf` and one membership were verified in Postgres. After isolated app-data clear, a new client downloaded **4 operations**, including that exact circle ID |
 | Earlier full app round-trip | Circle, patient, medicine/regimen and dose uploaded and were verified with psql; all downloaded after isolated app-data clear; Today showed “All given” |
 | First-launch lifecycle | A composition-lifetime bug was found and fixed. Clean explicit Connect now reaches sign-in and starts sync without a manual restart; process-lifetime regression tests cover first save and stored-server startup |
 | Warm VIEW links | Before the fix, a warm invalid intent stayed on Today. After the fix, invalid and valid warm intents open Change server. Valid input is prefill-only with the warning and explicit Save; cancel returns to Today; backend-preference hashes remain unchanged |
-| Backup/restore | Source/target row counts matched, `auth.users` restored, 11 publication tables and exactly 3 correct cron jobs present; repeated post-restore SQL was idempotent and a non-empty target was refused |
+| Backup/restore | Source/target row counts matched, `auth.users` restored, 11 publication tables and exactly 3 correct cron jobs present; repeated post-restore SQL was idempotent and a non-empty target was refused. A final fresh-target run after the wrapper changes also verified all 3 cron owners as `postgres`, both PowerSync logins, and the bucket; its history was 18 because the disposable source retained an intentional probe migration |
 | Restored sync | Restored PowerSync delivered 7 operations. The revised bucket SQL then ran twice with the role password hash unchanged, administrator ownership enforced, CONNECT+CREATE only, and another app checkpoint completed |
 | SMTP | Recovery without a sink returned HTTP 500; with the local sink it returned HTTP 200 and delivered the expected recipient, subject and verification link |
 | Push | Vault secret count 0; escalation and stock enqueue functions returned NULL; fresh integrated result `0|t|t`; static checks report NOT CONFIGURED |
 | Envoy patch | Patched and official generated configs had identical SHA-256 `584547f3ecc54b968b9eeff0842e4fa3c657c6e230f4aa0d523a47d77f38e991`; patched startup then passed all 7 preflight checks |
-| Static verification | `bash ops/selfhosted/verify-local.sh --static`: all groups pass. `--self-test`: **13/13** injected faults caught, no clean-set false positives. `docker compose config --quiet`: pass |
-| Full suites | Android **119 suites / 1,156 tests / 0 failures / 0 errors / 16 skipped**. Targeted runtime/probe/setup/wiring: 27/27. Backend: **72 tests OK, 1 skipped** |
+| Static verification | Linux `bash ops/selfhosted/verify-local.sh --static`: **21/21 groups pass**. `--self-test`: **28/28** injected faults caught, no clean-set false positives. Source/target `docker compose config --quiet`: pass. Windows reports platform skips and exits **77** rather than claiming a pass |
+| Full suites | Android **120 suites / 1,173 tests / 0 failures / 0 errors / 16 skipped**. Backend: **82 tests OK, 2 skipped**. Role filter **8/8**, generator **2/2**, and Linux lib/migrate regression suites pass |
+| Final portability regressions | Linux caught two issues now covered by tests: generated files copied from templates are explicitly chmod 0600 (write mode alone does not change existing files), and the leak scanner no longer relies on unsupported BusyBox `grep --exclude` options or treats scanner errors as clean |
+| Migration refusal atomicity | A symlinked migration is refused before any `--apply` write; the fake-psql regression proves no history table is created before validation |
+| Checkout line endings | `ops/selfhosted/.gitattributes` forces `text=auto eol=lf`; a temporary-index fresh checkout with `core.autocrlf=true` passed every `volumes/SHA256SUMS` entry after normalization |
 
 ## Operate and upgrade
 
 Use the backup, restore, monitoring and upgrade runbooks in
 [`ops/selfhosted/README.md`](../ops/selfhosted/README.md#operate). Backups include
 roles, schema and data (including `auth`), are encrypted with age, and optionally
-upload to S3-compatible storage. Restore refuses a non-empty app target and runs
-mandatory post-restore SQL. A backup that has never been restored is not a backup.
+upload to S3-compatible storage. Restore requires a new blank DB whose name
+matches `cron.database_name`, preserves existing platform roles, refuses
+app/Auth tables or stale PowerSync identities, recreates the bucket, aligns and
+tests both PowerSync logins, and runs mandatory post-restore SQL, including
+cron definition and `postgres`-owner assertions. See the
+[operator restore runbook](../ops/selfhosted/README.md#restore) for the exact
+blank-DB/pg_cron commands. A backup that has never been restored is not a backup.
 
-Migrations are forward-only. Version migrations + `sync-config.yaml` + minimum
-compatible APK together. Rollback means restoring a matching backup and using a
-matching APK, not merely installing an older APK. Back up before every upgrade,
-then rerun pgTAP, preflight and a real app sync round-trip.
+Migrations are forward-only. Run `bash ops/selfhosted/migrate.sh` for a
+read-only plan and `bash ops/selfhosted/migrate.sh --apply` to apply only pending
+files with filename/SHA-256 history; changed applied files are refused. For a
+stack created by the old raw-psql quick start, read the explicit
+`--adopt-through <migration-file> --yes` adoption instructions in the
+[operator README](../ops/selfhosted/README.md#monitoring-and-upgrades) before
+recording history. Version migrations + `sync-config.yaml` + minimum compatible
+APK together. Rollback means restoring a matching backup and using a matching
+APK, not merely installing an older APK. Back up before every upgrade, then
+rerun pgTAP, preflight and a real app sync round-trip.
 
 ## Primary sources
 

@@ -26,9 +26,11 @@
 #   ops/selfhosted/backup.sh --env <dev|prod> --output-dir <dir> [--no-upload]
 #
 # NOT backed up (documented in README.md): PowerSync bucket storage
-# (reconstructible from source), pg_cron job definitions (re-created by
-# sql/03-restore-post.sql), Vault secrets (none in Slice 1), TLS certs (Caddy
-# regenerates), the secrets file itself (password manager is the backup).
+# (reconstructible from source), Vault secrets (none in Slice 1), TLS certs
+# (Caddy regenerates), and the secrets file itself (password manager is the
+# backup). The pinned pg_cron extension registers its job tables for dumping;
+# 03-restore-post.sql still verifies/recreates jobs so a different extension
+# version or dump context cannot silently produce a schedule-less restore.
 #
 # A failed run MUST alert loudly — a backup that silently did not happen is
 # the one failure mode that matters. Wire this script into the host's
@@ -87,9 +89,9 @@ case "$backup_env" in dev|prod) ;; *) usage >&2; selfhosted_die "--env must be d
 # Load secrets (chmod-600 enforced) — puts PGHOST/PGUSER/PGPASSWORD etc. and
 # BACKUP_* into the environment. No secret ever appears in argv.
 if [[ -n "$secrets_file" ]]; then
-  load_secrets "$secrets_file"
+  load_secrets "$secrets_file" || selfhosted_die "could not load secrets safely"
 else
-  load_secrets
+  load_secrets || selfhosted_die "could not load secrets safely"
 fi
 
 # Verify libpq has what it needs. pg_dump is called with NO connection
@@ -100,6 +102,9 @@ fi
 if [[ -z "${PGPASSWORD:-}" && -z "${PGPASSFILE:-}" ]]; then
   selfhosted_die "neither PGPASSWORD nor PGPASSFILE is set — add one to the secrets file (PGPASSFILE preferred; see secrets.env.example)"
 fi
+if [[ -n "${PGPASSFILE:-}" ]]; then
+  require_perms_600 "$PGPASSFILE" || selfhosted_die "refusing the pgpass file with unsafe permissions"
+fi
 
 # age recipient: env var (from secrets file) wins, else recipients.txt next to
 # this script (same pattern as ops/backup/backup.sh).
@@ -109,11 +114,19 @@ if [[ -z "$recipient" && -r "$script_dir/recipients.txt" ]]; then
 fi
 [[ "$recipient" == age1* ]] || selfhosted_die "no age1... recipient: set BACKUP_AGE_RECIPIENT in the secrets file or add recipients.txt"
 
+command -v psql       >/dev/null 2>&1 || selfhosted_die "psql not found: install PostgreSQL client tools"
 command -v pg_dump    >/dev/null 2>&1 || selfhosted_die "pg_dump not found: install PostgreSQL client tools"
 command -v pg_dumpall >/dev/null 2>&1 || selfhosted_die "pg_dumpall not found: install PostgreSQL client tools"
 command -v age        >/dev/null 2>&1 || selfhosted_die "age not found: install it (https://age-encryption.org)"
 command -v sha256sum >/dev/null 2>&1 || selfhosted_die "sha256sum not found"
 command -v tar      >/dev/null 2>&1 || selfhosted_die "tar not found"
+
+# Never let a missing/expired credential turn a cron backup into a tty prompt.
+# These wrappers keep every existing call site noninteractive; `command` bypasses
+# the function and invokes the real client binary.
+psql()      { command psql --no-password "$@"; }
+pg_dump()   { command pg_dump --no-password "$@"; }
+pg_dumpall(){ command pg_dumpall --no-password "$@"; }
 
 work_dir="$(mktemp -d "${TMPDIR:-/tmp}/family-care-selfhosted-backup.XXXXXX")"
 cleanup() { rm -rf -- "$work_dir"; }
@@ -137,10 +150,20 @@ for file in roles.sql schema.sql data.sql; do
   [[ -s "$work_dir/$file" ]] || selfhosted_die "the dump produced an empty $file"
 done
 
-# The auth schema must be in the data dump — without auth.users the restore
-# loses every account. Fail loudly if it is absent.
-grep -q 'auth\.users\|COPY auth\.users\|INSERT INTO auth\.users\|auth.users' "$work_dir/data.sql" \
-  || selfhosted_die "data.sql does not appear to contain auth.users; refusing to back up without accounts"
+# The auth schema must be in the dump — without auth.users the restore loses
+# every account. Check the actual DDL and, when rows exist, actual COPY/INSERT
+# statements; comments or incidental references never pass. pg_dump emits no
+# data statement for an empty table, so an empty auth.users is accepted only
+# after an independent source count proves it is genuinely empty.
+grep -Eqi '^CREATE[[:space:]]+TABLE[[:space:]]+(auth\.users|"auth"\."users")[[:space:]]*\(' "$work_dir/schema.sql" \
+  || selfhosted_die "schema.sql has no auth.users CREATE TABLE statement; refusing to back up without the account schema"
+if ! grep -Eqi '^(COPY[[:space:]]+(auth\.users|"auth"\."users")([[:space:]]*\(|[[:space:]]+from[[:space:]]+stdin)|INSERT[[:space:]]+INTO[[:space:]]+(auth\.users|"auth"\."users")([[:space:]]*\(|[[:space:]]+values))' "$work_dir/data.sql"; then
+  if ! auth_count="$(psql --no-align --tuples-only --command 'select count(*) from auth.users;' 2>/dev/null | tr -d '[:space:]')"; then
+    selfhosted_die "could not verify auth.users on the source; refusing to back up without accounts"
+  fi
+  [[ "$auth_count" == "0" ]] || selfhosted_die "data.sql has no auth.users COPY/INSERT statement although the source has $auth_count accounts"
+  selfhosted_log "auth.users is empty; DDL and independent source count verified (no data statement expected)"
+fi
 
 created_at="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 stamp="${created_at//[-:]/}"

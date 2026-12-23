@@ -18,8 +18,9 @@
 --
 -- SECRETS — NONE in argv. The storage password is read from the ENVIRONMENT
 -- via psql \getenv (psql 16+), never a --variable flag:
---   1. Put POWERSYNC_STORAGE_PASSWORD in chmod-600 secrets.env and load it:
---        set -a; . ops/selfhosted/secrets.env; set +a
+--   1. Put POWERSYNC_STORAGE_PASSWORD in chmod-600 secrets.env and load it
+--      with the strict parser (never execute the secrets file as shell code):
+--        . ops/selfhosted/lib.sh; load_secrets ops/selfhosted/secrets.env || exit 1
 --   2. Ensure libpq connects as the database administrator via PGHOST/PGPORT/
 --      PGUSER/PGPASSWORD (or PGPASSFILE) from that file.
 --   3. Run with NO connection string and NO secret --variable flag. CREATE
@@ -30,6 +31,7 @@
 -- PowerSync container. utils/generate-env.sh keeps both files in sync.
 -- =============================================================================
 
+\set storage_password ''
 \getenv storage_password POWERSYNC_STORAGE_PASSWORD
 
 -- Validate length without echoing the value. psql :'var' quoting safely
@@ -49,6 +51,17 @@ select exists(select 1 from pg_roles where rolname = 'powersync_storage') as sto
 \else
   create role powersync_storage with login password :'storage_password';
   \echo 'created powersync_storage.'
+\endif
+
+-- restore.sh sets this non-secret flag only on a fresh disaster-recovery
+-- target. Normal setup and idempotent re-runs never change an existing
+-- password; restore deliberately aligns it with the new secrets.env.
+\set reset_storage_password ''
+\getenv reset_storage_password POWERSYNC_STORAGE_RESET_PASSWORD
+select coalesce(:'reset_storage_password', '') = '1' as reset_storage_password_ok \gset
+\if :reset_storage_password_ok
+  alter role powersync_storage with login password :'storage_password';
+  \echo 'powersync_storage password aligned with the restore secrets.'
 \endif
 
 -- CREATE DATABASE is intentionally outside a transaction. On a fresh database

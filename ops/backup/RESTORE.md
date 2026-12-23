@@ -194,20 +194,15 @@ prod; the quarterly test above is the rehearsal.
 7. **PowerSync.** Create/point the instance at the new project: replication role
    `powersync_role`, database connection, Supabase Auth + JWKS, deploy
    `backend/powersync/sync-config.yaml` (steps in
-   `backend/powersync/README.md`). The M6 schemas need the same grants as
-   `core`/`meds` (a plain dump carries them, but a hand-made role does not):
-
-   ```sql
-   grant usage on schema appointments to powersync_role;
-   grant select on all tables in schema appointments to powersync_role;
-   grant usage on schema info to powersync_role;
-   grant select on all tables in schema info to powersync_role;
-   alter default privileges in schema appointments grant select on tables to powersync_role;
-   alter default privileges in schema info grant select on tables to powersync_role;
-   ```
-
-   Test that a sync with a real test account returns rows (including the
-   appointments and patient-info streams).
+   `backend/powersync/README.md`). Roles restored from `roles.sql` carry the
+   source password verifiers, so deliberately align the role password with the
+   replacement project's password-manager secret. Run the generated
+   `backend/setup_cloud.py` SQL (or the self-hosted `01-replication-role.sql`)
+   to revoke broad direct/default grants and restore exactly the 11 published
+   table SELECT grants; do **not** use schema-wide or default SELECT grants.
+   Verify that invitations, audit rows, push state and other non-published
+   tables are unreadable, then test a sync with a real test account (including
+   appointments and patient-info).
 8. **Google sign-in.** In Google Cloud, make sure the OAuth client for the
    release key still exists and add the new redirect URL if Supabase asks for
    one; in the new Supabase project enable the Google provider with the Web

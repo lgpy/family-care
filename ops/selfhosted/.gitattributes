@@ -1,0 +1,3 @@
+# volumes/SHA256SUMS covers exact bytes. Keep every text file LF on Windows,
+# Linux and CI checkouts; binary files remain auto-detected and untouched.
+* text=auto eol=lf

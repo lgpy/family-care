@@ -3,11 +3,13 @@
 #
 #   verify-local.sh --static   (default; no Docker needed)
 #   verify-local.sh --self-test (failure injection; proves checks can fail)
-#   verify-local.sh --full      (prints the manual checklist pointer only)
+#   verify-local.sh --full      (prints the manual checklist pointer; NO checks run, exit 2)
 #
-# Exit 0 means the requested static checks passed. It NEVER proves a deployment
-# works. Live evidence and the remaining public-DNS/TLS checks are in README.md
-# and artifacts/swarm/self-host-simplification/docker-verification.md.
+# Exit 0 means every requested static check ran and passed; exit 77 means one
+# or more platform-dependent checks were SKIPPED and the result is incomplete,
+# never a pass. Neither status proves a deployment works. Live evidence and the
+# remaining public-DNS/TLS checks are in README.md and
+# artifacts/swarm/self-host-simplification/docker-verification.md.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,12 +24,13 @@ esac
 
 if [[ "$mode" == "full" ]]; then
   cat <<'EOF'
---full is a DELIBERATE operator action, not something this script automates.
-Use the verification sequence and restore-test log in ops/selfhosted/README.md.
-Record each result there. This script does not execute or imply execution of
-any Docker, migration, emulator, backup, SMTP, or remote-deployment step.
+NO CHECKS RUN: --full is a DELIBERATE operator action, not something this
+script automates. Use the verification sequence and restore-test log in
+ops/selfhosted/README.md and record each result there. This script does not
+execute or imply execution of any Docker, migration, emulator, backup, SMTP,
+or remote-deployment step. Exit status 2 means no verification was performed.
 EOF
-  exit 0
+  exit 2
 fi
 
 if command -v python >/dev/null 2>&1; then
@@ -38,17 +41,24 @@ else
   printf 'Python 3 is required for YAML/JSON static checks\n' >&2
   exit 1
 fi
+if ! "$PYTHON" -c 'import yaml' >/dev/null 2>&1; then
+  printf 'PyYAML is required for YAML static checks. Install it with: %s -m pip install --user PyYAML\n' "$PYTHON" >&2
+  exit 1
+fi
 
 log()  { printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$*" >&2; }
 pass() { printf 'PASS %s\n' "$*"; }
 fail() { printf 'FAIL %s\n' "$*" >&2; FAILED=1; }
+skip() { printf 'SKIP %s\n' "$*"; SKIPPED=$((SKIPPED + 1)); }
 FAILED=0
+SKIPPED=0
 
 check_files_present() {
   local dir="$1" f
   local required=(
-    "docker-compose.yml" ".env.example" ".gitignore" "Caddyfile" "README.md"
-    "backup.sh" "restore.sh" "verify-local.sh" "copy-sync-config.sh" "lib.sh"
+    "docker-compose.yml" ".env.example" ".gitignore" ".gitattributes" "Caddyfile" "README.md"
+    "backup.sh" "restore.sh" "verify-local.sh" "copy-sync-config.sh" "lib.sh" "lib-test.sh"
+    "migrate.sh" "migrate-test.sh" "filter_roles.py" "filter_roles_test.py"
     "secrets.env.example" "powersync/service.yaml" "powersync/service.local.yaml"
     "sql/01-replication-role.sql" "sql/02-bucket-storage.sql" "sql/03-restore-post.sql"
     "utils/generate-env.sh" "utils/generate-keys.js" "utils/generate-keys.test.js" "utils/README.md"
@@ -86,12 +96,18 @@ for p in sys.argv[1:]:
 
 check_shell_syntax() {
   local dir="$1" s
-  for s in backup.sh restore.sh verify-local.sh copy-sync-config.sh lib.sh utils/generate-env.sh; do
+  for s in backup.sh restore.sh verify-local.sh copy-sync-config.sh lib.sh lib-test.sh migrate.sh migrate-test.sh utils/generate-env.sh; do
     bash -n "$dir/$s" 2>/dev/null || { printf 'shell syntax error: %s\n' "$s" >&2; return 1; }
   done
   sh -n "$dir/utils/generate-env.sh" 2>/dev/null || {
     printf 'POSIX sh syntax error: utils/generate-env.sh\n' >&2; return 1;
   }
+  local py
+  for py in filter_roles.py filter_roles_test.py; do
+    "$PYTHON" -c 'import sys; compile(open(sys.argv[1], encoding="utf-8").read(), sys.argv[1], "exec")' "$dir/$py" 2>/dev/null || {
+      printf 'Python syntax error: %s\n' "$py" >&2; return 1;
+    }
+  done
   if command -v node >/dev/null 2>&1; then
     node --check "$dir/utils/generate-keys.js" 2>/dev/null || {
       printf 'JavaScript syntax error: utils/generate-keys.js\n' >&2; return 1;
@@ -100,7 +116,8 @@ check_shell_syntax() {
       printf 'JavaScript syntax error: utils/generate-keys.test.js\n' >&2; return 1;
     }
   else
-    printf 'node unavailable; JS syntax check skipped (Docker fallback remains available)\n' >&2
+    printf 'node unavailable; JS syntax check NOT run\n' >&2
+    return 77
   fi
 }
 
@@ -112,7 +129,8 @@ check_generator_tests() {
       return 1
     }
   else
-    printf 'node unavailable; generator unit tests skipped\n' >&2
+    printf 'node unavailable; generator unit tests NOT run\n' >&2
+    return 77
   fi
 }
 
@@ -136,9 +154,45 @@ check_env_keys() {
 }
 
 check_manifest() {
-  local dir="$1"
+  local dir="$1" f
+  local required=(
+    docker-compose.yml Caddyfile .env.example secrets.env.example .gitattributes
+    powersync/service.yaml powersync/service.local.yaml
+    sql/01-replication-role.sql sql/02-bucket-storage.sql sql/03-restore-post.sql
+    backup.sh restore.sh lib.sh lib-test.sh migrate.sh migrate-test.sh filter_roles.py filter_roles_test.py copy-sync-config.sh verify-local.sh
+  )
+  for f in "${required[@]}"; do
+    grep -qF "*$f" "$dir/volumes/SHA256SUMS" 2>/dev/null || {
+      printf 'security-critical file missing from checksum manifest: %s\n' "$f" >&2
+      return 1
+    }
+  done
   (cd "$dir" && sha256sum -c volumes/SHA256SUMS >/dev/null) 2>/dev/null || {
     printf 'checksum manifest mismatch; run sha256sum -c volumes/SHA256SUMS for details\n' >&2
+    return 1
+  }
+  # A manifest generated over CRLF can pass on Windows and fail after Git's
+  # text normalization on Linux. Reject that state even if hashes were
+  # regenerated, and require the local checkout contract as well.
+  "$PYTHON" -c '
+from pathlib import Path
+import sys
+root = Path(sys.argv[1])
+errors = []
+attributes = (root / ".gitattributes").read_text(encoding="utf-8")
+if "* text=auto eol=lf" not in attributes:
+    errors.append("ops/selfhosted/.gitattributes must contain: * text=auto eol=lf")
+for line in (root / "volumes/SHA256SUMS").read_text(encoding="utf-8").splitlines():
+    if "*" not in line:
+        continue
+    name = line.split("*", 1)[1]
+    if b"\r\n" in (root / name).read_bytes():
+        errors.append("CRLF in manifest-covered file: " + name)
+if errors:
+    print("\n".join(errors), file=sys.stderr)
+    sys.exit(1)
+' "$dir" || {
+    printf 'line-ending/checkout contract failed; normalize covered files to LF and regenerate the manifest\n' >&2
     return 1
   }
 }
@@ -149,8 +203,20 @@ check_sync_copy() {
     printf 'sync copy lost the drift check\n' >&2
     return 1
   }
-  grep -qF 'chmod 0644 "$target_file"' "$dir/copy-sync-config.sh" 2>/dev/null || {
+  grep -qF 'mandatory drift checker not found' "$dir/copy-sync-config.sh" 2>/dev/null || {
+    printf 'sync copy can skip the mandatory drift checker\n' >&2
+    return 1
+  }
+  grep -qF 'refusing non-regular/symlink sync-config target' "$dir/copy-sync-config.sh" 2>/dev/null || {
+    printf 'sync copy lacks a non-regular/symlink target guard\n' >&2
+    return 1
+  }
+  grep -qF 'chmod 0644 "$tmp_target"' "$dir/copy-sync-config.sh" 2>/dev/null || {
     printf 'sync copy does not enforce container-readable permissions\n' >&2
+    return 1
+  }
+  grep -qF 'mv -fT -- "$tmp_target" "$target_file"' "$dir/copy-sync-config.sh" 2>/dev/null || {
+    printf 'sync copy does not use a same-directory atomic rename\n' >&2
     return 1
   }
 }
@@ -183,28 +249,61 @@ for client in data.get("client", []):
 }
 
 check_no_leaks() {
-  local dir="$1" root="$2" m count=0 found=0
-  while IFS= read -r m; do
-    [[ -n "$m" ]] || continue
-    count=$((count + 1))
-    # Patterns arrive on stdin, never in grep's argv.
-    if printf '%s\n' "$m" | grep -rqF \
-         --exclude='verify-local.sh' --exclude='.env' --exclude='.env.old' \
-         --exclude='secrets.env' --exclude-dir='backups' --exclude-dir='scratch' \
-         -f - "$dir" 2>/dev/null; then
-      printf 'leaked real environment value (length %d) found in templates\n' "${#m}" >&2
-      found=1
-    fi
-  done < <(derive_real_markers "$root")
-  [[ "$count" -eq 0 ]] && { printf 'no environment files to derive markers from\n' >&2; return 0; }
-  printf '%d markers checked\n' "$count" >&2
-  [[ "$found" -eq 0 ]]
+  local dir="$1" root="$2" markers count rc
+  markers="$(derive_real_markers "$root")"
+  count="$(printf '%s\n' "$markers" | sed '/^$/d' | wc -l | tr -d '[:space:]')"
+  if [[ "$count" -eq 0 ]]; then
+    printf 'no environment markers derived; leak scan NOT run\n' >&2
+    return 77
+  fi
+  # Do not rely on GNU grep --exclude: BusyBox grep rejects those options and
+  # an error in an `if` must never become a clean scan. Python is already a
+  # required static-check dependency; markers arrive on stdin, never argv.
+  if printf '%s\n' "$markers" | "$PYTHON" -c '
+import os, sys
+root = os.path.abspath(sys.argv[1])
+markers = [line.rstrip("\r\n") for line in sys.stdin if line.rstrip("\r\n")]
+excluded_files = {".env", ".env.old", "secrets.env"}
+excluded_dirs = {"backups", "scratch"}
+found = False
+errors = []
+for base, dirs, files in os.walk(root, followlinks=False):
+    dirs[:] = [d for d in dirs if d not in excluded_dirs and not os.path.islink(os.path.join(base, d))]
+    for name in files:
+        if name in excluded_files:
+            continue
+        path = os.path.join(base, name)
+        if os.path.islink(path):
+            continue
+        try:
+            with open(path, "rb") as fh:
+                data = fh.read()
+        except OSError as exc:
+            errors.append("%s: %s" % (os.path.relpath(path, root), exc.strerror or "read error"))
+            continue
+        for marker in markers:
+            if marker.encode("utf-8") in data:
+                print("leaked real environment value (length %d) found in %s" % (len(marker), os.path.relpath(path, root)), file=sys.stderr)
+                found = True
+for error in errors:
+    print("leak scan read error: " + error, file=sys.stderr)
+if errors:
+    sys.exit(2)
+sys.exit(1 if found else 0)
+' "$dir"; then
+    printf '%d markers checked\n' "$count" >&2
+    return 0
+  else
+    rc=$?
+    printf '%d markers checked\n' "$count" >&2
+    return "$rc"
+  fi
 }
 
 check_no_credential_argv() {
   local dir="$1" hit=0 p
   local targets=(
-    "$dir/backup.sh" "$dir/restore.sh" "$dir/sql/01-replication-role.sql"
+    "$dir/backup.sh" "$dir/restore.sh" "$dir/migrate.sh" "$dir/sql/01-replication-role.sql"
     "$dir/sql/02-bucket-storage.sql" "$dir/sql/03-restore-post.sql"
     "$dir/utils/generate-env.sh" "$dir/utils/generate-keys.js"
     "$dir/volumes/api/envoy/docker-entrypoint.sh"
@@ -286,6 +385,12 @@ check_sql_hygiene() {
   grep -qF 'grant connect, create on database powersync_bucket to powersync_storage;' "$dir/sql/02-bucket-storage.sql" 2>/dev/null || {
     printf '02 missing least-privilege bucket grant\n' >&2; hit=1;
   }
+  grep -qF 'left join pg_roles r on r.rolname = j.username' "$dir/sql/03-restore-post.sql" 2>/dev/null || {
+    printf '03 does not validate cron job owners against pg_roles\n' >&2; hit=1;
+  }
+  grep -qF "j.username <> 'postgres'" "$dir/sql/03-restore-post.sql" 2>/dev/null || {
+    printf '03 does not require the documented postgres cron owner\n' >&2; hit=1;
+  }
   if grep -qE '^[[:space:]]*#' "$dir"/sql/*.sql 2>/dev/null; then
     printf 'stray # comment in SQL files\n' >&2; hit=1
   fi
@@ -312,45 +417,318 @@ check_unverified_markers() {
   [[ "$hit" -eq 0 ]]
 }
 
+check_loopback_ports() {
+  local dir="$1"
+  "$PYTHON" - "$dir/docker-compose.yml" <<'PY'
+import sys, yaml
+with open(sys.argv[1], encoding='utf-8') as fh:
+    data = yaml.safe_load(fh)
+services = data.get('services', {})
+bad = []
+for name in ('db', 'api-gw', 'powersync'):
+    service = services.get(name)
+    if not isinstance(service, dict):
+        bad.append(name + ': service missing')
+        continue
+    for port in service.get('ports', []) or []:
+        text = str(port.get('published', '')) if isinstance(port, dict) else str(port)
+        if not (text.startswith('127.0.0.1:') or text.startswith('localhost:')):
+            bad.append(name + ': non-loopback port ' + text)
+if bad:
+    print('\n'.join(bad), file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
+check_replication_grants() {
+  local dir="$1"
+  "$PYTHON" - "$dir" "$repo_root" <<'PY'
+from pathlib import Path
+import re, sys
+root = Path(sys.argv[1])
+repo = Path(sys.argv[2])
+one = (root / 'sql/01-replication-role.sql').read_text(encoding='utf-8')
+three = (root / 'sql/03-restore-post.sql').read_text(encoding='utf-8')
+expected = [
+    'core.care_circles', 'core.memberships', 'core.profiles', 'core.patients',
+    'meds.medications', 'meds.regimens', 'meds.dose_log', 'meds.stock_movements',
+    'meds.pill_organizers', 'appointments.appointments', 'info.patient_info',
+]
+sensitive = [
+    'core.invitations', 'core.audit_log', 'core.patient_access_overrides',
+    'core.push_devices', 'core.member_removal_unlinks', 'meds.escalations',
+    'meds.stock_alerts',
+]
+errors = []
+for table in expected:
+    needle = 'grant select on table ' + table + ' to powersync_role;'
+    if one.count(needle) != 1:
+        errors.append('01 must grant exactly once: ' + table)
+    if table not in three:
+        errors.append('03 exact publication set missing: ' + table)
+for table in sensitive:
+    if table not in one:
+        errors.append('01 negative privilege check missing: ' + table)
+for name, text in (('01', one), ('03', three)):
+    if re.search(r'grant\s+select\s+on\s+all\s+tables', text, re.I):
+        errors.append(name + ' contains a schema-wide SELECT grant')
+    if re.search(r'alter\s+default\s+privileges[^;]*grant\s+select', text, re.I | re.S):
+        errors.append(name + ' contains a broad default SELECT grant')
+cloud = (repo / 'backend/setup_cloud.py').read_text(encoding='utf-8')
+for table in expected:
+    if table not in cloud:
+        errors.append('setup_cloud.py exact table list missing: ' + table)
+for relative in ('backend/powersync/README.md', 'docs/self-hosting.md'):
+    text = (repo / relative).read_text(encoding='utf-8')
+    for table in expected:
+        if table not in text:
+            errors.append(relative + ' exact grant list missing: ' + table)
+    if re.search(r'grant\s+select\s+on\s+all\s+tables', text, re.I):
+        errors.append(relative + ' contains a schema-wide SELECT grant')
+    if re.search(r'alter\s+default\s+privileges[^;]*grant\s+select', text, re.I | re.S):
+        errors.append(relative + ' contains a broad default SELECT grant')
+restore_doc = (repo / 'ops/backup/RESTORE.md').read_text(encoding='utf-8')
+if re.search(r'grant\s+select\s+on\s+all\s+tables', restore_doc, re.I):
+    errors.append('ops/backup/RESTORE.md contains a schema-wide SELECT grant')
+if '01-replication-role.sql' not in restore_doc or 'setup_cloud.py' not in restore_doc:
+    errors.append('ops/backup/RESTORE.md does not point to the exact-grant procedures')
+if 'powersync_bucket' not in three or 'powersync_storage' not in three:
+    errors.append('03 does not assert bucket database and login')
+if errors:
+    print('\n'.join(errors), file=sys.stderr)
+    sys.exit(1)
+PY
+}
+
+check_backup_and_restore_guards() {
+  local dir="$1" hit=0
+  grep -qF "grep -Eqi '^(COPY" "$dir/backup.sh" 2>/dev/null || {
+    printf 'backup auth.users guard is not anchored to COPY/INSERT\n' >&2; hit=1;
+  }
+  if grep -qE "grep -q ['\"][^'\"]*auth\\.users" "$dir/backup.sh" 2>/dev/null; then
+    printf 'backup contains an unanchored auth.users guard\n' >&2; hit=1
+  fi
+  grep -qF 'pg_cron extension registers' "$dir/backup.sh" 2>/dev/null || {
+    printf 'backup pg_cron wording is missing or contradictory\n' >&2; hit=1;
+  }
+  grep -qF 'POWERSYNC_ROLE_RESET_PASSWORD=1' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not align the replication credential\n' >&2; hit=1;
+  }
+  grep -qF 'POWERSYNC_STORAGE_RESET_PASSWORD=1' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not align the bucket credential\n' >&2; hit=1;
+  }
+  grep -qF 'powersync_role login failed' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not test the replication login\n' >&2; hit=1;
+  }
+  grep -qF 'powersync_storage login failed' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not test the bucket login\n' >&2; hit=1;
+  }
+  grep -qF "n.nspname = 'auth'" "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore target guard does not include auth tables\n' >&2; hit=1;
+  }
+  grep -qF 'filter_roles_py' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not use the platform-role preservation filter\n' >&2; hit=1;
+  }
+  grep -qF 'cron.database_name' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore does not precheck the pg_cron target database\n' >&2; hit=1;
+  }
+  [[ "$hit" -eq 0 ]]
+}
+
+check_noninteractive_and_file_guards() {
+  local dir="$1" hit=0 f
+  for f in backup.sh restore.sh migrate.sh; do
+    grep -qF 'command psql --no-password' "$dir/$f" 2>/dev/null || {
+      printf '%s can prompt for a database password\n' "$f" >&2; hit=1;
+    }
+    grep -qF 'require_perms_600 "$PGPASSFILE"' "$dir/$f" 2>/dev/null || {
+      printf '%s does not permission-check PGPASSFILE\n' "$f" >&2; hit=1;
+    }
+  done
+  grep -qF 'command pg_dump --no-password' "$dir/backup.sh" 2>/dev/null || {
+    printf 'backup pg_dump can prompt for a password\n' >&2; hit=1;
+  }
+  grep -qF 'command pg_dumpall --no-password' "$dir/backup.sh" 2>/dev/null || {
+    printf 'backup pg_dumpall can prompt for a password\n' >&2; hit=1;
+  }
+  grep -qF 'find "$migrations_dir" -maxdepth 1 -name' "$dir/migrate.sh" 2>/dev/null || {
+    printf 'migration non-regular-file guard is missing\n' >&2; hit=1;
+  }
+  grep -qF '! -type f -print -quit' "$dir/migrate.sh" 2>/dev/null || {
+    printf 'migration runner does not refuse symlinks/non-regular files\n' >&2; hit=1;
+  }
+  grep -qF -e '-- "$backup_file"' "$dir/restore.sh" 2>/dev/null || {
+    printf 'restore age input lacks an option terminator\n' >&2; hit=1;
+  }
+  [[ "$hit" -eq 0 ]]
+}
+
+check_lib_tests() {
+  local dir="$1" out rc
+  if out=$(cd "$dir" && bash lib-test.sh 2>&1); then
+    return 0
+  else
+    rc=$?
+    printf '%s\n' "$out" >&2
+    return "$rc"
+  fi
+}
+
+check_migration_tests() {
+  local dir="$1" out rc
+  if out=$(cd "$dir" && bash migrate-test.sh 2>&1); then
+    return 0
+  else
+    rc=$?
+    printf '%s\n' "$out" >&2
+    return "$rc"
+  fi
+}
+
+check_role_filter_tests() {
+  local dir="$1"
+  (cd "$dir" && PYTHONDONTWRITEBYTECODE=1 "$PYTHON" -m unittest filter_roles_test.py >/dev/null 2>&1) || {
+    printf 'role-restore filter tests failed (run python -m unittest filter_roles_test.py)\n' >&2
+    return 1
+  }
+}
+
+check_migration_wiring() {
+  local dir="$1" hit=0
+  grep -qF 'selfhosted.migration_history' "$dir/migrate.sh" 2>/dev/null || {
+    printf 'migration runner has no durable history table\n' >&2; hit=1;
+  }
+  grep -qF -- '--single-transaction' "$dir/migrate.sh" 2>/dev/null || {
+    printf 'migration runner does not use transactions\n' >&2; hit=1;
+  }
+  grep -qF 'bash migrate.sh --apply' "$dir/README.md" 2>/dev/null || {
+    printf 'quick start does not use the history runner\n' >&2; hit=1;
+  }
+  grep -qF 'State.Health.Status' "$dir/README.md" 2>/dev/null || {
+    printf 'quick start has no Auth/DB health wait\n' >&2; hit=1;
+  }
+  if grep -qF 'for file in ../../backend/supabase/migrations/*.sql' "$dir/README.md" 2>/dev/null; then
+    printf 'quick start regressed to the raw all-migrations loop\n' >&2; hit=1
+  fi
+  grep -qF -- '--adopt-through' "$dir/README.md" 2>/dev/null || {
+    printf 'pre-history adoption instructions are missing\n' >&2; hit=1;
+  }
+  [[ "$hit" -eq 0 ]]
+}
+
+# Exercise the copier against a disposable fake repository. Returns success
+# only when a valid copy works and all three unsafe/missing-input cases fail.
+check_copy_script_behavior() {
+  local dir="$1" fake rc=0 skipped=0
+  fake="$(mktemp -d "${TMPDIR:-/tmp}/family-care-copy-test.XXXXXX")"
+  mkdir -p "$fake/ops" "$fake/backend/powersync"
+  cp -r "$dir" "$fake/ops/selfhosted"
+  printf 'streams: []\n' >"$fake/backend/powersync/sync-config.yaml"
+  printf '#!/usr/bin/env bash\nexit 0\n' >"$fake/backend/powersync/check-sync-tests.sh"
+  chmod +x "$fake/backend/powersync/check-sync-tests.sh"
+  rm -f "$fake/ops/selfhosted/powersync/sync-config.yaml"
+  if ! bash "$fake/ops/selfhosted/copy-sync-config.sh" >/dev/null 2>&1 || \
+     ! cmp -s "$fake/backend/powersync/sync-config.yaml" "$fake/ops/selfhosted/powersync/sync-config.yaml"; then
+    printf 'valid sync copy failed\n' >&2; rc=1
+  fi
+  rm -f "$fake/ops/selfhosted/powersync/sync-config.yaml"
+  mkdir "$fake/ops/selfhosted/powersync/sync-config.yaml"
+  if bash "$fake/ops/selfhosted/copy-sync-config.sh" >/dev/null 2>&1; then
+    printf 'directory sync-config target was accepted\n' >&2; rc=1
+  fi
+  rmdir "$fake/ops/selfhosted/powersync/sync-config.yaml"
+  ln -s "$fake/backend/powersync/sync-config.yaml" "$fake/ops/selfhosted/powersync/sync-config.yaml" 2>/dev/null || true
+  if [[ -L "$fake/ops/selfhosted/powersync/sync-config.yaml" ]]; then
+    if bash "$fake/ops/selfhosted/copy-sync-config.sh" >/dev/null 2>&1; then
+      printf 'symlink sync-config target was accepted\n' >&2; rc=1
+    fi
+  else
+    printf 'SKIP symlink copy case: platform did not create a real symlink; refusal path NOT run\n' >&2
+    skipped=1
+  fi
+  rm -f "$fake/ops/selfhosted/powersync/sync-config.yaml"
+  rm -f "$fake/backend/powersync/check-sync-tests.sh"
+  if bash "$fake/ops/selfhosted/copy-sync-config.sh" >/dev/null 2>&1; then
+    printf 'missing drift checker was accepted\n' >&2; rc=1
+  fi
+  rm -rf -- "$fake"
+  if [[ "$rc" -eq 0 && "$skipped" -ne 0 ]]; then
+    return 77
+  fi
+  return "$rc"
+}
+
 run_check() {
-  local name="$1" out
+  local name="$1" out rc
   shift
   if out=$("$@" 2>&1); then
     pass "$name${out:+ — $out}"
   else
-    fail "$name: $out"
+    rc=$?
+    if [[ "$rc" -eq 77 ]]; then
+      skip "$name — $out"
+    else
+      fail "$name: $out"
+    fi
   fi
   return 0
 }
 
 run_self_test() {
-  local fault_count=0 caught=0
+  local fault_count=0 caught=0 skip_count=0
   SELF_TEST_TMP="$(mktemp -d "${TMPDIR:-/tmp}/selfhosted-selftest.XXXXXX")"
-  trap 'rm -rf -- "$SELF_TEST_TMP"' EXIT
+  SELF_TEST_MARKER_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/selfhosted-markers.XXXXXX")"
+  trap 'rm -rf -- "$SELF_TEST_TMP" "$SELF_TEST_MARKER_ROOT"' EXIT
   local tmp="$SELF_TEST_TMP"
+  local marker_root="$SELF_TEST_MARKER_ROOT"
   cp -r "$script_dir/." "$tmp/"
   rm -f "$tmp/.env" "$tmp/.env.old" "$tmp/secrets.env" "$tmp/docker-compose.yml.old"
   rm -rf "$tmp/backups" "$tmp/scratch"
   printf '%s\n' '=== failure-injection self-test ==='
 
   expect_failure() {
-    local label="$1"; shift
+    local label="$1" rc; shift
     if "$@" >/dev/null 2>&1; then
       printf 'FAIL self-test: %s NOT detected\n' "$label" >&2
       fault_count=$((fault_count + 1))
     else
-      printf 'PASS self-test: %s detected\n' "$label"
+      rc=$?
+      if [[ "$rc" -eq 77 ]]; then
+        printf 'SKIP self-test: %s could not run on this platform\n' "$label"
+        skip_count=$((skip_count + 1))
+      else
+        printf 'PASS self-test: %s detected\n' "$label"
+        caught=$((caught + 1))
+      fi
+    fi
+  }
+  expect_success() {
+    local label="$1" rc; shift
+    if "$@" >/dev/null 2>&1; then
+      printf 'PASS self-test: %s\n' "$label"
       caught=$((caught + 1))
+    else
+      rc=$?
+      if [[ "$rc" -eq 77 ]]; then
+        printf 'SKIP self-test: %s NOT run on this platform\n' "$label"
+        skip_count=$((skip_count + 1))
+      else
+        printf 'FAIL self-test: %s\n' "$label" >&2
+        fault_count=$((fault_count + 1))
+      fi
     fi
   }
 
-  local fake_marker='FAKE_leaked_publishable_key_12345678'
+  local fake_marker='FAKE_leaked_''publishable_key_12345678'
   printf 'supabase.publishableKey=%s\n' "$fake_marker" >> "$tmp/.env.example"
-  mkdir -p "$tmp/fake-root/android/environments"
-  printf 'supabase.publishableKey=%s\n' "$fake_marker" > "$tmp/fake-root/android/environments/fake.properties"
-  expect_failure 'injected leak' check_no_leaks "$tmp" "$tmp/fake-root"
-  rm -rf "$tmp/fake-root"
+  mkdir -p "$marker_root/android/environments"
+  printf 'supabase.publishableKey=%s\n' "$fake_marker" > "$marker_root/android/environments/fake.properties"
+  expect_failure 'injected leak' check_no_leaks "$tmp" "$marker_root"
   cp "$script_dir/.env.example" "$tmp/.env.example"
+  printf '# %s\n' "$fake_marker" >> "$tmp/verify-local.sh"
+  expect_failure 'leak inside scanner itself' check_no_leaks "$tmp" "$marker_root"
+  cp "$script_dir/verify-local.sh" "$tmp/verify-local.sh"
+  expect_success 'outside marker source alone is not a leak' check_no_leaks "$tmp" "$marker_root"
 
   printf 'bad: [unclosed\n' >> "$tmp/docker-compose.yml"
   expect_failure 'injected YAML error' check_yaml "$tmp"
@@ -396,29 +774,107 @@ run_self_test() {
   expect_failure 'checksum manifest mismatch' check_manifest "$tmp"
   cp "$script_dir/utils/generate-keys.js" "$tmp/utils/generate-keys.js"
 
-  local control_fail=0
+  # Rehash after CRLF conversion so only the explicit line-ending contract can
+  # detect this fault; an ordinary checksum mismatch would not prove the check.
+  "$PYTHON" -c '
+from pathlib import Path
+import hashlib, sys
+path = Path(sys.argv[1])
+path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+manifest = Path(sys.argv[2])
+lines = manifest.read_text(encoding="utf-8").splitlines()
+digest = hashlib.sha256(path.read_bytes()).hexdigest()
+manifest.write_text("\n".join(digest + " *filter_roles.py" if line.endswith("*filter_roles.py") else line for line in lines) + "\n", encoding="utf-8")
+' "$tmp/filter_roles.py" "$tmp/volumes/SHA256SUMS"
+  expect_failure 'CRLF with regenerated checksum' check_manifest "$tmp"
+  cp "$script_dir/filter_roles.py" "$tmp/filter_roles.py"
+  cp "$script_dir/volumes/SHA256SUMS" "$tmp/volumes/SHA256SUMS"
+
+  sed -i 's/127\.0\.0\.1:15432:5432/0.0.0.0:15432:5432/' "$tmp/docker-compose.yml"
+  expect_failure 'non-loopback database port' check_loopback_ports "$tmp"
+  cp "$script_dir/docker-compose.yml" "$tmp/docker-compose.yml"
+
+  sed -i '/grant select on table core.care_circles to powersync_role;/d' "$tmp/sql/01-replication-role.sql"
+  expect_failure 'missing exact replication grant' check_replication_grants "$tmp"
+  cp "$script_dir/sql/01-replication-role.sql" "$tmp/sql/01-replication-role.sql"
+
+  printf '\ngrep -q "auth.users" "$work_dir/data.sql"\n' >> "$tmp/backup.sh"
+  expect_failure 'unanchored auth.users backup guard' check_backup_and_restore_guards "$tmp"
+  cp "$script_dir/backup.sh" "$tmp/backup.sh"
+
+  sed -i 's/command psql --no-password/command psql/' "$tmp/backup.sh"
+  expect_failure 'interactive psql wrapper regression' check_noninteractive_and_file_guards "$tmp"
+  cp "$script_dir/backup.sh" "$tmp/backup.sh"
+
+  sed -i '/require_perms_600 "$PGPASSFILE"/d' "$tmp/backup.sh"
+  expect_failure 'missing pgpass permission check' check_noninteractive_and_file_guards "$tmp"
+  cp "$script_dir/backup.sh" "$tmp/backup.sh"
+
+  sed -i 's/! -type f -print -quit/-type f -print -quit/' "$tmp/migrate.sh"
+  expect_failure 'non-regular migration guard regression' check_noninteractive_and_file_guards "$tmp"
+  cp "$script_dir/migrate.sh" "$tmp/migrate.sh"
+
+  sed -i "/j.username <> 'postgres'/d" "$tmp/sql/03-restore-post.sql"
+  expect_failure 'cron owner assertion regression' check_sql_hygiene "$tmp"
+  cp "$script_dir/sql/03-restore-post.sql" "$tmp/sql/03-restore-post.sql"
+
+  expect_success 'sync copy valid/directory/symlink/missing-checker behavior' check_copy_script_behavior "$tmp"
+  expect_success 'strict secrets parser regression suite' check_lib_tests "$tmp"
+  expect_success 'migration orchestration regression suite' check_migration_tests "$tmp"
+  expect_success 'role-restore filter regression suite' check_role_filter_tests "$tmp"
+  printf '\nfor file in ../../backend/supabase/migrations/*.sql; do\n' >>"$tmp/README.md"
+  expect_failure 'raw all-migrations quick-start regression' check_migration_wiring "$tmp"
+  cp "$script_dir/README.md" "$tmp/README.md"
+
+  local control_fail=0 control_skip=0 rc
   local check
   for check in check_files_present check_yaml check_shell_syntax check_generator_tests check_env_keys check_manifest check_sync_copy \
                check_no_credential_argv check_no_hardcoded_secrets check_push_not_configured \
-               check_sql_hygiene check_unverified_markers; do
-    "$check" "$tmp" >/dev/null 2>&1 || {
-      printf 'FAIL self-test control: %s on clean set\n' "$check" >&2
-      control_fail=1
-    }
+               check_sql_hygiene check_unverified_markers check_loopback_ports check_replication_grants \
+               check_backup_and_restore_guards check_noninteractive_and_file_guards check_lib_tests check_migration_tests check_role_filter_tests check_migration_wiring; do
+    if "$check" "$tmp" >/dev/null 2>&1; then
+      :
+    else
+      rc=$?
+      if [[ "$rc" -eq 77 ]]; then
+        printf 'SKIP self-test control: %s NOT run on this platform\n' "$check"
+        control_skip=1
+      else
+        printf 'FAIL self-test control: %s on clean set\n' "$check" >&2
+        control_fail=1
+      fi
+    fi
   done
-  check_no_leaks "$tmp" "$repo_root" >/dev/null 2>&1 || {
-    printf 'FAIL self-test control: check_no_leaks on clean set\n' >&2
-    control_fail=1
-  }
-  if [[ "$control_fail" -eq 0 ]]; then
+  if check_no_leaks "$tmp" "$repo_root" >/dev/null 2>&1; then
+    :
+  else
+    rc=$?
+    if [[ "$rc" -eq 77 ]]; then
+      printf 'SKIP self-test control: check_no_leaks NOT run on this platform\n'
+      control_skip=1
+    else
+      printf 'FAIL self-test control: check_no_leaks on clean set\n' >&2
+      control_fail=1
+    fi
+  fi
+  if [[ "$control_fail" -ne 0 ]]; then
+    fault_count=$((fault_count + 1))
+  elif [[ "$control_skip" -ne 0 ]]; then
+    printf 'SKIP self-test: clean-set control incomplete on this platform\n'
+    skip_count=$((skip_count + 1))
+  else
     printf 'PASS self-test: clean file set passes all checks (no false positives)\n'
     caught=$((caught + 1))
-  else
-    fault_count=$((fault_count + 1))
   fi
 
-  printf '%s\n' "=== self-test: $caught passed, $fault_count failed ==="
-  [[ "$fault_count" -eq 0 ]]
+  printf '%s\n' "=== self-test: $caught passed, $fault_count failed, $skip_count skipped ==="
+  if [[ "$fault_count" -ne 0 ]]; then
+    return 1
+  elif [[ "$skip_count" -ne 0 ]]; then
+    printf 'self-test INCOMPLETE: skipped cases are NOT passes\n'
+    return 77
+  fi
+  return 0
 }
 
 run_static() {
@@ -437,14 +893,25 @@ run_static() {
   run_check 'push explicitly NOT CONFIGURED' check_push_not_configured "$target_dir"
   run_check 'SQL hygiene and bucket least privilege' check_sql_hygiene "$target_dir"
   run_check 'honest UNVERIFIED limits and safe JWKS profiles' check_unverified_markers "$target_dir"
+  run_check 'loopback-only database/API/PowerSync ports' check_loopback_ports "$target_dir"
+  run_check 'exact replication grants and restore assertions' check_replication_grants "$target_dir"
+  run_check 'backup auth guard and restore credential wiring' check_backup_and_restore_guards "$target_dir"
+  run_check 'noninteractive clients and permission/file guards' check_noninteractive_and_file_guards "$target_dir"
+  run_check 'strict secrets parser regression tests' check_lib_tests "$target_dir"
+  run_check 'migration history/adoption orchestration tests' check_migration_tests "$target_dir"
+  run_check 'platform-role preservation filter tests' check_role_filter_tests "$target_dir"
+  run_check 'health-ordered quick start and migration wiring' check_migration_wiring "$target_dir"
   echo
-  if [[ "$FAILED" -eq 0 ]]; then
-    log 'static checks passed: internal consistency only, not deployment proof.'
-    log 'See README.md for live evidence and remaining public-DNS/TLS/production checks.'
-    return 0
+  if [[ "$FAILED" -ne 0 ]]; then
+    log "static checks FAILED ($FAILED failed, $SKIPPED skipped) — fix before anything else"
+    return 1
+  elif [[ "$SKIPPED" -ne 0 ]]; then
+    log "static checks INCOMPLETE: $SKIPPED check group(s) skipped; this is NOT a pass. Run on Linux/CI with Node installed."
+    return 77
   fi
-  log 'static checks FAILED — fix before anything else'
-  return 1
+  log 'static checks passed: internal consistency only, not deployment proof.'
+  log 'See README.md for live evidence and remaining public-DNS/TLS/production checks.'
+  return 0
 }
 
 case "$mode" in

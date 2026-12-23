@@ -1,54 +1,40 @@
 -- =============================================================================
--- Family Care — true self-hosted Slice 1 — 01-replication-role.sql
+-- Family Care self-hosted Slice 1 — 01-replication-role.sql
 -- =============================================================================
 --
--- Creates the least-privilege PowerSync replication role on the SOURCE
--- Postgres. Run ONCE as the database superuser, after the migrations have
--- been applied (the migrations create the `powersync` publication; this
--- script creates the role that reads it).
+-- Creates or repairs the least-privilege PowerSync replication role on the
+-- SOURCE Postgres. Run as the database superuser after the migrations. It is
+-- safe to re-run: an existing role keeps its password, broad direct/default
+-- privileges are removed, and exactly the current publication tables are
+-- granted SELECT. A future synced table requires an explicit reviewed addition
+-- to the grant and sanity lists below; it is never granted implicitly.
 --
--- SECRETS — NONE in argv. Process arguments are world-readable via ps and
--- /proc/<pid>/cmdline on Linux. The role password is read from the
--- ENVIRONMENT via psql \getenv (requires psql 16+; the repo targets PG 17),
--- NOT from a --variable command-line flag (which would expose the secret in
--- argv). Setup:
+-- SECRETS — NONE in argv. The role password is read from the ENVIRONMENT via
+-- psql \getenv (psql 16+), never from a --variable flag. Load the chmod-600
+-- secrets file with ops/selfhosted/lib.sh (load_secrets), then ensure libpq
+-- connects as the administrator through PGHOST/PGPORT/PGUSER/PGDATABASE and
+-- PGPASSWORD or PGPASSFILE. Run with NO connection string and NO secret flag:
+--   psql --variable ON_ERROR_STOP=1 --file ops/selfhosted/sql/01-replication-role.sql
 --
---   1. Put POWERSYNC_ROLE_PASSWORD in the chmod-600 secrets file
---      (see secrets.env.example), then load it:
---        set -a; . ops/selfhosted/secrets.env; set +a
---      (or use lib.sh: load_secrets)
---   2. Ensure libpq can connect as superuser via PGHOST/PGUSER/PGPASSWORD
---      (or PGPASSFILE) from the same secrets file.
---   3. Run with NO connection string and NO --variable flag:
---        psql --variable ON_ERROR_STOP=1 --file ops/selfhosted/sql/01-replication-role.sql
---
--- The password is a [SECRET]: generate with `openssl rand -base64 32`, store
--- it in the password manager and in the chmod-600 secrets file. The same
--- value goes in .env as POWERSYNC_ROLE_PASSWORD for the PowerSync service
--- connection. Never inline it in SQL text, shell history, or this repo.
---
--- This SQL mirrors backend/powersync/README.md "Manual setup: replication
--- role" — keep the two in sync. `bypassrls` is required because one PowerSync
--- connection reads rows for many users; per-user filtering lives in
--- sync-config.yaml, never in RLS. Do NOT grant write access, do NOT grant
--- access to the auth schema, do NOT reuse this role for the app.
+-- `bypassrls` is required because one PowerSync connection reads rows for many
+-- users; per-user filtering lives in sync-config.yaml, never in RLS. Do NOT
+-- grant write access, auth access, or access to non-published tables, and do
+-- not reuse this role for the app. The same value goes in .env as
+-- PS_POWERSYNC_ROLE_PASSWORD for the PowerSync service connection.
 -- =============================================================================
 
--- Read the role password from the environment (set via the chmod-600 secrets
--- file). \getenv requires psql 16+. If the variable is unset, \getenv sets
--- the psql variable to an empty string and the create role below fails
--- loudly rather than creating a role with an empty password.
+\set powersync_password ''
 \getenv powersync_password POWERSYNC_ROLE_PASSWORD
 
--- Fail loudly if the password is empty — never create a role with no password.
-\if :{?powersync_password}
+select length(:'powersync_password') between 16 and 256 as powersync_password_ok \gset
+\if :powersync_password_ok
 \else
-  \echo 'ERROR: POWERSYNC_ROLE_PASSWORD is not set in the environment. Load the chmod-600 secrets file first (see header).'
+  \echo 'ERROR: POWERSYNC_ROLE_PASSWORD must be set and contain 16-256 characters.'
   \quit 1
 \endif
 
 -- Fail loudly if the publication the migrations were supposed to create is
--- missing — better to stop here than to debug a silent non-replication later.
+-- missing — better to stop here than to debug silent non-replication later.
 do $$
 begin
   if not exists (select 1 from pg_publication where pubname = 'powersync') then
@@ -57,42 +43,107 @@ begin
 end;
 $$;
 
-create role powersync_role with replication bypassrls login password :'powersync_password';
+-- Create only when absent. Re-running never changes an existing password;
+-- rotate it deliberately in both secrets.env and .env instead.
+select exists(select 1 from pg_roles where rolname = 'powersync_role') as powersync_role_exists \gset
+\if :powersync_role_exists
+  \echo 'powersync_role already exists; keeping its existing password.'
+\else
+  create role powersync_role with replication bypassrls login password :'powersync_password';
+  \echo 'created powersync_role.'
+\endif
 
--- Read-only access to the module schemas PowerSync replicates.
+-- restore.sh sets this non-secret flag only on a fresh disaster-recovery
+-- target, where the operator's new secrets.env is authoritative. Normal setup
+-- and re-runs leave an existing password untouched.
+\set reset_role_password ''
+\getenv reset_role_password POWERSYNC_ROLE_RESET_PASSWORD
+select coalesce(:'reset_role_password', '') = '1' as reset_role_password_ok \gset
+\if :reset_role_password_ok
+  alter role powersync_role with login password :'powersync_password';
+  \echo 'powersync_role password aligned with the restore secrets.'
+\endif
+
+-- Remove broad direct privileges before granting the exact publication set.
+-- This also repairs a role created by the older schema-wide grant procedure.
+revoke all on schema core from powersync_role;
+revoke all on schema meds from powersync_role;
+revoke all on schema appointments from powersync_role;
+revoke all on schema info from powersync_role;
+revoke all on all tables in schema core from powersync_role;
+revoke all on all tables in schema meds from powersync_role;
+revoke all on all tables in schema appointments from powersync_role;
+revoke all on all tables in schema info from powersync_role;
+revoke all on all sequences in schema core from powersync_role;
+revoke all on all sequences in schema meds from powersync_role;
+revoke all on all sequences in schema appointments from powersync_role;
+revoke all on all sequences in schema info from powersync_role;
+revoke all on all functions in schema core from powersync_role;
+revoke all on all functions in schema meds from powersync_role;
+revoke all on all functions in schema appointments from powersync_role;
+revoke all on all functions in schema info from powersync_role;
+revoke all on schema auth from powersync_role;
+revoke all on all tables in schema auth from powersync_role;
+revoke all on all sequences in schema auth from powersync_role;
+revoke all on all functions in schema auth from powersync_role;
+
+-- Remove old default grants as well. These statements affect default
+-- privileges granted by the administrator running this script; privileges
+-- granted by other roles or inherited through PUBLIC still require review.
+alter default privileges in schema core revoke select, insert, update, delete, truncate, references, trigger on tables from powersync_role;
+alter default privileges in schema meds revoke select, insert, update, delete, truncate, references, trigger on tables from powersync_role;
+alter default privileges in schema appointments revoke select, insert, update, delete, truncate, references, trigger on tables from powersync_role;
+alter default privileges in schema info revoke select, insert, update, delete, truncate, references, trigger on tables from powersync_role;
+alter default privileges in schema core revoke all on sequences from powersync_role;
+alter default privileges in schema meds revoke all on sequences from powersync_role;
+alter default privileges in schema appointments revoke all on sequences from powersync_role;
+alter default privileges in schema info revoke all on sequences from powersync_role;
+alter default privileges in schema core revoke all on functions from powersync_role;
+alter default privileges in schema meds revoke all on functions from powersync_role;
+alter default privileges in schema appointments revoke all on functions from powersync_role;
+alter default privileges in schema info revoke all on functions from powersync_role;
+
+-- Schema usage is required, but table SELECT is granted only on the exact 11
+-- tables in backend/powersync/sync-config.yaml and the powersync publication.
 grant usage on schema core to powersync_role;
-grant select on all tables in schema core to powersync_role;
 grant usage on schema meds to powersync_role;
-grant select on all tables in schema meds to powersync_role;
 grant usage on schema appointments to powersync_role;
-grant select on all tables in schema appointments to powersync_role;
 grant usage on schema info to powersync_role;
-grant select on all tables in schema info to powersync_role;
+grant select on table core.care_circles to powersync_role;
+grant select on table core.memberships to powersync_role;
+grant select on table core.profiles to powersync_role;
+grant select on table core.patients to powersync_role;
+grant select on table meds.medications to powersync_role;
+grant select on table meds.regimens to powersync_role;
+grant select on table meds.dose_log to powersync_role;
+grant select on table meds.stock_movements to powersync_role;
+grant select on table meds.pill_organizers to powersync_role;
+grant select on table appointments.appointments to powersync_role;
+grant select on table info.patient_info to powersync_role;
 
--- Cover tables added by future migrations. Run these as the role that owns
--- the future tables (normally postgres), not as powersync_role.
-alter default privileges in schema core grant select on tables to powersync_role;
-alter default privileges in schema meds grant select on tables to powersync_role;
-alter default privileges in schema appointments grant select on tables to powersync_role;
-alter default privileges in schema info grant select on tables to powersync_role;
-
--- Sanity check: the role must be able to read every synced table. The synced
--- table list is defined by backend/powersync/sync-config.yaml (11 streams) and
--- asserted by backend/supabase/tests/core_security_test.sql. If replication
--- later fails with "permission denied for table ...", the table was added
--- after `alter default privileges` and needs an explicit `grant select`.
+-- Sanity checks: every published table is readable, no published table is
+-- writable, and sensitive/non-published tables are not readable. A missing
+-- published table fails closed (run the migrations first); absent non-published
+-- tables are ignored for older migration states. The publication assertion in
+-- 03-restore-post.sql checks the exact set after a restore.
 do $$
 declare
   t text;
   missing text[] := array[]::text[];
-begin
-  foreach t in array array[
+  writable text[] := array[]::text[];
+  forbidden text[] := array[]::text[];
+  synced text[] := array[
     'core.care_circles', 'core.memberships', 'core.profiles', 'core.patients',
     'meds.medications', 'meds.regimens', 'meds.dose_log', 'meds.stock_movements',
-    'meds.pill_organizers',
-    'appointments.appointments',
-    'info.patient_info'
-  ] loop
+    'meds.pill_organizers', 'appointments.appointments', 'info.patient_info'
+  ];
+  not_synced text[] := array[
+    'core.invitations', 'core.audit_log', 'core.patient_access_overrides',
+    'core.push_devices', 'core.member_removal_unlinks',
+    'meds.escalations', 'meds.stock_alerts'
+  ];
+begin
+  foreach t in array synced loop
     if not exists (
       select 1 from pg_class c
       join pg_namespace n on n.oid = c.relnamespace
@@ -101,9 +152,40 @@ begin
     ) then
       missing := array_append(missing, t);
     end if;
+    if exists (
+      select 1 from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname || '.' || c.relname = t
+        and (
+          has_table_privilege('powersync_role', c.oid, 'INSERT') or
+          has_table_privilege('powersync_role', c.oid, 'UPDATE') or
+          has_table_privilege('powersync_role', c.oid, 'DELETE') or
+          has_table_privilege('powersync_role', c.oid, 'TRUNCATE') or
+          has_table_privilege('powersync_role', c.oid, 'REFERENCES') or
+          has_table_privilege('powersync_role', c.oid, 'TRIGGER')
+        )
+    ) then
+      writable := array_append(writable, t);
+    end if;
+  end loop;
+  foreach t in array not_synced loop
+    if exists (
+      select 1 from pg_class c
+      join pg_namespace n on n.oid = c.relnamespace
+      where n.nspname || '.' || c.relname = t
+        and has_table_privilege('powersync_role', c.oid, 'SELECT')
+    ) then
+      forbidden := array_append(forbidden, t);
+    end if;
   end loop;
   if array_length(missing, 1) is not null then
-    raise exception 'powersync_role cannot SELECT: %', array_to_string(missing, ', ');
+    raise exception 'powersync_role cannot SELECT published tables: %', array_to_string(missing, ', ');
+  end if;
+  if array_length(writable, 1) is not null then
+    raise exception 'powersync_role has write privileges on published tables: %', array_to_string(writable, ', ');
+  end if;
+  if array_length(forbidden, 1) is not null then
+    raise exception 'powersync_role can SELECT non-published tables: %', array_to_string(forbidden, ', ');
   end if;
 end;
 $$;

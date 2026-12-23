@@ -48,25 +48,36 @@ sh utils/generate-env.sh --profile local
 # into the git-ignored PowerSync mount.
 bash copy-sync-config.sh
 
-# Start only the official Supabase services first.
-docker compose up -d db api-gw auth rest
-docker compose ps
-
-# secrets.env is the shell fragment; .env is for Docker only — do NOT source .env.
-set -a
-. ./secrets.env
-set +a
-
-# Apply every migration in filename order, then the two PowerSync prerequisites.
-for file in ../../backend/supabase/migrations/*.sql; do
-  printf 'applying %s\n' "${file##*/}"
-  psql --variable ON_ERROR_STOP=1 --file "$file" || exit 1
+# Start only Postgres and Auth first. Wait for both health checks: app
+# migrations reference auth.users, so running them before GoTrue is ready races
+# Auth's own initialization.
+docker compose up -d db auth
+for service in db auth; do
+  id="$(docker compose ps -q "$service")"
+  for attempt in {1..60}; do
+    [[ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" == healthy ]] && break
+    sleep 2
+  done
+  [[ "$(docker inspect -f '{{.State.Health.Status}}' "$id")" == healthy ]] || {
+    printf 'service did not become healthy: %s\n' "$service" >&2
+    exit 1
+  }
 done
+
+# Load host-script secrets through the strict literal parser; never execute
+# secrets.env as shell code. .env is for Docker only — do NOT source either file.
+. ./lib.sh
+load_secrets ./secrets.env || exit 1
+
+# Apply only pending migrations and record their filename + SHA-256 history.
+# The default without --apply is a read-only plan.
+bash migrate.sh --apply
 psql --variable ON_ERROR_STOP=1 --file sql/01-replication-role.sql
 psql --variable ON_ERROR_STOP=1 --file sql/02-bucket-storage.sql
 
-# Start PowerSync too. It applies its own bucket-schema migrations.
-docker compose up -d
+# Start the gateway, REST and PowerSync only after the schema and roles exist.
+# PowerSync applies its own bucket-schema migrations.
+docker compose up -d api-gw rest powersync
 docker compose ps
 ```
 
@@ -138,6 +149,7 @@ ops/selfhosted/
 │                              loopback ports; Caddy behind unverified `tls` profile
 ├─ .env.example                Production-safe container-env placeholders
 ├─ secrets.env.example         Host-script libpq/role/backup/restore template
+├─ .gitattributes              LF checkout contract for exact-byte checksums
 ├─ utils/
 │  ├─ generate-env.sh          Profile selector, validation and safe file install
 │  ├─ generate-keys.js         No-secret-argv/no-secret-output key generator
@@ -148,14 +160,19 @@ ops/selfhosted/
 │  ├─ service.local.yaml       Disposable loopback only; block_local_jwks=false
 │  └─ sync-config.yaml         Generated, git-ignored copy — do not edit/commit
 ├─ volumes/                    11 official files + security-patched Envoy entrypoint + SHA256SUMS
+├─ migrate.sh                  Read-only plan / pending-only migration history
+├─ migrate-test.sh             Fake-psql plan/apply/adoption regression tests
+├─ filter_roles.py             Preserve target platform roles during restore
+├─ filter_roles_test.py        Quoting/secret-preservation regression tests
 ├─ sql/
-│  ├─ 01-replication-role.sql  Read-only replication login and publication guard
+│  ├─ 01-replication-role.sql  Idempotent exact-publication role repair + assertions
 │  ├─ 02-bucket-storage.sql    Idempotent dedicated login/db; CONNECT+CREATE only
-│  └─ 03-restore-post.sql      pg_cron jobs + publication/role assertions
-├─ copy-sync-config.sh         Drift check + sync-config copy
+│  └─ 03-restore-post.sql      pg_cron owner + exact publication/role/bucket assertions
+├─ copy-sync-config.sh         Mandatory drift check + safe sync-config install
 ├─ backup.sh                   Roles/schema/data incl. auth; age; optional S3
-├─ restore.sh                  Checksum verification; empty-target guard; post-SQL
-├─ lib.sh                      chmod-600 enforcement and secret loading
+├─ restore.sh                  Checksum verification; fresh-target guard; bucket/login checks
+├─ lib.sh                      chmod-600 enforcement and strict literal secret loading
+├─ lib-test.sh                 Parser regression tests (fake values only)
 ├─ Caddyfile                   UNVERIFIED public-TLS template
 └─ verify-local.sh             Static checks + failure-injection self-test
 ```
@@ -192,9 +209,12 @@ health data or push enablement was used.
 | Migrations | 17/17 applied; log recorded `migration_count=17 failed=0` |
 | Database behavior | 749/749 pgTAP assertions, 12 files; sync drift check covers 11 streams |
 | Read-only preflight | 7/7 live checks passed against gateway, all four schemas, JWKS and PowerSync |
+| Public JWKS | The live gateway returned exactly 1 EC key and no `oct`, `k` or `d` fields. Final Python and Android probes reject `oct` and private JWK fields (`k`, `d`, RSA private parameters), with adversarial fixtures |
+| Client tool versions | psql/pg_dump 17.12; age 1.3.2, including an encrypt/decrypt round-trip with a dash-prefixed input and the `--` terminator |
 | First launch | Found and fixed a composition-lifetime bug; clean explicit Connect reached sign-in and checkpoint without manual restart |
 | App round-trip | Circle, patient, medicine/regimen and dose uploaded and verified with psql; all downloaded after isolated app-data clear |
 | Restored stack | Backup/restore row counts matched, `auth.users` restored, 11 publication tables and exactly 3 correct cron jobs; repeated post-restore run idempotent; non-empty target refused |
+| Final wrapper restore | After the noninteractive-client and cron-owner changes, a fresh disposable target restored the latest encrypted backup: `auth.users=1`, 11 publication tables, 3 cron jobs all owned by `postgres`, bucket present, both PowerSync login proofs passed, and repeated `03-restore-post.sql` passed. History was 18 because this source intentionally retained its disposable probe migration; the clean integrated run below remains 17/17 |
 | Restored sync | PowerSync delivered 7 operations; after the bucket-SQL revision the emulator completed another checkpoint |
 | Bucket SQL revision | Ran twice on restored Postgres; password hash unchanged, administrator ownership enforced, CONNECT+CREATE present, no source CREATE/core/auth usage |
 | SMTP | Without a sink recovery returned HTTP 500; with the sink HTTP 200 and the expected recipient/subject/verification link arrived |
@@ -203,9 +223,17 @@ health data or push enablement was used.
 | Fresh integrated stack | A clean scratch copy of the repo files generated new keys, applied 17/17 migrations, passed 7/7 preflight and 749/749 pgTAP checks, and replicated cleanly with 11 publication tables, 3 cron jobs and push `0|t|t` |
 | Fresh integrated app round-trip | Explicit Connect + disposable sign-in completed checkpoint 0; circle `46c57060-7cc2-47cc-abfe-155376931ccf` and its membership were verified in Postgres; after isolated app-data clear, a new client downloaded 4 operations including that exact circle ID |
 | Warm VIEW intents | Before the fix a warm invalid link stayed on Today. After it, invalid and valid warm links open Change server; valid input is prefill-only with the warning and explicit Save, cancel returns to Today, and backend-preference hashes stay unchanged |
-| Generator unit tests | `node --test utils/generate-keys.test.js`: 2/2 pass for local and production profiles |
-| Integrated static checks | All groups pass; failure injection 13/13 caught with no clean-set false positives; `docker compose config --quiet` passes |
-| Full suites after final app edits | Android: 119 suites, **1,156 tests, 0 failures, 0 errors, 16 skipped**. Backend: **72 tests OK, 1 skipped**. Targeted runtime/probe/setup/wiring tests: 27/27 |
+| Generator unit tests | `node --test utils/generate-keys.test.js`: 2/2 pass for local and production profiles on Windows and Linux. The Linux run caught and now regresses the template-file mode bug: generation explicitly chmods both existing files to 0600 |
+| Leak-scanner portability | The Linux/BusyBox run caught and now regresses GNU-`grep --exclude` fail-open behavior. The Python scanner checks markers via stdin, reports read errors, and returns incomplete (77) when no markers can be derived |
+| Migration refusal atomicity | A symlinked migration is refused before any `--apply` write; the fake-psql regression proves no history table is created before validation |
+| Checkout line endings | `ops/selfhosted/.gitattributes` forces `text=auto eol=lf`; all covered files were normalized and the manifest regenerated. A temporary-index fresh checkout with `core.autocrlf=true` passed `sha256sum -c volumes/SHA256SUMS` for every entry; failure injection also catches CRLF even when its hash is regenerated |
+| Integrated static checks | Linux: **21/21 groups pass**; failure injection **28/28 caught**, no clean-set false positives; source and target `docker compose config --quiet` pass. Windows correctly reports platform skips and exits **77**, not a vacuous pass |
+| Full suites after final app edits | Android: **120 suites, 1,173 tests, 0 failures, 0 errors, 16 skipped**. Backend: **82 tests OK, 2 skipped**. Role filter: **8/8**; generator: **2/2**; Linux lib/migrate regression suites: pass |
+
+On a platform that cannot enforce the required file modes or create symlinks,
+`verify-local.sh` prints `SKIP` and exits **77** for an incomplete result. Run
+the complete static and failure-injection suites on Linux/CI; exit 0 is only
+for checks that actually ran and passed.
 
 The operator guide and detailed evidence index are in
 `docs/self-hosting-docker.md`. Static checks are not a substitute for the live
@@ -225,27 +253,57 @@ bash backup.sh --env prod --output-dir /secure/path/outside/repo --no-upload
 
 The script dumps roles, schema and data (including `auth.users`), writes a
 manifest, encrypts with age, and optionally uploads with a Content-MD5 check.
-It fails loudly if `auth.users` is absent. PowerSync bucket storage is
-reconstructible and intentionally not backed up; pg_cron jobs are recreated by
-`03-restore-post.sql`.
+It verifies the `auth.users` DDL and actual COPY/INSERT statements when rows
+exist; an empty table is accepted only after an independent source count proves
+it is empty. PowerSync bucket storage is reconstructible and intentionally not
+backed up. The pinned
+pg_cron extension registers its job tables for pg_dump; `03-restore-post.sql`
+still verifies/recreates the jobs so a different extension version or dump
+context cannot silently produce a schedule-less restore.
 
 ### Restore
 
-Point `RESTORE_PG*` at an **empty scratch/replacement** database, never a
-database holding data you need:
+Point `RESTORE_PG*` at a **new blank database in a fresh scratch/replacement
+cluster**, never a database holding data you need. Do not use the initialized
+`postgres` database on an official image: its Auth tables are expected to make
+the guard refuse it. Create a separate blank DB (example
+`familycare_restore`), stop target Auth/REST/PowerSync, and configure pg_cron
+for that DB before restoring:
+
+```sh
+# Run against the fresh target's administrative postgres DB, then restart only
+# the target db container. Use RESTORE_PGUSER=supabase_admin on the official
+# image (a superuser); RESTORE_PGADMINDATABASE=postgres remains the admin DB.
+psql --command 'create database familycare_restore;'
+psql --command "alter system set cron.database_name = 'familycare_restore';"
+docker compose restart db
+```
+
+Set `RESTORE_PGDATABASE=familycare_restore` and the target admin credentials in
+`secrets.env`. The guard refuses app/Auth tables, an existing bucket, stale
+PowerSync roles, and a `cron.database_name` different from the target DB. On a
+bare Postgres target already using `postgres` with pg_cron configured for that
+same DB, no rename is needed. After restore, configure the replacement app
+stack to use the restored DB name before starting its services.
 
 ```sh
 bash restore.sh /path/backup.tar.gz.age /path/age-identity.txt --secrets-file ./secrets.env
 ```
 
-The script verifies checksums, refuses a non-empty app target, restores roles +
-schema + data, and runs the mandatory post-restore SQL. Compare row counts with
-`ops/backup/compare-counts.sql`, confirm `auth.users`, repoint PowerSync, and
-confirm a real app sync. Record every drill.
+The script verifies checksums, refuses an initialized target, restores roles +
+schema + data, repairs the exact replication grants, recreates the bucket
+database/login, aligns both role passwords with the new `secrets.env`, tests
+both logins, and runs the mandatory post-restore assertions. Those assertions
+include the exact publication/grants, bucket login, and all three cron job
+definitions **and owners**: each job must run as the existing `postgres` role,
+because `cron.schedule` upserts named jobs per username. Compare row counts
+with `ops/backup/compare-counts.sql`, confirm `auth.users`, repoint PowerSync,
+and confirm a real app sync. Record every drill.
 
 | Date | Backup | Result |
 |---|---|---|
 | 2026-12-22 | `family-care-selfhosted-dev-20261222T160225Z.tar.gz.age` | Disposable restore passed; counts/auth/cron/publication verified; restored app sync passed; non-empty target refused |
+| 2026-12-22 | `family-care-selfhosted-dev-20261222T201904Z.tar.gz.age` | Final noninteractive-wrapper restore passed on a fresh disposable target; auth/history/publication/bucket verified, all 3 cron owners were `postgres`, both PowerSync logins passed, and repeated post-restore SQL passed. Source history was 18 due to the intentional disposable probe migration |
 
 ### Monitoring and upgrades
 
@@ -253,11 +311,23 @@ confirm a real app sync. Record every drill.
   public URLs after production TLS exists; monitor container health, PowerSync
   metrics/logs, disk space and certificate expiry.
 - Back up first, then upgrade pinned images deliberately. Read the exact
-  PowerSync release notes and Supabase pin changes. Re-run migrations, pgTAP,
-  preflight and an app sync round-trip after every upgrade.
-- Migrations are forward-only. Version migrations + `sync-config.yaml` + minimum
-  compatible APK together; rollback means restoring a matching backup and using
-  a matching APK, not merely installing an older APK.
+  PowerSync release notes and Supabase pin changes. From `ops/selfhosted`, run
+  `bash migrate.sh` for a read-only pending plan, then `bash migrate.sh --apply`
+  to apply **only new files** and record their checksums. Run pgTAP, preflight
+  and an app sync round-trip after every upgrade.
+- Migrations are forward-only. The runner refuses a changed already-applied
+  file; add a new migration instead of editing an applied one. Version
+  migrations + `sync-config.yaml` + minimum compatible APK together; rollback
+  means restoring a matching backup and using a matching APK, not merely
+  installing an older APK.
+- **Adopting a pre-history stack:** the old raw-psql quick start had no history
+  table. First verify the existing schema really matches the release through a
+  specific migration, then run (example for the current last migration):
+  `bash migrate.sh --apply --adopt-through 20261220120000_pill_organizers.sql --yes`.
+  Adoption refuses a nonempty history and applies only later files. It is an
+  explicit operator attestation, not schema detection; never use it to guess.
+  Backups made after adoption carry the history table, so later restores can
+  use the normal pending-only path.
 
 ## Push: explicitly NOT CONFIGURED
 

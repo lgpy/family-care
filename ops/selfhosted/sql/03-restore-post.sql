@@ -2,44 +2,26 @@
 -- Family Care — true self-hosted Slice 1 — 03-restore-post.sql
 -- =============================================================================
 --
--- Post-restore steps that pg_dump does NOT carry. Run AFTER restoring
--- roles.sql + schema.sql + data.sql into a fresh stack (see restore.sh and
--- README.md "Restore"). Nothing in this file is optional: a restore that
--- skips it leaves the deployment silently degraded.
+-- Mandatory post-restore verification. restore.sh runs 01-replication-role.sql
+-- and 02-bucket-storage.sql first, then runs this file as postgres against the
+-- restored application database. It takes NO password and NO secret
+-- --variable flag; libpq target credentials come from the environment.
 --
--- SECRETS — NONE. This file takes NO password and NO --variable flag. It
--- verifies the replication role exists; if it is missing, it tells the
--- operator to run sql/01-replication-role.sql separately (that script reads
--- the password from the environment via \getenv, never from argv). restore.sh
--- invokes this file as:
---   psql --variable ON_ERROR_STOP=1 --file ops/selfhosted/sql/03-restore-post.sql
--- with libpq target credentials in the environment (RESTORE_PG* mapped onto
--- PG* by restore.sh) — no connection string in argv.
+-- The pinned pg_cron extension registers cron.job/cron.job_run_details with
+-- pg_extension_config_dump, so a normal pg_dump data dump includes job rows.
+-- This file still verifies and, when necessary, recreates them: extension
+-- versions, dump options and restore contexts must not be assumed to preserve
+-- a working schedule. It also fail-closed checks that all three jobs run as
+-- the existing postgres role, the replication role, the exact publication set,
+-- and the separate bucket database/login. restore.sh deliberately sets SESSION
+-- AUTHORIZATION postgres because cron.schedule's named-job upsert is per user.
 --
--- What pg_dump does NOT include, and what this file therefore re-creates or
--- verifies:
---   1. pg_cron job definitions (cron.job lives outside the dump).
---   2. The powersync_role replication login — VERIFIED here; if missing, the
---      operator runs 01-replication-role.sql (which handles the password via
---      the environment, not argv).
---   3. The `powersync` publication (schema.sql should carry it; verified here).
---   4. Vault secrets — NOT in the dump. Slice 1 has NO Vault secrets by
---      design (push is NOT CONFIGURED), so there is nothing to re-create;
---      this file asserts that explicitly so a future Slice 2 restore does
---      not silently lose them.
+-- Slice 1 has NO Vault secrets by design (push is NOT CONFIGURED). A future
+-- push-enabled restore must handle Vault secrets separately; they are not in
+-- pg_dump and must never be silently assumed restored.
 -- =============================================================================
 
 -- --- 1. pg_cron jobs -----------------------------------------------------------
--- [UNVERIFIED] Requires pg_cron on the target image (it is a hard dependency
--- of the migrations anyway — see 20261118140000_core_m2_fixes.sql:387). If
--- pg_cron is absent this block raises; that is a failed restore, not a warning.
---
--- Slice 1 expects exactly ONE active job: the audit-log retention purge.
--- The two push jobs (push_escalation_tick, stock_low_daily) are created by
--- the migrations but no-op at runtime because their Vault secrets are absent
--- (push is NOT CONFIGURED in Slice 1). They are listed here for completeness
--- and MUST be reported as unconfigured by verify-local.sh, never as healthy.
-
 do $$
 begin
   if not exists (select 1 from pg_extension where extname = 'pg_cron') then
@@ -80,67 +62,6 @@ begin
 end;
 $$;
 
--- --- 2. Replication role: VERIFY only, never re-create here -------------------------
--- This file deliberately takes NO password. If the role is missing, the
--- operator runs sql/01-replication-role.sql, which reads the password from
--- the environment via \getenv (chmod-600 secrets file) — never from a
--- --variable argv flag. Re-creating a role with a password inside this file
--- would require the secret in argv or inline SQL text; both are refused.
-do $$
-begin
-  if not exists (select 1 from pg_roles where rolname = 'powersync_role') then
-    raise notice 'powersync_role is MISSING. Run sql/01-replication-role.sql separately (it reads POWERSYNC_ROLE_PASSWORD from the environment via \getenv — see its header). Do NOT pass the password as a --variable flag.';
-  else
-    raise notice 'powersync_role exists';
-  end if;
-end;
-$$;
-
--- Re-assert the grants and default privileges IF the role exists (idempotent;
--- mirrors 01-replication-role.sql — keep the two in sync). Wrapped in a
--- conditional so a missing role does not abort the rest of the checks.
-do $$
-begin
-  if exists (select 1 from pg_roles where rolname = 'powersync_role') then
-    execute 'grant usage on schema core to powersync_role';
-    execute 'grant select on all tables in schema core to powersync_role';
-    execute 'grant usage on schema meds to powersync_role';
-    execute 'grant select on all tables in schema meds to powersync_role';
-    execute 'grant usage on schema appointments to powersync_role';
-    execute 'grant select on all tables in schema appointments to powersync_role';
-    execute 'grant usage on schema info to powersync_role';
-    execute 'grant select on all tables in schema info to powersync_role';
-    execute 'alter default privileges in schema core grant select on tables to powersync_role';
-    execute 'alter default privileges in schema meds grant select on tables to powersync_role';
-    execute 'alter default privileges in schema appointments grant select on tables to powersync_role';
-    execute 'alter default privileges in schema info grant select on tables to powersync_role';
-  end if;
-end;
-$$;
-
--- --- 3. Publication ---------------------------------------------------------------
-do $$
-begin
-  if not exists (select 1 from pg_publication where pubname = 'powersync') then
-    raise exception 'publication "powersync" is missing after restore; schema.sql did not carry it — restore failed';
-  end if;
-end;
-$$;
-
--- --- 4. Vault -----------------------------------------------------------------------
--- Slice 1 has no Vault secrets (push is NOT CONFIGURED). Assert that no
--- push-critical secret is expected, so a future Slice 2 restore is forced to
--- confront this step instead of silently losing secrets.
-do $$
-begin
-  if exists (select 1 from pg_namespace where nspname = 'vault') then
-    raise notice 'vault schema exists; Slice 1 uses no Vault secrets. If push is ever enabled (Slice 2), its secrets (escalate_url, dose_confirmed_url, stock_low_url, appointment_changed_url, push_cron_secret) are NOT in pg_dump and MUST be re-created deliberately — see ops/backup/RESTORE.md §2 step 4 for the hosted equivalent.';
-  else
-    raise notice 'no vault schema; consistent with Slice 1 (push NOT CONFIGURED)';
-  end if;
-end;
-$$;
-
 -- Fail loudly on duplicate names or a missing/wrong definition. A row count
 -- alone cannot reveal two copies of the same purge job.
 do $$
@@ -168,16 +89,112 @@ begin
   ) then
     raise exception 'pg_cron job definitions are missing or different after restore';
   end if;
+
+  -- The restore procedure intentionally requires the platform's postgres role:
+  -- restore.sh checks cron.database_name before running this file. A restored
+  -- job owned by a filtered-out role would exist but never run successfully.
+  if not exists (select 1 from pg_roles where rolname = 'postgres') then
+    raise exception 'postgres role is missing; this restore procedure requires the Supabase platform role';
+  end if;
+
+  if exists (
+    select 1
+    from cron.job j
+    left join pg_roles r on r.rolname = j.username
+    where j.jobname in ('core_purge_audit_log', 'push_escalation_tick', 'stock_low_daily')
+      and (j.username <> 'postgres' or r.rolname is null)
+  ) then
+    raise exception 'pg_cron jobs must run as the existing postgres role; inspect cron.job.username and rerun the migration that created them';
+  end if;
 end;
 $$;
 
--- --- Final report ---------------------------------------------------------------------
+-- --- 2. Replication role: fail closed, never re-create here ---------------------
+-- 01 owns password handling and exact grants. This file deliberately has no
+-- password and no grant statements, so the two privilege lists cannot drift.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'powersync_role') then
+    raise exception 'powersync_role is missing after restore; run 01-replication-role.sql with the restore environment — restore failed';
+  end if;
+  if not exists (
+    select 1 from pg_roles
+    where rolname = 'powersync_role' and rolcanlogin and rolreplication and rolbypassrls
+  ) then
+    raise exception 'powersync_role lacks LOGIN/REPLICATION/BYPASSRLS after restore';
+  end if;
+end;
+$$;
+
+-- --- 3. Exact publication set ---------------------------------------------------
+-- The app currently publishes exactly these 11 tables. An unexpected extra
+-- table is a security-relevant drift, not a successful restore.
+do $$
+declare
+  expected constant text[] := array[
+    'appointments.appointments', 'core.care_circles', 'core.memberships',
+    'core.patients', 'core.profiles', 'info.patient_info', 'meds.dose_log',
+    'meds.medications', 'meds.pill_organizers', 'meds.regimens',
+    'meds.stock_movements'
+  ];
+  actual text[];
+begin
+  if not exists (select 1 from pg_publication where pubname = 'powersync') then
+    raise exception 'publication "powersync" is missing after restore — restore failed';
+  end if;
+  select coalesce(
+    array_agg(schemaname || '.' || tablename order by schemaname, tablename),
+    array[]::text[]
+  ) into actual
+  from pg_publication_tables where pubname = 'powersync';
+  if actual <> expected then
+    raise exception 'powersync publication drift after restore; expected %, got %', expected, actual;
+  end if;
+end;
+$$;
+
+-- --- 4. Bucket storage ----------------------------------------------------------
+-- Bucket contents are reconstructible, but the database and login are required
+-- for PowerSync to start and are therefore mandatory restore preconditions.
+do $$
+begin
+  if not exists (select 1 from pg_roles where rolname = 'powersync_storage' and rolcanlogin) then
+    raise exception 'powersync_storage login is missing after restore; run 02-bucket-storage.sql — restore failed';
+  end if;
+  if not exists (select 1 from pg_database where datname = 'powersync_bucket') then
+    raise exception 'powersync_bucket database is missing after restore; run 02-bucket-storage.sql — restore failed';
+  end if;
+  if not has_database_privilege('powersync_storage', 'powersync_bucket', 'CONNECT')
+     or not has_database_privilege('powersync_storage', 'powersync_bucket', 'CREATE') then
+    raise exception 'powersync_storage lacks CONNECT/CREATE on powersync_bucket after restore';
+  end if;
+  if exists (
+    select 1 from pg_database d join pg_roles r on r.oid = d.datdba
+    where d.datname = 'powersync_bucket' and r.rolname = 'powersync_storage'
+  ) then
+    raise exception 'powersync_bucket must be owned by the administrator, not powersync_storage';
+  end if;
+end;
+$$;
+
+-- --- 5. Vault -------------------------------------------------------------------
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'vault') then
+    raise notice 'vault schema exists; Slice 1 uses no Vault secrets. If push is ever enabled (Slice 2), its secrets are NOT in pg_dump and MUST be re-created deliberately — see ops/backup/RESTORE.md §2 step 4 for the hosted equivalent.';
+  else
+    raise notice 'no vault schema; consistent with Slice 1 (push NOT CONFIGURED)';
+  end if;
+end;
+$$;
+
+-- --- Final non-secret report -----------------------------------------------------
 select 'restore-post check' as step, 'pg_cron jobs' as item, count(*)::text as detail
   from cron.job
 union all
 select 'restore-post check', 'powersync publication tables',
        count(*)::text from pg_publication_tables where pubname = 'powersync'
 union all
-select 'restore-post check', 'powersync_role exists',
-       case when exists (select 1 from pg_roles where rolname = 'powersync_role')
-            then 'yes' else 'NO — run 01-replication-role.sql (password via environment, not argv)' end;
+select 'restore-post check', 'powersync_role', 'present with required attributes'
+union all
+select 'restore-post check', 'powersync_bucket', 'present with CONNECT/CREATE for powersync_storage';

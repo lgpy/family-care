@@ -165,5 +165,12 @@ secretsText = setKeys(secretsText, {
   POWERSYNC_STORAGE_PASSWORD: storagePassword,
 });
 
+// mode only applies when writeFileSync creates a file. The wrapper copies
+// templates first, so restrict the existing files BEFORE any generated secret
+// is written. If chmod fails, no credential has been exposed; if a later write
+// fails, the file is still 0600. This closes the permissive-mode window rather
+// than merely repairing it after the secret reaches disk.
+fs.chmodSync(envPath, 0o600);
+fs.chmodSync(secretsPath, 0o600);
 fs.writeFileSync(envPath, envText, { mode: 0o600 });
 fs.writeFileSync(secretsPath, secretsText, { mode: 0o600 });
