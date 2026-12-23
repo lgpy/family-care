@@ -32,14 +32,35 @@ class BackendConfigTest {
         assertTrue(BackendConfigRules.isValidUrl("https://abc.supabase.co"))
         assertTrue(BackendConfigRules.isValidUrl("https://abc.supabase.co/"))
         assertTrue(BackendConfigRules.isValidUrl("http://localhost:54321"))
-        assertTrue(BackendConfigRules.isValidUrl("http://10.0.2.2:8080"))
+        assertTrue(BackendConfigRules.isValidUrl("http://10.0.2.2:8080", isEmulator = true))
+        assertFalse(BackendConfigRules.isValidUrl("http://10.0.2.2:8080", isEmulator = false))
         assertTrue(BackendConfigRules.isValidUrl("http://127.0.0.1:8000"))
         assertFalse(BackendConfigRules.isValidUrl("http://abc.supabase.co"))
         assertFalse(BackendConfigRules.isValidUrl("abc.supabase.co"))
         assertFalse(BackendConfigRules.isValidUrl("https://"))
         assertFalse(BackendConfigRules.isValidUrl("https://my powersync"))
         assertFalse(BackendConfigRules.isValidUrl("https://abc.supabase.co/rest?x=1"))
+        assertFalse(BackendConfigRules.isValidUrl("https://abc.supabase.co:99999"))
+        assertFalse(BackendConfigRules.isValidUrl("https://abc.supabase.co:bad"))
         assertFalse(BackendConfigRules.isValidUrl(""))
+    }
+
+    @Test
+    fun `new input requires a publishable key but stored legacy configs remain readable`() {
+        val legacy = "k".repeat(30)
+        assertTrue(BackendConfigRules.isValidKey(TEST_KEY))
+        assertFalse(BackendConfigRules.isValidKey(legacy))
+        assertFalse(BackendConfigRules.isValidKey("sb_secret_" + "x".repeat(30)))
+        assertEquals(
+            setOf(BackendField.SUPABASE_KEY),
+            BackendConfigRules.errors(validDraft.copy(supabasePublishableKey = legacy)),
+        )
+        assertTrue(
+            BackendConfigRules.errors(
+                validDraft.copy(supabasePublishableKey = legacy),
+                allowLegacyKey = true,
+            ).isEmpty(),
+        )
     }
 
     @Test

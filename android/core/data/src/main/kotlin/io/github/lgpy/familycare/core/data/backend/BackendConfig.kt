@@ -83,16 +83,31 @@ enum class BackendField {
  */
 object BackendConfigRules {
 
-    private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1", "10.0.2.2")
+    private val LOCAL_HOSTS = setOf("localhost", "127.0.0.1")
+    private const val EMULATOR_HOST = "10.0.2.2"
+    private const val PUBLISHABLE_PREFIX = "sb_publishable_"
 
     private const val GOOGLE_CLIENT_SUFFIX = ".apps.googleusercontent.com"
 
-    /** The form's fields that are not valid. Empty means it can be saved. */
-    fun errors(draft: BackendConfigDraft): Set<BackendField> {
+    /**
+     * The form's fields that are not valid. Empty means it can be saved.
+     * [allowLegacyKey] is only for reading an existing private preference;
+     * new form and link input always requires the publishable-key format.
+     */
+    fun errors(
+        draft: BackendConfigDraft,
+        allowLegacyKey: Boolean = false,
+        isEmulator: Boolean = isEmulatorDevice(),
+    ): Set<BackendField> {
         val errors = mutableSetOf<BackendField>()
-        if (!isValidUrl(draft.supabaseUrl)) errors += BackendField.SUPABASE_URL
-        if (!isValidKey(draft.supabasePublishableKey)) errors += BackendField.SUPABASE_KEY
-        if (!isValidUrl(draft.powerSyncUrl)) errors += BackendField.POWERSYNC_URL
+        if (!isValidUrl(draft.supabaseUrl, isEmulator)) errors += BackendField.SUPABASE_URL
+        val keyValid = if (allowLegacyKey) {
+            isValidLegacyKey(draft.supabasePublishableKey)
+        } else {
+            isValidKey(draft.supabasePublishableKey)
+        }
+        if (!keyValid) errors += BackendField.SUPABASE_KEY
+        if (!isValidUrl(draft.powerSyncUrl, isEmulator)) errors += BackendField.POWERSYNC_URL
         if (!isValidGoogleClientId(draft.googleWebClientId)) errors += BackendField.GOOGLE_CLIENT_ID
         return errors
     }
@@ -119,23 +134,64 @@ object BackendConfigRules {
 
     fun trimUrl(raw: String): String = raw.trim().trimEnd('/')
 
-    fun isValidUrl(raw: String): Boolean {
+    fun isValidUrl(raw: String, isEmulator: Boolean = isEmulatorDevice()): Boolean {
         val value = trimUrl(raw)
         if (value.isEmpty() || value.any { it.isWhitespace() }) return false
         val uri = runCatching { URI(value) }.getOrNull() ?: return false
         val host = uri.host?.takeIf { it.isNotBlank() } ?: return false
         val scheme = uri.scheme?.lowercase() ?: return false
         if (uri.rawQuery != null || uri.rawFragment != null || uri.rawUserInfo != null) return false
+        // Non-numeric ports such as ':bad' make URI.host null (handled
+        // above); numeric out-of-range ports parse and are rejected here.
+        val port = uri.port
+        if (port != -1 && port !in 1..65535) return false
         return when (scheme) {
             "https" -> true
-            "http" -> host.lowercase() in LOCAL_HOSTS
+            "http" -> host.lowercase() in LOCAL_HOSTS ||
+                (isEmulator && host.lowercase() == EMULATOR_HOST)
             else -> false
         }
     }
 
+    /** New form and link input must use the public publishable-key format. */
     fun isValidKey(raw: String): Boolean {
         val value = raw.trim()
-        return value.length >= MIN_KEY_LENGTH && value.none { it.isWhitespace() }
+        return value.length in MIN_KEY_LENGTH..MAX_KEY_LENGTH &&
+            value.startsWith(PUBLISHABLE_PREFIX) &&
+            value.none { it.isWhitespace() }
+    }
+
+    /** Only the private stored-config reader may accept a legacy key. */
+    private fun isValidLegacyKey(raw: String): Boolean {
+        val value = raw.trim()
+        return value.length in MIN_KEY_LENGTH..MAX_KEY_LENGTH && value.none { it.isWhitespace() }
+    }
+
+    /**
+     * Runtime signal used only for the emulator's host-loopback alias.
+     *
+     * This core file is also compiled by the plain-JVM integration module, so
+     * it cannot import android.os.Build. Reflection keeps that source set
+     * pure; a missing class/field fails closed (not an emulator), never open.
+     */
+    internal fun isEmulatorDevice(): Boolean {
+        val build = runCatching { Class.forName("android.os.Build") }.getOrNull() ?: return false
+        fun field(name: String): String =
+            runCatching { build.getField(name).get(null) as? String }.getOrNull().orEmpty()
+        val fingerprint = field("FINGERPRINT")
+        val model = field("MODEL")
+        val product = field("PRODUCT")
+        val hardware = field("HARDWARE")
+        val manufacturer = field("MANUFACTURER")
+        return fingerprint.startsWith("generic") ||
+            fingerprint.contains("sdk_gphone") ||
+            model.contains("sdk_gphone") ||
+            model.contains("Emulator", ignoreCase = true) ||
+            product.contains("sdk_gphone") ||
+            product.contains("google_sdk") ||
+            hardware.contains("ranchu") ||
+            hardware.contains("goldfish") ||
+            manufacturer.contains("Genymotion", ignoreCase = true)
     }
 
     /** The Google client id is optional; when given it has Google's fixed suffix. */
@@ -144,6 +200,6 @@ object BackendConfigRules {
         return value.isEmpty() || (value.endsWith(GOOGLE_CLIENT_SUFFIX) && value.none { it.isWhitespace() })
     }
 
-    /** Shortest plausible Supabase key (the publishable and anon keys are far longer). */
     private const val MIN_KEY_LENGTH = 20
+    private const val MAX_KEY_LENGTH = 1024
 }

@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- BackendConfigRules permits plain HTTP only for these phone-local test
-         hosts. Keep the exception equally narrow: every remote backend must
-         use HTTPS, and no other cleartext destination is allowed. -->
+    <!-- BackendConfigRules permits plain HTTP only for localhost/127.0.0.1,
+         plus 10.0.2.2 only when its runtime emulator check passes. XML cannot
+         express that device check, so the Kotlin rule is the mandatory gate
+         for user-entered backends; every remote backend must use HTTPS.
+         The 10.0.2.2 exception is retained for the shared public-APK emulator
+         workflow; it is not a device-attestation boundary on physical devices. -->
     <base-config cleartextTrafficPermitted="false" />
     <domain-config cleartextTrafficPermitted="true">
         <domain includeSubdomains="false">localhost</domain>

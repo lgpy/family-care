@@ -25,7 +25,10 @@ class SharedPreferencesBackendConfigStore(context: Context) : BackendConfigStore
         // A hand-edited or half-written file must not open a broken backend:
         // treat it as "not configured" and show the setup screen again.
         val draft = BackendConfigRules.draftOf(config)
-        return if (BackendConfigRules.errors(draft).isEmpty()) config else null
+        // Existing private prefs may contain a legacy key from before the
+        // publishable-only input rule. Keep them readable so the operator can
+        // rotate to a publishable key without losing the storage scope.
+        return if (BackendConfigRules.errors(draft, allowLegacyKey = true).isEmpty()) config else null
     }
 
     override fun save(config: BackendConfig) {

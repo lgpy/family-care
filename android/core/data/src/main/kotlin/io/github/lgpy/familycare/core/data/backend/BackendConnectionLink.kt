@@ -57,8 +57,8 @@ object BackendConnectionLinkParser {
         )
         val errors = BackendConfigRules.errors(draft).toMutableSet()
         // A link is a new, strict input path. Do not let a service/secret key or
-        // a legacy JWT be smuggled through it, even though the manual form keeps
-        // its existing compatibility behavior.
+        // a legacy JWT be smuggled through it. Legacy keys are accepted only
+        // when reading an already-stored private configuration for migration.
         if (!isPublicPublishableKey(draft.supabasePublishableKey)) {
             errors += BackendField.SUPABASE_KEY
         }
