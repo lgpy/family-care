@@ -187,6 +187,142 @@ class HttpBackendProbeTest {
         assertEquals(listOf("/auth/v1/health"), requests.map { it.path })
     }
 
+    @Test
+    fun `generic 200 responses fail closed with named components`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == "/auth/v1/health") {
+                defaultRoute(exchange)
+            } else {
+                respond(exchange, 200, "not json")
+            }
+        }
+
+        val result = probe().check(config())
+
+        val failures = (result as BackendProbeResult.Failed).failures
+        assertEquals(6, failures.size)
+        assertTrue(failures.all { it.issue == BackendProbeIssue.INVALID_RESPONSE })
+        assertEquals(
+            setOf(
+                BackendProbeComponent.POSTGREST_SCHEMA,
+                BackendProbeComponent.JWKS,
+                BackendProbeComponent.POWERSYNC,
+            ),
+            failures.map { it.component }.toSet(),
+        )
+    }
+
+    @Test
+    fun `invalid auth health payload is not reachable`() = runTest {
+        route = { exchange -> respond(exchange, 200, "{}") }
+
+        val result = probe().check(config())
+
+        val failure = (result as BackendProbeResult.Failed).failures.single()
+        assertEquals(BackendProbeComponent.AUTH, failure.component)
+        assertEquals(BackendProbeIssue.INVALID_RESPONSE, failure.issue)
+    }
+
+    @Test
+    fun `empty JWKS key set is not reachable`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == "/auth/v1/.well-known/jwks.json") {
+                respond(exchange, 200, "{\"keys\":[]}")
+            } else {
+                defaultRoute(exchange)
+            }
+        }
+
+        val result = probe().check(config())
+
+        val failure = (result as BackendProbeResult.Failed).failures.single()
+        assertEquals(BackendProbeComponent.JWKS, failure.component)
+        assertEquals(BackendProbeIssue.INVALID_RESPONSE, failure.issue)
+    }
+
+    @Test
+    fun `symmetric or private JWKS material is not reachable`() = runTest {
+        val bodies = listOf(
+            "{\"keys\":[{\"kty\":\"oct\",\"k\":\"symmetric-secret\"}]}",
+            "{\"keys\":[{\"kty\":\"EC\",\"d\":\"private-scalar\"}]}",
+            "{\"keys\":[{\"kty\":\"RSA\",\"p\":\"private-prime\"}]}",
+        )
+        for (body in bodies) {
+            route = { exchange ->
+                if (exchange.requestURI.path == "/auth/v1/.well-known/jwks.json") {
+                    respond(exchange, 200, body)
+                } else {
+                    defaultRoute(exchange)
+                }
+            }
+
+            val failure = (probe().check(config()) as BackendProbeResult.Failed).failures.single()
+            assertEquals(BackendProbeComponent.JWKS, failure.component)
+            assertEquals(BackendProbeIssue.INVALID_RESPONSE, failure.issue)
+        }
+    }
+
+    @Test
+    fun `PGRST205 with a server error status is not a pass`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == SCHEMA_PROBE_PATH) {
+                respond(exchange, 500, "{\"code\":\"PGRST205\"}")
+            } else {
+                defaultRoute(exchange)
+            }
+        }
+
+        val result = probe().check(config())
+
+        val failures = (result as BackendProbeResult.Failed).failures
+        assertEquals(4, failures.size)
+        assertTrue(failures.all { it.component == BackendProbeComponent.POSTGREST_SCHEMA })
+        assertTrue(failures.all { it.issue == BackendProbeIssue.HTTP_STATUS })
+    }
+
+    @Test
+    fun `empty PostgREST array is accepted for a compatible gateway`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == SCHEMA_PROBE_PATH) {
+                respond(exchange, 200, "[]")
+            } else {
+                defaultRoute(exchange)
+            }
+        }
+
+        assertEquals(BackendProbeResult.Reachable, probe().check(config()))
+    }
+
+    @Test
+    fun `string PowerSync started value is not a boolean probe state`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == "/probes/liveness") {
+                respond(exchange, 200, "{\"started\":\"true\",\"touched_at\":\"2026-12-22T00:00:00Z\"}")
+            } else {
+                defaultRoute(exchange)
+            }
+        }
+
+        val failure = (probe().check(config()) as BackendProbeResult.Failed).failures.single()
+        assertEquals(BackendProbeComponent.POWERSYNC, failure.component)
+        assertEquals(BackendProbeIssue.INVALID_RESPONSE, failure.issue)
+    }
+
+    @Test
+    fun `numeric PowerSync touched_at value is not a string probe state`() = runTest {
+        route = { exchange ->
+            if (exchange.requestURI.path == "/probes/liveness") {
+                respond(exchange, 200, "{\"started\":true,\"touched_at\":123}")
+            } else {
+                defaultRoute(exchange)
+            }
+        }
+
+        val failure = (probe().check(config()) as BackendProbeResult.Failed).failures.single()
+        assertEquals(BackendProbeComponent.POWERSYNC, failure.component)
+        assertEquals(BackendProbeIssue.INVALID_RESPONSE, failure.issue)
+    }
+
     private fun probe() = HttpBackendProbe(timeoutMs = 2_000)
 
     private fun config() = BackendConfig(
@@ -199,10 +335,10 @@ class HttpBackendProbeTest {
 
     private fun defaultRoute(exchange: HttpExchange) {
         when (exchange.requestURI.path) {
-            "/auth/v1/health" -> respond(exchange, 200, "{}")
+            "/auth/v1/health" -> respond(exchange, 200, "{\"name\":\"GoTrue\",\"version\":\"test\"}")
             SCHEMA_PROBE_PATH -> respond(exchange, 404, "{\"code\":\"PGRST205\",\"message\":\"probe table is absent\"}")
-            "/auth/v1/.well-known/jwks.json" -> respond(exchange, 200, "{\"keys\":[]}")
-            "/probes/liveness" -> respond(exchange, 200, "{}")
+            "/auth/v1/.well-known/jwks.json" -> respond(exchange, 200, "{\"keys\":[{\"kty\":\"EC\",\"kid\":\"test\"}]}")
+            "/probes/liveness" -> respond(exchange, 200, "{\"started\":true,\"touched_at\":\"2026-12-22T00:00:00Z\"}")
             else -> respond(exchange, 404, "{}")
         }
     }

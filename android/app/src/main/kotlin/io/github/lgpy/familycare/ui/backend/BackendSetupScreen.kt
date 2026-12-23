@@ -363,7 +363,7 @@ private fun probeFailureText(failure: BackendProbeFailure): String {
                 stringResource(R.string.backend_probe_component_schema, schema),
                 status,
             )
-            BackendProbeIssue.HTTP_STATUS -> stringResource(
+            BackendProbeIssue.HTTP_STATUS, BackendProbeIssue.INVALID_RESPONSE -> stringResource(
                 R.string.backend_probe_schema_http,
                 schema,
                 status,
