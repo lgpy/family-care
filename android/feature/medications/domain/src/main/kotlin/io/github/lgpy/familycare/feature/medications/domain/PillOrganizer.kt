@@ -39,6 +39,8 @@ data class OrganizerCompartment(
  *   fill bounds are null or both are set, and through is never before from.
  * @param filledAt When the fill was confirmed; null when never filled.
  * @param filledBy The user id who confirmed the fill; null when never filled.
+ * @param fillGroups The user's named filling groups in filling order (D38), or
+ *   null when they were never edited; see [OrganizerGrouping].
  */
 data class PillOrganizer(
     val patientId: PatientId,
@@ -49,6 +51,7 @@ data class PillOrganizer(
     val filledThrough: LocalDate? = null,
     val filledAt: Instant? = null,
     val filledBy: String? = null,
+    val fillGroups: List<OrganizerFillGroup>? = null,
 ) {
 
     /** Intrinsic validity, mirroring the `meds.pill_organizers` check constraints. */

@@ -14,6 +14,7 @@ import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepositor
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
@@ -74,6 +75,11 @@ class PatientMedicationsViewModelTest {
             patientId: PatientId,
             from: LocalDate,
             through: LocalDate,
+        ): MedsResult<Unit> = MedsResult.Success(Unit)
+
+        override suspend fun saveFillGroups(
+            patientId: PatientId,
+            groups: List<OrganizerFillGroup>,
         ): MedsResult<Unit> = MedsResult.Success(Unit)
     }
 

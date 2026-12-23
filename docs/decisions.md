@@ -214,6 +214,11 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** push only worked on the family's own servers, because it needs a Firebase project tied to the APK. The phone check works for everyone with no setup, and the server no longer needs to read the schedule, which end-to-end encryption would require.
 - **Consequences:** a dose confirmed on a phone that is offline still looks unconfirmed to the others, so the alert says to check with that person first. A schedule change reaches a phone's alarms only after that phone syncs. The other caregivers' phones show Android's alarm icon for these checks. There is no low-stock or appointment-change alert yet; both show in the app after a sync. Another phone's reminder clears after it syncs, not at once.
 - **Supersedes:** the push parts of D4, D27, D28 and D29. The dose-slot, status and stock rules now exist only in Kotlin; the shared test vectors stay as its tests (D22).
+
+### D38 — Filling groups: the user names the order they fill the organizer in
+- **Decision:** `meds.pill_organizers.fill_groups` (nullable jsonb) holds 1..20 groups `{"name":1..40 chars,"items":[{"medication_id":uuid,"compartment":0..3}]}` in filling order, checked by the immutable `meds.organizer_fill_groups_are_valid(jsonb)`. Null means one group per compartment. The app writes the column alone, so saving the setup or marking filled never overwrites it. It is shared by everyone in the circle, last write wins.
+- **Why:** people fill in their own order, for example the fasting medicines first and then the rest of the morning, even when both go in the same compartment at the same time. A built-in "fasting first" rule would fit one family; named groups fit any. Groups are kept apart from compartments because the box has a fixed number of spaces.
+- **Trade-off accepted:** items refer to a compartment by position, so changing how many compartments a day there are can leave items in an unexpected group until the groups are edited again. The dose's compartment is never affected. The server must have the migration before a phone saves groups.
 ---
 
 ## Open questions

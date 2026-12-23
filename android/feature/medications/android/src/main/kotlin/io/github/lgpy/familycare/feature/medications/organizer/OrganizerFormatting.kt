@@ -8,6 +8,8 @@ import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
@@ -55,6 +57,11 @@ fun compartmentName(compartments: List<OrganizerCompartment>, index: Int): Strin
     val label = compartments.getOrNull(index)?.label
     return label ?: defaultCompartmentName(compartments.size, index)
 }
+
+/** The name of a filling group: the user's, or its compartment's while the groups are the default. */
+@Composable
+fun sectionName(compartments: List<OrganizerCompartment>, section: OrganizerFillSection): String =
+    section.name ?: section.compartmentIndex?.let { compartmentName(compartments, it) }.orEmpty()
 
 /** The localized full name of [day], e.g. Monday / segunda-feira. */
 @Composable
@@ -228,11 +235,18 @@ private fun scheduleDescription(plan: OrganizerFillPlan, medPlan: OrganizerMedic
  * spare half", "Breakfast and dinner · every day").
  */
 @Composable
-fun checklistMeta(plan: OrganizerFillPlan, medPlan: OrganizerMedicationPlan): String {
+fun checklistMeta(plan: OrganizerFillPlan, row: OrganizerFillRow): String {
+    val medPlan = row.plan
     val compartments = compartmentPhrase(plan, medPlan.doses.map { it.compartmentIndex })
-    if (medPlan.tabletsToSplit > 0) {
-        val qty = medPlan.filledDoses.firstOrNull()?.quantity ?: medPlan.totalQuantity
-        val split = stringResource(R.string.organizer_meta_cut, medPlan.tabletsToSplit)
+    if (medPlan.filledDoses.any { hasFractionalPart(it.quantity) }) {
+        val qty = medPlan.filledDoses.first().quantity
+        val cut = medPlan.tabletsToSplit
+        val split = when {
+            cut == 0 -> stringResource(R.string.organizer_meta_use_spare)
+            row.leavesSpareHalf -> stringResource(R.string.organizer_meta_cut, cut)
+            row.usesSpareHalf -> stringResource(R.string.organizer_meta_cut_use_spare, cut)
+            else -> stringResource(R.string.organizer_meta_cut_only, cut)
+        }
         return stringResource(
             R.string.organizer_meta_split,
             formatQuantity(qty),

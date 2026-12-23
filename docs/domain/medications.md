@@ -89,6 +89,7 @@ One row per patient in `meds.pill_organizers` with `id = patient_id`, edited in 
 - **`days`** — how many days one fill covers, 1..31. The setup screen has a number-of-days field (digits only, 1 to 31; outside that the field shows the error and Save waits), and a choice of 1 to 4 compartments a day. The default starts are 1 → 05:00; 2 → 05:00, 16:00; 3 → 05:00, 11:00, 17:00; 4 → 05:00, 11:00, 16:00, 21:00. Changing the number of days keeps the compartments; changing the compartment count replaces them with that count's defaults.
 - **`compartments`** — a jsonb array of 1..4 sections of the day, each `{"starts":"HH:MM","label":string 1..40 or null}`. Starts are local wall-clock HH:MM and strictly ascending and unique; the immutable `meds.organizer_compartments_are_valid(jsonb)` validator enforces the shape in a CHECK constraint. A null `label` means the app shows its own localized default name for that position: for 1 "Every day"; for 2 Morning/Evening; for 3 Morning/Midday/Evening; for 4 Breakfast/Lunch/Dinner/Bedtime.
 - **`week_start`** — ISO weekday 1..7, default 1 (Monday), used when the organizer is a week.
+- **`fill_groups`** — the user's filling groups (below), or null when they were never edited.
 - **Last fill stamps** — `filled_from` and `filled_through` (both set or both null, `filled_through >= filled_from`, inclusive), `filled_at` and `filled_by`. A trigger requires `filled_by` to be the signed-in caller whenever `filled_at` changes. `created_at`/`created_by`/`updated_at`/`updated_by` follow the other tables.
 
 ### Compartment mapping
@@ -105,6 +106,14 @@ Computed on the phone from the organizer and the patient's medications and curre
 - Per medication the plan totals the quantity, lists the compartments/days, and when any dose is fractional asks to split `ceil(sum of fractional parts)` tablets (e.g. ½ a tablet each day for 7 days = cut 4, keep the spare half).
 - **Short stock** is shown only for tracked stock. Available = current stock − the quantity of this medication's slots with instant >= now and date < `from`. Walking slots chronologically, slots beyond available are marked short (dashed placeholder in the grid, banner and row warning like "3 short: Fri, Sat, Sun").
 - Default `from`: for a week organizer (`days = 7`) the week aligned on `week_start` that contains tomorrow; otherwise `filled_through + 1` when `filled_through >= today`, else tomorrow. The previous/next arrows move by `days`.
+
+### Filling groups
+The "Take out of the boxes" list and the one-at-a-time walk follow groups the user names and orders ("Jejum", "Resto da manhã", "Almoço", "Jantar"), edited from **Edit groups** (D38). There are 1..20 groups with a name of 1..40 characters; until they are edited there is one per compartment, under the compartment's name.
+
+- A group holds `(medication, compartment)` items, so a medicine taken in the morning and at dinner is two rows that can sit in different groups, each with its own quantity.
+- Groups only order the filling. Which compartment a dose goes in still comes from its time.
+- An item that no longer matches a dose is skipped. A dose nobody placed yet (a new medicine, a changed time) goes to the end of the last group with something for the same compartment, else the last group with the same medicine, else the last group.
+- Half tablets carry over between the rows of one medicine: ½ in the morning and ½ at dinner for 7 days is "cut 4, keep the spare half" and then "cut 3 and use the spare half".
 
 ### Why filling does not deduct stock
 Marking the organizer filled records only `filled_from`, `filled_through`, `filled_at` and `filled_by` (the caller). It deliberately does **not** create stock movements or touch the stock ledger. Stock still goes down as each dose is given, through the effective `taken` entries in `meds.dose_log` after the latest count (D6/D28). Filling a box is preparing physical doses, not administering them: deducting at fill would double-count every dose later confirmed, and would conflict with skips, late corrections, recounts and the offline first-confirmation-wins rule. The app says so under the button: "Saves who filled it and when. Stock still goes down as each dose is given." The "take out of the boxes" checklist is local UI state, not stored.

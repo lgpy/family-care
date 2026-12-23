@@ -1,6 +1,9 @@
 package io.github.lgpy.familycare.feature.medications.data
 
+import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
@@ -63,6 +66,40 @@ class PillOrganizerRowsTest {
         assertNull(parseCompartments("""[{"starts":"05:00","label":42}]"""))
         assertNull(parseCompartments("""[{"starts":"05:00","label":"ok"},{"starts":"06:00","label":true}]"""))
         assertNull(parseCompartments("""[{"starts":"05:00","label":[]}]"""))
+    }
+
+    // --- fill groups JSON ----------------------------------------------------
+
+    @Test
+    fun `fill groups survive a round trip with their names and order`() {
+        val groups = listOf(
+            OrganizerFillGroup("Jejum", listOf(OrganizerFillItem(MedicationId("med-1"), 0))),
+            OrganizerFillGroup("Resto da manhã", emptyList()),
+        )
+
+        val json = formatFillGroups(groups)
+
+        assertEquals(
+            """[{"name":"Jejum","items":[{"medication_id":"med-1","compartment":0}]},""" +
+                """{"name":"Resto da manhã","items":[]}]""",
+            json,
+        )
+        assertEquals(groups, parseFillGroups(json))
+    }
+
+    @Test
+    fun `unreadable fill groups fall back to none without losing the organizer`() {
+        assertNull(parseFillGroups(null))
+        assertNull(parseFillGroups("[]"))
+        assertNull(parseFillGroups("not json"))
+        assertNull(parseFillGroups("""[{"name":" ","items":[]}]"""))
+        assertNull(parseFillGroups("""[{"name":"A"}]"""))
+        assertNull(parseFillGroups("""[{"name":"A","items":[{"medication_id":"m","compartment":"0"}]}]"""))
+        assertNull(parseFillGroups("""[{"name":"A","items":[{"medication_id":"m","compartment":4}]}]"""))
+
+        val organizer = organizerRow().copy(fillGroups = "not json").toOrganizer()
+        assertNotNull(organizer)
+        assertNull(organizer!!.fillGroups)
     }
 
     // --- Row to domain -------------------------------------------------------

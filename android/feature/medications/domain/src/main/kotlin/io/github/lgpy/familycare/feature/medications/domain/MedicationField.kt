@@ -73,6 +73,9 @@ enum class MedicationField {
 
     /** `filled_from` and `filled_through` are both null or both set, through >= from. */
     ORGANIZER_FILL_RANGE,
+
+    /** 1..20 filling groups, each with a name of 1..40 characters. */
+    ORGANIZER_FILL_GROUPS,
 }
 
 /**

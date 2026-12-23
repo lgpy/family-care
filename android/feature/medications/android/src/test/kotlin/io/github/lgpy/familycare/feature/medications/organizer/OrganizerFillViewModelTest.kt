@@ -12,6 +12,8 @@ import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.medication
@@ -179,13 +181,13 @@ class OrganizerFillViewModelTest {
         viewModel.uiState.test {
             val initial = awaitWhere { it.plan != null }
             assertEquals(weekFrom, initial.plan!!.from)
-            viewModel.toggleChecked(met.id)
-            awaitWhere { met.id in it.checkedIds }
+            viewModel.toggleChecked(OrganizerFillItem(met.id, 0))
+            awaitWhere { it.checked.isNotEmpty() }
 
             viewModel.nextRange()
             val next = awaitWhere { it.plan?.from == LocalDate.of(2026, 12, 28) }
             assertEquals(LocalDate.of(2027, 1, 3), next.plan!!.through)
-            assertTrue(next.checkedIds.isEmpty())
+            assertTrue(next.checked.isEmpty())
 
             viewModel.previousRange()
             awaitWhere { it.plan?.from == weekFrom }
@@ -207,17 +209,17 @@ class OrganizerFillViewModelTest {
             assertEquals(0, initial.doneCount)
             assertEquals(2, initial.totalCount)
 
-            viewModel.toggleChecked(alpha.id)
+            viewModel.toggleChecked(OrganizerFillItem(alpha.id, 0))
             val one = awaitWhere { it.doneCount == 1 }
-            assertTrue(alpha.id in one.checkedIds)
+            assertTrue(OrganizerFillItem(alpha.id, 0) in one.checked)
 
-            viewModel.toggleChecked(beta.id)
+            viewModel.toggleChecked(OrganizerFillItem(beta.id, 3))
             val two = awaitWhere { it.doneCount == 2 }
-            assertEquals(setOf(alpha.id, beta.id), two.checkedIds)
+            assertEquals(setOf(OrganizerFillItem(alpha.id, 0), OrganizerFillItem(beta.id, 3)), two.checked)
 
-            viewModel.toggleChecked(alpha.id)
+            viewModel.toggleChecked(OrganizerFillItem(alpha.id, 0))
             val back = awaitWhere { it.doneCount == 1 }
-            assertEquals(setOf(beta.id), back.checkedIds)
+            assertEquals(setOf(OrganizerFillItem(beta.id, 3)), back.checked)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -234,11 +236,11 @@ class OrganizerFillViewModelTest {
             val started = awaitWhere { it.stepMode }
             assertEquals(2, started.stepTotal)
             assertEquals(0, started.stepIndex)
-            assertEquals("Alpha", started.stepPlan?.medication?.name)
+            assertEquals("Alpha", started.step?.plan?.medication?.name)
 
             viewModel.stepDone()
             val second = awaitWhere { it.stepIndex == 1 }
-            assertEquals("Beta", second.stepPlan?.medication?.name)
+            assertEquals("Beta", second.step?.plan?.medication?.name)
 
             viewModel.stepBack()
             awaitWhere { it.stepIndex == 0 }
@@ -246,7 +248,7 @@ class OrganizerFillViewModelTest {
             awaitWhere { it.stepIndex == 1 }
             viewModel.stepDone()
             val finished = awaitWhere { !it.stepMode && it.doneCount == 2 }
-            assertEquals(setOf(alpha.id, beta.id), finished.checkedIds)
+            assertEquals(setOf(OrganizerFillItem(alpha.id, 0), OrganizerFillItem(beta.id, 3)), finished.checked)
 
             // Back from the first medicine also leaves the walk.
             viewModel.startStepMode()
@@ -254,6 +256,36 @@ class OrganizerFillViewModelTest {
             viewModel.stepBack()
             val exited = awaitWhere { !it.stepMode }
             assertEquals(0, exited.stepIndex)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the list and the walk follow the user's groups`() = runTest {
+        val (alpha, alphaRegimens) = med("med-a", "Alpha", LocalTime.of(8, 0))
+        val (zeta, zetaRegimens) = med("med-z", "Zeta", LocalTime.of(8, 0))
+        setMeds(alpha to alphaRegimens, zeta to zetaRegimens)
+        organizers.setOrganizer(
+            testPatientId,
+            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId).copy(
+                fillGroups = listOf(
+                    OrganizerFillGroup("Jejum", listOf(OrganizerFillItem(zeta.id, 0))),
+                    OrganizerFillGroup("Resto da manhã", listOf(OrganizerFillItem(alpha.id, 0))),
+                ),
+            ),
+        )
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            val state = awaitWhere { it.plan != null }
+            assertEquals(listOf("Jejum", "Resto da manhã"), state.sections.map { it.name })
+            viewModel.startStepMode()
+            val first = awaitWhere { it.stepMode }
+            assertEquals("Zeta", first.step?.plan?.medication?.name)
+            assertEquals("Jejum", first.stepSection?.name)
+            viewModel.stepDone()
+            val second = awaitWhere { it.stepIndex == 1 }
+            assertEquals("Alpha", second.step?.plan?.medication?.name)
+            assertEquals("Resto da manhã", second.stepSection?.name)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -269,7 +301,7 @@ class OrganizerFillViewModelTest {
             val state = awaitWhere { it.plan != null }
             assertEquals(2, state.totalCount)
             assertEquals(1, state.stepTotal)
-            assertEquals("Metformin", state.stepPlan?.medication?.name)
+            assertEquals("Metformin", state.step?.plan?.medication?.name)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -320,12 +352,12 @@ class OrganizerFillViewModelTest {
             assertFalse(state.canWrite)
             assertNotNull(state.plan)
             assertNull(state.error)
-            viewModel.toggleChecked(met.id)
+            viewModel.toggleChecked(OrganizerFillItem(met.id, 0))
             viewModel.startStepMode()
             viewModel.markFilled()
             testScheduler.advanceUntilIdle()
             val after = viewModel.uiState.value
-            assertTrue(after.checkedIds.isEmpty())
+            assertTrue(after.checked.isEmpty())
             assertFalse(after.stepMode)
             assertTrue(organizers.fills.isEmpty())
             cancelAndIgnoreRemainingEvents()

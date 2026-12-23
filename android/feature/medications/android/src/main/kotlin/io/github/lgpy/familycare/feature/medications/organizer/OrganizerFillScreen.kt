@@ -40,6 +40,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -63,6 +64,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -81,8 +83,10 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerCellKey
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerDose
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillCell
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
@@ -100,12 +104,14 @@ import org.koin.core.parameter.parametersOf
  * Viewers get the same read-only screens without checkboxes, the one-at-a-time
  * action or the filled button. The step mode is the same plan walked one
  * medicine at a time, lighting up only the compartments that medicine goes in.
+ * Both follow the user's filling groups (D38), edited from "Edit groups".
  */
 @Composable
 fun OrganizerFillScreen(
     patientId: String,
     onBack: () -> Unit,
     onChangeOrganizer: () -> Unit,
+    onEditGroups: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = koinViewModel<OrganizerFillViewModel>(
@@ -192,16 +198,17 @@ fun OrganizerFillScreen(
                 onChangeOrganizer = onChangeOrganizer,
             )
 
-            uiState.stepMode && uiState.stepPlan != null -> OrganizerStepContent(
+            uiState.stepMode && uiState.step != null -> OrganizerStepContent(
                 uiState = uiState,
                 plan = uiState.plan!!,
-                stepPlan = uiState.stepPlan!!,
+                step = uiState.step!!,
                 viewModel = viewModel,
             )
 
             else -> OrganizerFillContent(
                 uiState = uiState,
                 viewModel = viewModel,
+                onEditGroups = onEditGroups,
             )
         }
     }
@@ -236,6 +243,7 @@ private fun EmptyOrganizerState(
 private fun OrganizerFillContent(
     uiState: OrganizerFillUiState,
     viewModel: OrganizerFillViewModel,
+    onEditGroups: () -> Unit,
 ) {
     val plan = uiState.plan ?: return
     var selectedCellKey by remember { mutableStateOf<OrganizerCellKey?>(null) }
@@ -292,6 +300,7 @@ private fun OrganizerFillContent(
                 plan = plan,
                 uiState = uiState,
                 onToggle = viewModel::toggleChecked,
+                onEditGroups = onEditGroups,
             )
             if (plan.keptOut.isNotEmpty()) {
                 KeptOutNote(
@@ -625,7 +634,8 @@ private fun ShortageBanners(plan: OrganizerFillPlan) {
 private fun Checklist(
     plan: OrganizerFillPlan,
     uiState: OrganizerFillUiState,
-    onToggle: (io.github.lgpy.familycare.feature.medications.domain.MedicationId) -> Unit,
+    onToggle: (OrganizerFillItem) -> Unit,
+    onEditGroups: () -> Unit,
 ) {
     Row(
         modifier = Modifier
@@ -633,21 +643,33 @@ private fun Checklist(
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.organizer_checklist_title),
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
-        )
-        Text(
-            text = stringResource(
-                R.string.organizer_checklist_done,
-                uiState.doneCount,
-                uiState.totalCount,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.organizer_checklist_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(
+                    R.string.organizer_checklist_done,
+                    uiState.doneCount,
+                    uiState.totalCount,
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (uiState.canWrite) {
+            TextButton(onClick = onEditGroups) {
+                Icon(
+                    imageVector = FcIcons.SwapVert,
+                    contentDescription = null,
+                    modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.labelLarge)),
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(text = stringResource(R.string.organizer_groups_edit))
+            }
+        }
     }
     Column(
         modifier = Modifier
@@ -655,27 +677,64 @@ private fun Checklist(
             .padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        plan.medications.forEach { medPlan ->
-            val checked = medPlan.medication.id in uiState.checkedIds
-            ChecklistRow(
-                plan = plan,
-                medPlan = medPlan,
-                checked = checked,
-                canWrite = uiState.canWrite,
-                onToggle = { onToggle(medPlan.medication.id) },
-            )
+        uiState.sections.forEach { section ->
+            SectionHeading(plan = plan, uiState = uiState, section = section)
+            section.rows.forEach { row ->
+                ChecklistRow(
+                    plan = plan,
+                    row = row,
+                    checked = row.item in uiState.checked,
+                    canWrite = uiState.canWrite,
+                    onToggle = { onToggle(row.item) },
+                )
+            }
         }
+    }
+}
+
+/** A filling group's name and how much of it is done. */
+@Composable
+private fun SectionHeading(
+    plan: OrganizerFillPlan,
+    uiState: OrganizerFillUiState,
+    section: OrganizerFillSection,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = sectionName(plan.organizer.compartments, section),
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .weight(1f)
+                .semantics { heading() },
+        )
+        Text(
+            text = stringResource(
+                R.string.organizer_checklist_done,
+                uiState.doneCount(section),
+                section.rows.size,
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
 @Composable
 private fun ChecklistRow(
     plan: OrganizerFillPlan,
-    medPlan: OrganizerMedicationPlan,
+    row: OrganizerFillRow,
     checked: Boolean,
     canWrite: Boolean,
     onToggle: () -> Unit,
 ) {
+    val medPlan = row.plan
     val medication = medPlan.medication
     val half = medPlan.tabletsToSplit > 0 || medPlan.filledDoses.any { hasFractionalPart(it.quantity) }
     Surface(
@@ -711,7 +770,7 @@ private fun ChecklistRow(
                     },
                 )
                 Text(
-                    text = checklistMeta(plan, medPlan),
+                    text = checklistMeta(plan, row),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -953,9 +1012,10 @@ private fun CompartmentSheet(
 private fun OrganizerStepContent(
     uiState: OrganizerFillUiState,
     plan: OrganizerFillPlan,
-    stepPlan: OrganizerMedicationPlan,
+    step: OrganizerFillRow,
     viewModel: OrganizerFillViewModel,
 ) {
+    val stepPlan = step.plan
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -965,7 +1025,33 @@ private fun OrganizerStepContent(
         ) {
             Spacer(modifier = Modifier.height(6.dp))
             StepProgress(total = uiState.stepTotal, current = uiState.stepIndex)
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
+            uiState.stepSection?.let { section ->
+                val steps = section.rows.filter { it.plan.isFilled }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = sectionName(plan.organizer.compartments, section),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.organizer_step_in_group,
+                            steps.indexOf(step) + 1,
+                            steps.size,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+            }
             val medication = stepPlan.medication
             val half = stepPlan.tabletsToSplit > 0 ||
                 stepPlan.filledDoses.any { hasFractionalPart(it.quantity) }
@@ -1020,7 +1106,13 @@ private fun OrganizerStepContent(
                         icon = FcIcons.Inventory2,
                         text = stepPutInstruction(plan, stepPlan),
                     )
-                    if (stepPlan.tabletsToSplit > 0) {
+                    if (step.usesSpareHalf) {
+                        InstructionLine(
+                            icon = FcIcons.ContentCut,
+                            text = stringResource(R.string.organizer_step_use_half),
+                        )
+                    }
+                    if (step.leavesSpareHalf) {
                         Text(
                             text = stringResource(R.string.organizer_step_keep_half),
                             style = MaterialTheme.typography.bodySmall,

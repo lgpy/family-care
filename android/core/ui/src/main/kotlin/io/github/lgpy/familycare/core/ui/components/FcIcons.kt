@@ -61,6 +61,8 @@ object FcIcons {
     val FilterList: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_filter_list)
     val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_tune)
     val SortByAlpha: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_sort_by_alpha)
+    val DragHandle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_drag_handle)
+    val SwapVert: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_swap_vert)
     val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_edit)
     val ContentCopy: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_content_copy)
     val IosShare: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_ios_share)

@@ -52,8 +52,8 @@ import io.github.lgpy.familycare.core.data.sync.UploadPolicy
  *   id **is** the patient id (`id = patient_id`), so a duplicate INSERT or a
  *   local `INSERT OR REPLACE` is an edit (UPDATE_EXISTING, last write wins). No
  *   delete: the app offers no "delete organizer", and `patient_id` never moves.
- *   Like `regimens.times`, `compartments` is `jsonb` on the server and JSON
- *   text locally, sent back as a JSON array. The server stamps `created_at`,
+ *   Like `regimens.times`, `compartments` and `fill_groups` are `jsonb` on the
+ *   server and JSON text locally, sent back as JSON arrays. The server stamps `created_at`,
  *   `updated_at` and `updated_by`.
  *
  * The insert-only tables treat a duplicate INSERT as already applied: a retry
@@ -113,7 +113,7 @@ internal object MedicationsSyncedTables : SyncedTables {
             upload = UploadPolicy(
                 insertColumns = PILL_ORGANIZER_UPLOAD_COLUMNS,
                 updateColumns = PILL_ORGANIZER_UPLOAD_COLUMNS - "patient_id",
-                jsonColumns = setOf("compartments"),
+                jsonColumns = setOf("compartments", "fill_groups"),
                 duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
             ),
         ),
@@ -217,7 +217,8 @@ internal val STOCK_MOVEMENTS: Table = Table(
 /**
  * `meds.pill_organizers`: one setup per patient, `id = patient_id`.
  *
- * `compartments` is `jsonb` on the server and JSON text locally; `days` and
+ * `compartments` and `fill_groups` are `jsonb` on the server and JSON text
+ * locally; `days` and
  * `week_start` are smallint integers; `filled_from`/`filled_through` are
  * `date` text (`YYYY-MM-DD`); `filled_at` is a `timestamptz` text.
  */
@@ -232,6 +233,7 @@ internal val PILL_ORGANIZERS: Table = Table(
         Column.text("filled_through"),
         Column.text("filled_at"),
         Column.text("filled_by"),
+        Column.text("fill_groups"),
         Column.text("created_at"),
         Column.text("updated_at"),
         Column.text("created_by"),
@@ -316,4 +318,5 @@ private val PILL_ORGANIZER_UPLOAD_COLUMNS: Set<String> = setOf(
     "filled_through",
     "filled_at",
     "filled_by",
+    "fill_groups",
 )

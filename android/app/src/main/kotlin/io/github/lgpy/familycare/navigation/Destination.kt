@@ -41,6 +41,7 @@ enum class Destination(val route: String) {
     PatientMedications(MedicationsRoutes.PATIENT_MEDICATIONS),
     OrganizerSetup(MedicationsRoutes.ORGANIZER_SETUP),
     OrganizerFill(MedicationsRoutes.ORGANIZER_FILL),
+    OrganizerGroups(MedicationsRoutes.ORGANIZER_GROUPS),
     MedicationNew(MedicationsRoutes.MEDICATION_NEW),
     MedicationDetail(MedicationsRoutes.MEDICATION_DETAIL),
     MedicationEdit(MedicationsRoutes.MEDICATION_EDIT),

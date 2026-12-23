@@ -29,7 +29,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(73);
+select plan(83);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Circle A: Alice owner, Bob caregiver, Carol viewer. Circle B: Dave owner.
@@ -434,6 +434,66 @@ select lives_ok(
               jsonb_build_object('starts', '21:00', 'label', null))
       where id = '40000000-0000-4000-8000-000000000001' $$,
   'four compartments with a 40-character label and null labels are accepted');
+
+-- Filling groups (D38).
+select lives_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":"Jejum","items":[{"medication_id":"50000000-0000-4000-8000-000000000001","compartment":0}]},{"name":"Jantar","items":[]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  'named fill groups, one of them empty, are accepted');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '{}'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'fill groups that are not an array are refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'an empty fill groups array is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"items":[]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a fill group without a name is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":" ","items":[]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a blank fill group name is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","items":[]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a fill group name longer than 40 characters is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":"Jejum"}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a fill group without items is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":"Jejum","items":[{"medication_id":"x","compartment":0}]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a fill group item without a medication uuid is refused');
+
+select throws_ok(
+  $$ update meds.pill_organizers
+        set fill_groups = '[{"name":"Jejum","items":[{"medication_id":"50000000-0000-4000-8000-000000000001","compartment":4}]}]'::jsonb
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  '23514', null, 'a fill group item outside the four compartments is refused');
+
+select lives_ok(
+  $$ update meds.pill_organizers set fill_groups = null
+      where id = '40000000-0000-4000-8000-000000000001' $$,
+  'fill groups can be cleared');
 
 select throws_ok(
   $$ update meds.pill_organizers set filled_from = '2026-12-21'

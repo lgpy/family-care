@@ -48,6 +48,7 @@ import io.github.lgpy.familycare.feature.medications.form.MedicationFormScreen
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsScreen
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesScreen
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillScreen
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerGroupsScreen
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupScreen
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSetupPromptHost
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenScreen
@@ -336,6 +337,18 @@ fun FamilyCareApp(
                     onChangeOrganizer = {
                         navController.navigate(MedicationsRoutes.organizerSetup(patientId))
                     },
+                    onEditGroups = {
+                        navController.navigate(MedicationsRoutes.organizerGroups(patientId))
+                    },
+                )
+            }
+            composable(
+                route = Destination.OrganizerGroups.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                OrganizerGroupsScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(

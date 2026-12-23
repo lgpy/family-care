@@ -8,6 +8,8 @@ import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.Instant
 import java.time.LocalDate
@@ -98,16 +100,7 @@ internal class PowerSyncPillOrganizerRepository(
         }
 
         val userId = writableUserId() ?: return denied()
-        val access = database.circleAccess(userId) ?: return denied()
-        if (!database.patientInCircle(patientId, access)) {
-            return MedsResult.Failure(MedsError.NotAllowed)
-        }
-
-        val exists = database.getOptional(
-            SELECT_PILL_ORGANIZER_PRESENT,
-            listOf(patientId.value),
-        ) { it.getString("id") } != null
-        if (!exists) return MedsResult.Failure(MedsError.NotFound)
+        existingRowFailure(patientId, userId)?.let { return it }
 
         val filledAt = now()
         return writeInOneTransaction(Unit) { tx ->
@@ -124,7 +117,44 @@ internal class PowerSyncPillOrganizerRepository(
         }
     }
 
+    override suspend fun saveFillGroups(
+        patientId: PatientId,
+        groups: List<OrganizerFillGroup>,
+    ): MedsResult<Unit> {
+        if (!OrganizerGrouping.isValid(groups)) {
+            return MedsResult.Failure(
+                MedsError.Invalid(setOf(MedicationField.ORGANIZER_FILL_GROUPS)),
+            )
+        }
+
+        val userId = writableUserId() ?: return denied()
+        existingRowFailure(patientId, userId)?.let { return it }
+
+        return writeInOneTransaction(Unit) { tx ->
+            tx.execute(
+                UPDATE_PILL_ORGANIZER_FILL_GROUPS,
+                listOf(formatFillGroups(groups), patientId.value),
+            )
+        }
+    }
+
     // --- Helpers -------------------------------------------------------------
+
+    /** Why [userId] cannot edit the patient's existing organizer row, or null when they can. */
+    private suspend fun existingRowFailure(
+        patientId: PatientId,
+        userId: String,
+    ): MedsResult.Failure? {
+        val access = database.circleAccess(userId) ?: return denied()
+        if (!database.patientInCircle(patientId, access)) {
+            return MedsResult.Failure(MedsError.NotAllowed)
+        }
+        val exists = database.getOptional(
+            SELECT_PILL_ORGANIZER_PRESENT,
+            listOf(patientId.value),
+        ) { it.getString("id") } != null
+        return if (exists) null else MedsResult.Failure(MedsError.NotFound)
+    }
 
     /** The signed-in user id when they may write, else null. */
     private suspend fun writableUserId(): String? {

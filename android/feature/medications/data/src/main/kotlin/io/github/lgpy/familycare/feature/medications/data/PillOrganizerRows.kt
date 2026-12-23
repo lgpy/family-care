@@ -6,7 +6,11 @@ import com.powersync.db.getStringOptional
 import com.powersync.db.getLong
 import io.github.lgpy.familycare.core.data.circle.parseServerInstant
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.DayOfWeek
 import java.time.LocalTime
@@ -17,6 +21,7 @@ import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.put
 
 /**
@@ -36,6 +41,7 @@ internal data class PillOrganizerRow(
     val filledThrough: String?,
     val filledAt: String?,
     val filledBy: String?,
+    val fillGroups: String? = null,
 ) {
 
     /**
@@ -71,6 +77,7 @@ internal data class PillOrganizerRow(
             filledThrough = through,
             filledAt = at,
             filledBy = filledBy,
+            fillGroups = parseFillGroups(fillGroups),
         )
         return organizer.takeIf { it.validate().isValid }
     }
@@ -87,6 +94,7 @@ internal fun SqlCursor.toPillOrganizerRow(): PillOrganizerRow = PillOrganizerRow
     filledThrough = getStringOptional("filled_through"),
     filledAt = getStringOptional("filled_at"),
     filledBy = getStringOptional("filled_by"),
+    fillGroups = getStringOptional("fill_groups"),
 )
 
 /** The first row as the domain organizer, or null when the patient has none. */
@@ -140,4 +148,55 @@ internal fun parseCompartments(json: String?): List<OrganizerCompartment>? {
         OrganizerCompartment(starts = starts, label = label)
     }
     return compartments
+}
+
+/**
+ * Filling groups as the JSON Postgres stores: an array of
+ * `{"name":string,"items":[{"medication_id":uuid,"compartment":int}]}`.
+ */
+internal fun formatFillGroups(groups: List<OrganizerFillGroup>): String =
+    JsonArray(
+        groups.map { group ->
+            buildJsonObject {
+                put("name", group.name)
+                put(
+                    "items",
+                    JsonArray(
+                        group.items.map { item ->
+                            buildJsonObject {
+                                put("medication_id", item.medicationId.value)
+                                put("compartment", item.compartmentIndex)
+                            }
+                        },
+                    ),
+                )
+            }
+        },
+    ).toString()
+
+/**
+ * Filling groups from SQLite, or null when there are none or they cannot be
+ * read. Unlike a bad compartment, a bad group is never dangerous: null falls
+ * back to one group per compartment, so the organizer still works.
+ */
+internal fun parseFillGroups(json: String?): List<OrganizerFillGroup>? {
+    val text = json?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val array = runCatching { Json.parseToJsonElement(text) as? JsonArray }.getOrNull() ?: return null
+    val groups = array.map { element ->
+        val group = element as? JsonObject ?: return null
+        val name = (group["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return null
+        val items = group["items"] as? JsonArray ?: return null
+        OrganizerFillGroup(
+            name = name,
+            items = items.map { itemElement ->
+                val item = itemElement as? JsonObject ?: return null
+                val medicationId = (item["medication_id"] as? JsonPrimitive)
+                    ?.takeIf { it.isString }?.content ?: return null
+                val compartment = (item["compartment"] as? JsonPrimitive)
+                    ?.takeIf { !it.isString }?.intOrNull ?: return null
+                OrganizerFillItem(MedicationId(medicationId), compartment)
+            },
+        )
+    }
+    return groups.takeIf { OrganizerGrouping.isValid(it) }
 }

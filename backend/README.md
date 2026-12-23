@@ -428,6 +428,10 @@ Database — `migrations/20261220120000_pill_organizers.sql`
   (like `meds.times_are_valid` / `info.text_list_is_valid`). `authenticated`
   gets EXECUTE because CHECK constraints run as the caller; `anon`/PUBLIC are
   revoked.
+- `migrations/20261223180000_organizer_fill_groups.sql` adds the nullable
+  `fill_groups` jsonb (D38), checked the same way by
+  `meds.organizer_fill_groups_are_valid(jsonb)`. The existing RLS, audit,
+  archive guard and `SELECT *` sync stream cover it.
 - `meds.check_pill_organizer()` (BEFORE INSERT/UPDATE): `created_by` is the
   caller on insert when authenticated (no spoofing); `patient_id` and `id`
   never change; `filled_by` must equal the caller when `filled_at` changes

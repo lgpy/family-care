@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.feature.medications.data
 
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
@@ -36,7 +37,8 @@ interface PillOrganizerRepository {
      *
      * Both the setup columns and the fill columns are written, so a setup save
      * that keeps the current [PillOrganizer.filledFrom]/[filledThrough] does not
-     * lose the last fill. Refused (and nothing queued) for a viewer, for a
+     * lose the last fill. The filling groups are not: they are only written by
+     * [saveFillGroups]. Refused (and nothing queued) for a viewer, for a
      * patient outside the current circle, and for input the domain rules reject
      * ([MedsResult.Failure] with [MedsError.Invalid] fields: organizer fields).
      */
@@ -53,4 +55,16 @@ interface PillOrganizerRepository {
      *   permission errors of [save].
      */
     suspend fun markFilled(patientId: PatientId, from: LocalDate, through: LocalDate): MedsResult<Unit>
+
+    /**
+     * Stores the patient's filling groups (D38) on their existing organizer.
+     *
+     * @return [MedsResult.Failure] with [MedsError.Invalid] when the groups break
+     *   the domain rules, [MedsError.NotFound] when the patient has no organizer
+     *   yet, or the permission errors of [save].
+     */
+    suspend fun saveFillGroups(
+        patientId: PatientId,
+        groups: List<OrganizerFillGroup>,
+    ): MedsResult<Unit>
 }

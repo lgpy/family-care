@@ -136,6 +136,7 @@ class MedsUploadTest {
         assertTrue(policy.insertColumns.contains("filled_through"))
         assertTrue(policy.insertColumns.contains("filled_at"))
         assertTrue(policy.insertColumns.contains("filled_by"))
+        assertTrue(policy.insertColumns.contains("fill_groups"))
         // The row belongs to its patient: the server check/trigger refuses a move.
         assertFalse(policy.updateColumns.contains("patient_id"))
         assertEquals(policy.insertColumns - "patient_id", policy.updateColumns)
@@ -154,7 +155,7 @@ class MedsUploadTest {
     fun `organizer compartments are sent as a json value, not as text`() {
         val policy = tables.getValue(PILL_ORGANIZERS_TABLE).upload
 
-        assertEquals(setOf("compartments"), policy.jsonColumns)
+        assertEquals(setOf("compartments", "fill_groups"), policy.jsonColumns)
         assertTrue(policy.decimalColumns.isEmpty())
         assertTrue(policy.booleanColumns.isEmpty())
     }
