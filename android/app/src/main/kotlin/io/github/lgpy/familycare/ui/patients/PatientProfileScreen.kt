@@ -767,7 +767,7 @@ private fun TimelineKind.icon(): ImageVector = when (this) {
 /**
  * Whether the entry is a change the person should notice (a regimen started or
  * changed), which gets the primary-container tile; everything else stays
- * neutral (screens v2, the mockup's `tile pri`).
+ * neutral.
  */
 private fun TimelineKind.isPromoted(): Boolean = when (this) {
     TimelineKind.MEDICATION_STARTED,

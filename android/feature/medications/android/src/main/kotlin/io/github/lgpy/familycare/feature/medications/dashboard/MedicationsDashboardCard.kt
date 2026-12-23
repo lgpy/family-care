@@ -34,7 +34,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The medications module's contribution to Today: "Doses today" as the design
- * system's [TimeRail] (docs/ux/screens.md §1, docs/ux/mockups/scaling.html).
+ * system's [TimeRail] (docs/ux/screens.md §1).
  *
  * One [DoseTimeGroup] per wall-clock time, one [DoseSlotUi] per patient at that
  * time, each with a row of the medicines' pill pictures. A confirmed group is

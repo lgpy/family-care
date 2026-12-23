@@ -7,7 +7,7 @@ import kotlinx.coroutines.flow.Flow
 
 /**
  * The patient's pill organizer: one setup row per patient, filled in place,
- * last write wins (docs/ux/mockups/pill-organizer-spec.md).
+ * last write wins (D35).
  *
  * Reads come from the encrypted local database and writes are local too, so
  * the organizer appears immediately and works offline; PowerSync uploads it

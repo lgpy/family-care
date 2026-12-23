@@ -89,9 +89,7 @@ Current build: 7,916 products (5,073 spr + 4,544 disp + 2,474 MNSRM rows),
   is the fallback and stays available always.
 * **No GTIN/barcode**, so no box scanning.
 * **No licence is stated on the exports.** The data is public but its reuse
-  terms are not, so it stays inside this private app and repository: it is not
-  redistributed, published or offered as an API. Do not ship it to a store
-  build without checking INFARMED's terms first.
+  terms are not known. Check INFARMED's terms before reusing the catalogue.
 * Strength, form and pack are INFARMED's own text, normalised for whitespace
   only. The app maps the form to its enum by keyword and leaves anything
   unknown as `other`; it never rewrites what the user can then edit.

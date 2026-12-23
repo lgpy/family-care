@@ -82,7 +82,7 @@ fun CompartmentDot(index: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * Set up the pill organizer (docs/ux/mockups/pill-organizer.html screen 2):
+ * Set up the pill organizer (D35):
  * the six preset cards with their mini grid drawings, the compartments with
  * their dose range and a rename/start-time editor, the week start for week
  * organizers, the kept-out note and Save.

@@ -18,14 +18,14 @@ Brand green is not guaranteed (D32).
 
 When `dynamicColor = false`, and always in previews
 ([`LocalInspectionMode`](https://developer.android.com/reference/kotlin/androidx/compose/ui/platform/LocalInspectionMode)),
-the static **green preset** from the mockup (`GreenPreset` in `Color.kt`) is
+the static **green preset** (`GreenPreset` in `Color.kt`) is
 used. More presets are added by adding another `FamilyCarePreset`; the theme
 signature does not change.
 
 ### Fixed semantic colours (never follow the wallpaper)
 
 `FamilyCareTheme.colors` (a `FamilyCareColors` provided by the theme) holds
-these; they are literal values from the mockup, identical on every phone:
+these; they are literal values, identical on every phone:
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -133,8 +133,8 @@ and stock counts align as digits change.
 
 ## 4. Components (`core/ui.components`)
 
-All stateless, all with KDoc and `@ScalePreviews` previews using the mockup's
-content (Maria, António, Mom; Metformin 850 mg; "Allergic to penicillin and
+All stateless, all with KDoc and `@ScalePreviews` previews using the same
+sample content (Maria, António, Mom; Metformin 850 mg; "Allergic to penicillin and
 ibuprofen").
 
 | Component | What it is |
@@ -208,7 +208,7 @@ while only the icons actually used are bundled.
   them.
 - On a phone: Settings → Display → **Font size** (100 → 150 → 200%) and
   **Display size** (default → largest), then open Today, a dose group and a
-  patient profile (mockup `scaling.html` shows both extremes).
+  patient profile.
 - What to verify: nothing is cut off, nothing overflows, buttons move below
   the content they belong to, ages and stock labels are still readable, and
   the 48 dp targets remain separate. The layout may reflow; it may never

@@ -93,8 +93,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * Fill the pill organizer (docs/ux/mockups/pill-organizer.html screens 3 and
- * 4, plus Idea 1 "One at a time"): the day-by-compartment grid with tiny drawn
+ * Fill the pill organizer (D35): the day-by-compartment grid with tiny drawn
  * pills, the compartment sheet on tapping a cell, shortage banners, the
  * "Take out of the boxes" checklist and "Organizer filled".
  *

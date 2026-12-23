@@ -405,7 +405,7 @@
     <string name="meds_existing_entry">Registado: %1$s às %2$s</string>
     <string name="meds_save">Guardar</string>
 
-    <!-- M3/D33: o ecrã Dar (screens v2 `const giveSlot`). -->
+    <!-- M3/D33: o ecrã Dar. -->
     <string name="meds_give_helper">Todos marcados como dados. Desmarque os que não foram tomados.</string>
     <string name="meds_give_helper_recorded">Já registado. Toque em Alterar para corrigir.</string>
     <string name="meds_give_some">Dar %1$d · não dar %2$d</string>
@@ -807,7 +807,7 @@
     <string name="appointments_form_new_title">Nova consulta</string>
     <string name="appointments_form_edit_title">Editar consulta</string>
     <string name="appointments_form_follow_up_title">Agendar seguimento</string>
-    <!-- O formulário de um ecrã (docs/ux/mockups/screens-v2.html `const addAppt`). -->
+    <!-- O formulário de um ecrã. -->
     <string name="appointments_section_what">O quê</string>
     <string name="appointments_section_who">Quem</string>
     <string name="appointments_section_when">Quando</string>

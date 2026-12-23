@@ -69,7 +69,7 @@ data class AttentionAction(
 
 /**
  * The amber "needs attention" card: the only coloured block at the top of
- * Today (docs/ux/mockups/screens-v2.html `const today`).
+ * Today.
  *
  * One light container with compact rows separated by thin dividers. Each row is
  * a 36 dp rounded icon tile (attention accent at 18%), the bold title with its

@@ -40,7 +40,7 @@ import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 
 /**
  * The widest a time label may be while it still sits beside its slots: 26% of
- * the rail's width, as measured in `docs/ux/mockups/scaling.html` (`fitRail`).
+ * the rail's width.
  * Above it, each time becomes a heading above its slots.
  */
 internal const val TimeRailMaxTimeWidthFraction = 0.26f

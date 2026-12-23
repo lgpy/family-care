@@ -11,8 +11,7 @@ import org.junit.jupiter.api.Test
  * degradation rules an older phone needs, and the one structural rule the
  * server also enforces (a second colour only on a capsule).
  *
- * The tokens are the mockup's (`docs/ux/mockups/screens-v2.html`, `pill()`); if
- * one of these tests changes, the palette in the mockup changed with it.
+ * The tokens are the fixed palette of D33.
  */
 class PillLookTest {
 

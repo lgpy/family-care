@@ -99,8 +99,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The one-screen add / edit medication form (docs/ux/mockups/screens-v2.html,
- * "Add medicine (one screen)"). Add mode shows the catalogue search, the drawn
+ * The one-screen add / edit medication form (D34). Add mode shows the catalogue search, the drawn
  * pill look, the time chips, the per-time amount, the optional opening count and
  * "More options"; edit mode keeps everything except the regimen/stock-opening
  * sections because those live on [io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenScreen].

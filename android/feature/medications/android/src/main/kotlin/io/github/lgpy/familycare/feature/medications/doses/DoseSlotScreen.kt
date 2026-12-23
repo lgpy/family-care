@@ -84,7 +84,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The Give screen (docs/ux/screens.md §2, screens v2 `const giveSlot`): one
+ * The Give screen (docs/ux/screens.md §2): one
  * patient's doses at one wall-clock time.
  *
  * Top to bottom: the patient and time, their allergy banner (only when

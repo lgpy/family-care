@@ -20,69 +20,10 @@ format the PowerSync documentation recommends for new projects
 legacy ([Sync Rules (Legacy)](https://docs.powersync.com/sync/rules/overview)),
 so nothing here uses it.
 
-The streams, in `sync-config.yaml`:
-
-```
-care_circles: SELECT * FROM "core"."care_circles"
-              WHERE id IN (SELECT circle_id FROM "core"."memberships"
-                           WHERE user_id = auth.user_id())
-memberships:  SELECT * FROM "core"."memberships"
-              WHERE circle_id IN (SELECT circle_id FROM "core"."memberships"
-                                  WHERE user_id = auth.user_id())
-profiles:     SELECT * FROM "core"."profiles"
-              WHERE id IN (SELECT user_id FROM "core"."memberships"
-                           WHERE circle_id IN (
-                             SELECT circle_id FROM "core"."memberships"
-                             WHERE user_id = auth.user_id()))
-patients:     SELECT * FROM "core"."patients"
-              WHERE circle_id IN (SELECT circle_id FROM "core"."memberships"
-                                  WHERE user_id = auth.user_id())
-medications:  SELECT * FROM "meds"."medications"
-              WHERE patient_id IN (SELECT id FROM "core"."patients"
-                                   WHERE circle_id IN (
-                                     SELECT circle_id FROM "core"."memberships"
-                                     WHERE user_id = auth.user_id()))
-regimens:     SELECT * FROM "meds"."regimens"
-              WHERE medication_id IN (SELECT id FROM "meds"."medications"
-                                      WHERE patient_id IN (
-                                        SELECT id FROM "core"."patients"
-                                        WHERE circle_id IN (
-                                          SELECT circle_id FROM "core"."memberships"
-                                          WHERE user_id = auth.user_id())))
-dose_log:     SELECT * FROM "meds"."dose_log"
-              WHERE medication_id IN (SELECT id FROM "meds"."medications"
-                                      WHERE patient_id IN (
-                                        SELECT id FROM "core"."patients"
-                                        WHERE circle_id IN (
-                                          SELECT circle_id FROM "core"."memberships"
-                                          WHERE user_id = auth.user_id())))
-stock_movements:
-              SELECT * FROM "meds"."stock_movements"
-              WHERE medication_id IN (SELECT id FROM "meds"."medications"
-                                      WHERE patient_id IN (
-                                        SELECT id FROM "core"."patients"
-                                        WHERE circle_id IN (
-                                          SELECT circle_id FROM "core"."memberships"
-                                          WHERE user_id = auth.user_id())))
-appointments: SELECT * FROM "appointments"."appointments"
-              WHERE patient_id IN (SELECT id FROM "core"."patients"
-                                   WHERE circle_id IN (
-                                     SELECT circle_id FROM "core"."memberships"
-                                     WHERE user_id = auth.user_id()))
-patient_info: SELECT * FROM "info"."patient_info"
-              WHERE patient_id IN (SELECT id FROM "core"."patients"
-                                   WHERE circle_id IN (
-                                     SELECT circle_id FROM "core"."memberships"
-                                     WHERE user_id = auth.user_id()))
-pill_organizers:
-              SELECT * FROM "meds"."pill_organizers"
-              WHERE patient_id IN (SELECT id FROM "core"."patients"
-                                   WHERE circle_id IN (
-                                     SELECT circle_id FROM "core"."memberships"
-                                     WHERE user_id = auth.user_id()))
-```
-
-(Shown wrapped for reading; each `query:` is one line in the file.)
+[`sync-config.yaml`](sync-config.yaml) defines eleven streams: `care_circles`,
+`memberships`, `profiles`, `patients`, `medications`, `regimens`, `dose_log`,
+`stock_movements`, `appointments`, `patient_info` and `pill_organizers`. How
+they work:
 
 - `auth.user_id()` is the `sub` claim of the Supabase JWT — the signed-in
   `auth.users.id`, which is what the `user_id` columns store. It is a *signed*
@@ -130,8 +71,8 @@ PowerSync Cloud (the instance created in M0):
      (`https://<project-ref>.supabase.co/auth/v1/.well-known/jwks.json`) so
      `auth.user_id()` resolves.
    Wait for each **Deploying** to finish before saving another page: saving
-   Client Auth while the database connection was still deploying wiped the
-   connection on dev (2026-11-17). The dev instance uses "Connect Postgres
+   Client Auth while the database connection is still deploying can wipe the
+   connection. The dev instance uses "Connect Postgres
    Manually" (direct host `db.<ref>.supabase.co:5432`, user `powersync_role`,
    SSL verify-full) plus **Use Supabase Auth** and the JWKS URI.
    Also add **JWT Audience** `authenticated`: Supabase access tokens carry
@@ -211,7 +152,7 @@ RLS, so the two rule sets are tested against the same scenarios
 (security-and-privacy §3): `supabase/tests/core_care_circle_test.sql`,
 `supabase/tests/meds_test.sql`, `supabase/tests/stock_test.sql`, (M6)
 `supabase/tests/appointments_test.sql` / `info_test.sql` and
-`supabase/tests/pill_organizers_test.sql` execute the **exact queries above**
+`supabase/tests/pill_organizers_test.sql` execute the **exact stream queries**
 as each test user (substituting `auth.user_id()` with
 `(select auth.uid())`, which reads the same JWT `sub` claim; the tests set
 `request.jwt.claims` and run with RLS bypassed, as the replication role does).

@@ -4,7 +4,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * Top padding for a pushed screen's title block, so the back/close icon's
- * glyph centres on the title's FIRST line (docs/ux/mockups/header-navigation.html).
+ * glyph centres on the title's FIRST line.
  *
  * The header row is `Row(verticalAlignment = Alignment.Top)`: the 48 dp icon
  * button puts its 24 dp glyph's centre 24 dp below the row top. This padding

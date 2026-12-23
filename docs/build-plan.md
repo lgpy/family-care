@@ -1,6 +1,6 @@
 # Build Plan
 
-Status: **accepted**. No code yet. This plan turns the design into an order of work in which every milestone ends with something that runs on a real phone and has a clear "done" test.
+Status: **M0–M7 are built.** This is the plan they followed; later changes are in the [decision log](decisions.md). Every milestone ends with something that runs on a real phone and has a clear "done" test.
 
 Guiding rule: **build the riskiest parts first** — sign-in + sync + access control, then reminders. Features that are just forms and lists come later because they rarely surprise.
 
@@ -36,7 +36,9 @@ family-care/
 ├─ shared/test-vectors/           dose-schedule cases both app and server must pass
 ├─ ops/
 │  ├─ backup/                     nightly backup job, restore checklist
-│  └─ checklists/                 setup, release, security, device test matrix
+│  ├─ meds-catalog/               medication catalogue builder
+│  └─ selfhosted/                 Docker stack for your own server
+├─ site/                          landing page
 └─ .github/workflows/             automated checks; nightly backup
 ```
 
@@ -81,18 +83,18 @@ Size: **S** small · **M** medium · **L** large (relative effort, not calendar 
 
 ### M0 — Accounts and setup (S)
 - Check Google 2-Step Verification on both caregivers' Google accounts.
-- Create: GitHub private repo, Supabase **dev** and **prod** projects (both free tier, EU), PowerSync instance (free, EU), Firebase project (messaging only), backup storage at a second EU provider with object lock.
+- Create: GitHub repo, Supabase **dev** and **prod** projects (both free tier, EU), PowerSync instance (free, EU), Firebase project (messaging only), backup storage at a second EU provider with object lock.
 - Create the **release signing key** and store it in two safe places (§7).
 - MFA on every one of these admin accounts.
 - Sign DPAs where offered.
-- **Done when:** the setup checklist in `ops/checklists/` is fully ticked.
+- **Done when:** every account above exists, has MFA, and the signing key is stored in both places.
 
 ### M1 — Walking skeleton (M) — *highest risk first*
 - Kotlin/Compose app with Gradle module structure, navigation shell, pt-PT/en switching.
 - Sign in with Google → Supabase session.
 - One test table synced through PowerSync, encrypted locally, protected by Row-Level Security.
 - Automated checks on every push (analysis, tests).
-- Secret protection: ignore rules for keystores/config files, and the free scanner **gitleaks** run before each commit and in the automated checks (GitHub's built-in secret scanning isn't available for free private repos).
+- Secret protection: ignore rules for keystores/config files, and the free scanner **gitleaks** run before each commit and in the automated checks.
 - **Done when:** on two phones, a change made in airplane mode appears on the other phone after reconnecting; a third test account sees nothing; the first isolation test passes automatically.
 
 ### M2 — Care circle (M)
@@ -181,7 +183,7 @@ Everything starts **free**. Paying is a decision taken later, when the family re
 | Firebase | Push only (FCM) | Free | — | — |
 | Google sign-in | Login | Free | — | — |
 | Backblaze B2 (EU) | Independent backups | First 10 GB free (our backups are a few MB) | — | ~$7/TB/month |
-| GitHub | Repository, automated checks, nightly backup job | Free private repos, 2,000 job minutes/month | — | — |
+| GitHub | Repository, automated checks, nightly backup job | Free for public repos | — | — |
 
 **Why free is workable here:** daily use and the nightly backup job keep both Supabase and PowerSync active, so pausing should not happen in normal life. If it ever does, the app keeps working offline (reminders included) until the project is resumed, and our own nightly backup (D15) covers the missing provider backups.
 

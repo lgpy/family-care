@@ -72,8 +72,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * A patient's medications in the "screens v2" shape (docs/ux/screens.md §3,
- * docs/ux/mockups/pill-organizer-spec.md): ordered "By time of day" by default
+ * A patient's medications (docs/ux/screens.md §3, D35): ordered "By time of day" by default
  * — the organizer's compartments (or the four-compartment default), each group
  * listing the medicines whose current regimen has a time in it, with the
  * organizer card above them — or "A to Z", the flat list the tab showed before.

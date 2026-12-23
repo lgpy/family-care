@@ -27,7 +27,7 @@
 |---|---|
 | Mobile app | UI, encrypted local database, offline writes, local reminders |
 | Sync (PowerSync) | Two-way sync between SQLite and Postgres, per-user data scoping |
-| Auth | Accounts, Sign in with Google, sessions (D12) |
+| Auth | Accounts, Sign in with Google or email and password, sessions (D12, D36) |
 | Care circle | Patients, caregivers, roles, invitations, reminder policies |
 | Access control | One function decides "can user U do action A on patient P?" |
 | Feature modules | Medications, appointments, patient info; future modules |
@@ -91,7 +91,7 @@ Health measurements (blood pressure, glucose, weight, temperature…) should be 
 - **Security:** Row-Level Security on every table with automated isolation tests; Sign in with Google with 2-Step Verification required; encrypted local database; no health data in logs or push payloads.
 - **Time:** schedules stored as local wall-clock time with a time zone, so daylight saving changes don't shift reminders.
 - **Localisation:** pt-PT and en; per-user language.
-- **Backups:** provider daily backups, plus an independent weekly encrypted export of database *and* files to a second EU provider. Restores tested. (Detailed in [security-and-privacy.md](security-and-privacy.md).)
+- **Backups:** provider daily backups, plus an independent nightly encrypted export of the database (and, from v2, files) to a second EU provider. Restores tested. (Detailed in [security-and-privacy.md](security-and-privacy.md).)
 - **GDPR:** EU hosting, DPAs with all processors (Supabase, PowerSync, Google/FCM), data export and deletion per patient, retention policy, audit log. (Detailed in [security-and-privacy.md](security-and-privacy.md).)
 
 ## Reminders (M4)

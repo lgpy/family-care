@@ -57,7 +57,7 @@ import kotlinx.coroutines.launch
 
 /**
  * The one-screen add-medication form and, in edit mode, the "Edit details"
- * screen (docs/ux/mockups/screens-v2.html, "Add medicine (one screen)").
+ * screen (D34).
  *
  * **Medicine:** name, active ingredient, strength, form, stock unit,
  * prescription and instructions. The bundled catalogue supplies suggestions
@@ -762,7 +762,7 @@ internal fun MedicationFormUiState.daysOfStock(timeZone: ZoneId = ZoneId.systemD
 }
 
 /**
- * The look a form starts from (docs/ux/mockups/screens-v2.html): a tablet is a
+ * The look a form starts from: a tablet is a
  * white round tablet, a capsule a white two-tone capsule, drops a bottle; every
  * other form has no drawn pill until the caregiver picks one.
  */

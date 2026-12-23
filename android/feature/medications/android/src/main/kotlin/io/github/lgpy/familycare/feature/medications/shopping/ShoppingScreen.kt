@@ -65,8 +65,7 @@ import java.time.ZoneOffset
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The shopping list in the "screens v2" shape (docs/ux/mockups/screens-v2.html,
- * `shopping`): two icon-headed groups, "Ask for a prescription first" and
+ * The shopping list (docs/ux/screens.md §5): two icon-headed groups, "Ask for a prescription first" and
  * "Ready to buy". Every row has the medicine's pill picture, its name and
  * strength, the patient (18 dp avatar) and the days left — amber with the error
  * icon, since a line only appears here when it is low — and its prescription

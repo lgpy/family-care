@@ -4,13 +4,8 @@ Family Care's public APK ships with **no server compiled in**. On first launch i
 asks for a Supabase project and a PowerSync instance that **you** own, then signs
 you in against that backend. Your family's data lives there.
 
-This is the D36 **bring-your-own-cloud** mode. For an operator-owned Docker
-server instead, see [self-hosting-docker.md](self-hosting-docker.md): its local
-stack is verified with disposable data, while public DNS/TLS and real-data
-deployment remain gated. The earlier feasibility analysis is
-[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md). The
-family's own `-Pfamilycare.env=dev` / `prod` builds still compile their server
-in and do not show the setup screen.
+To run everything on your own server instead, see
+[self-hosting-docker.md](self-hosting-docker.md).
 
 ## Fast path
 
@@ -24,10 +19,6 @@ in and do not show the setup screen.
    sign in.
 5. Do a real second-phone sync smoke test before putting health data in the
    project. An HTTP 200 is not proof that sync works.
-
-The dashboard steps are intentionally explicit: account creation, provider
-settings, secrets, and PowerSync instance wiring cannot be completed by a
-repository script alone.
 
 ## What you need
 
@@ -137,11 +128,9 @@ passwords out of argv. Review every warning and the manual-step report.
 
 The helper is idempotent and attempts to remove direct excess privileges from an
 existing role, but inherited/PUBLIC privileges, other grantors' default privileges,
-and auth-owned objects can require manual review. Its generated SQL was
-**live-executed twice on disposable PostgreSQL 17.6.1.136** (with a disposable role
-name), including dynamic creation, exact grants, negative assertions and password
-preservation. The remote `--execute` transport has **not** been tested against a
-live Supabase project. Dashboard schemas/providers, PowerSync connection, Client
+and auth-owned objects can require manual review. The generated SQL was tested on
+PostgreSQL 17.6; `--execute` has **not** been tested against a live Supabase
+project. Dashboard schemas/providers, PowerSync connection, Client
 Auth/JWT audience, Sync Streams, backups, and the second-phone test remain manual.
 
 **Manual SQL editor alternative.** For a **fresh** role, run the following once
@@ -200,8 +189,8 @@ background and troubleshooting notes are in
    [`backend/powersync/sync-config.yaml`](../backend/powersync/sync-config.yaml),
    and **Deploy**. Deploying validates the queries against the source database.
 4. **Wait for each `Deploying` operation to finish before saving another
-   dashboard page.** The project has previously seen a connection wiped when
-   Client Auth was saved while the database connection was still deploying.
+   dashboard page.** Saving Client Auth while the database connection is still
+   deploying can wipe the connection.
 5. Check **Health** shows replication running, then copy the instance URL
    (`https://<id>.powersync.journeyapps.com`).
 
@@ -282,9 +271,7 @@ role key, database password, user token, or family invitation code in a link.
 It intentionally expects the current `sb_publishable_…` key format. Its report
 lists the checks it cannot prove: RLS, effective/inherited replication privileges,
 PowerSync JWT audience/JWKS key alignment and Sync Streams, backups, and an
-authenticated sync round-trip. Public-JWKS shape and PowerSync liveness are
-checked, but those two reachability checks do not prove correct sync auth. A passing probe is therefore a starting point, not a certification.
-Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
+authenticated sync round-trip. Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
 
 ## 4. In the app
 
@@ -304,11 +291,9 @@ Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
    correction. Manual entry remains available at all times.
 4. Review the values and press **Connect** (or **Save** when changing servers).
    The app checks Supabase Auth/key, all four PostgREST schemas, public JWKS
-   shape (rejecting symmetric/private key material), and PowerSync liveness before saving. A failed check names the
-   component and blocks both saving and old-server cleanup. These checks do
-   **not** prove the replication role, JWT audience/key alignment, Sync
-   Streams, RLS, or an authenticated sync round-trip; use the manual checks
-   above as well.
+   shape (rejecting symmetric/private key material), and PowerSync liveness
+   before saving. A failed check names the component and changes nothing. Like
+   the verifier, these checks do not prove that sync works.
 5. Sign in with email/password (or Google if configured). **New here? Create an
    account** registers on your project.
 6. Create your family circle, add the people you care for, then invite other
@@ -321,8 +306,7 @@ Run its tests with `python -m unittest -v verify_setup_test.py` from `backend/`.
 
 To point the app at a different server later: sign out, then **Change server**
 on the sign-in screen. Review the warning carefully: the phone's local copy of
-the old server's data is deleted when the new server is saved. A connection
-link or imported value must never bypass that explicit review.
+the old server's data is deleted when the new server is saved.
 
 ## Updating
 
@@ -334,7 +318,7 @@ compatible order; there are no down-migrations, so rollback means restoring a
 backup with the matching repository release rather than simply installing an
 older APK.
 
-## Honest limits
+## Limits
 
 - **Server push notifications** (dose escalations, low-stock alerts, appointment
   changes) need a Firebase project and an app build configured for it. The
@@ -350,15 +334,3 @@ older APK.
   offline meanwhile, but that is not a backup strategy.
 - Email/password accounts need the operator's own account-security controls
   (MFA where available, recovery email, and a production SMTP provider).
-
-## True self-hosting on your own server
-
-The [Docker operator guide](self-hosting-docker.md) now provides a locally
-verified Slice-1 stack with official Supabase Docker and PowerSync components,
-including backup/restore tooling and a disposable quick start. It still adds
-HTTPS/DNS, SMTP, a separate PowerSync bucket store, JWT key management,
-backups/monitoring/upgrades, and a push-versus-push-less decision. It is not a
-drop-in reuse of the local `config.toml`, and public DNS/TLS plus real-data
-deployment remain gated. See
-[self-hosting-docker-assessment.md](self-hosting-docker-assessment.md) for the
-original risk analysis.

@@ -22,7 +22,7 @@ import org.koin.compose.koinInject
 
 /**
  * Today: the start destination, sorted by urgency rather than by module
- * (docs/ux/screens.md §1, docs/ux/mockups/scaling.html).
+ * (docs/ux/screens.md §1).
  *
  * The header is the title and the full date: the greeting, role and circle
  * lines were removed in phase 2 because the date is the one thing the user

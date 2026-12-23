@@ -61,8 +61,7 @@ import io.github.lgpy.familycare.core.ui.components.pillColorSwatch
 import io.github.lgpy.familycare.core.ui.components.pillDescription
 
 /**
- * The pill-look customizer as one bottom sheet (docs/ux/mockups/screens-v2.html,
- * "What does the pill look like?").
+ * The pill-look customizer as one bottom sheet.
  *
  * It is used both by the new-medication form and by a medication's detail
  * screen, which is why it lives here instead of inside the form: the form

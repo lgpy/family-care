@@ -40,8 +40,7 @@ import io.github.lgpy.familycare.feature.appointments.ui.AppointmentLine
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The Agenda tab (docs/domain/appointments.md "Screens"; docs/ux/mockups/
- * screens-v2.html `const agenda`): every patient's appointments grouped by day,
+ * The Agenda tab (docs/domain/appointments.md "Screens"): every patient's appointments grouped by day,
  * a filter chip per patient, a History button that shows or hides the past, and
  * — for owners and caregivers — an extended "New" button.
  *

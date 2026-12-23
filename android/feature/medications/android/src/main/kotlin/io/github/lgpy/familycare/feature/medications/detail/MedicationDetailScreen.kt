@@ -88,8 +88,7 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * One medication, in the "screens v2" shape (docs/ux/mockups/screens-v2.html,
- * `medDetail`): the pill picture with its palette badge, the name and strength,
+ * One medication: the pill picture with its palette badge, the name and strength,
  * the patient and form, then the icon-headed sections **When**, **Stock** and
  * **Prescription**, the earlier schedule versions and the recent doses.
  *

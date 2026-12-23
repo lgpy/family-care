@@ -19,8 +19,7 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
 /**
- * Text helpers shared by the pill organizer screens (docs/ux/mockups/
- * pill-organizer-spec.md): localized default compartment names, dates and the
+ * Text helpers shared by the pill organizer screens (D35): localized default compartment names, dates and the
  * schedule summaries the checklist shows.
  */
 

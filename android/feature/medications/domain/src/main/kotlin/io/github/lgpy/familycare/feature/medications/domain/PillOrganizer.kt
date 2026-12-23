@@ -8,7 +8,7 @@ import java.time.LocalTime
 import java.time.temporal.TemporalAdjusters
 
 /**
- * One compartment of a pill organizer (docs/ux/mockups/pill-organizer-spec.md).
+ * One compartment of a pill organizer (D35).
  *
  * [starts] is when the compartment begins; it runs until the minute before the
  * next compartment starts, or the minute before [PillOrganizer]'s first start
@@ -149,8 +149,7 @@ enum class OrganizerPreset(
 }
 
 /**
- * The pill organizer rules from docs/ux/mockups/pill-organizer-spec.md, in one
- * place.
+ * The pill organizer rules (D35), in one place.
  *
  * The numbers mirror the check constraints of `meds.pill_organizers` and the
  * server's `organizer_compartments_are_valid` function, so a local save is

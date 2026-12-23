@@ -31,8 +31,7 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * The allergies banner and conditions chips of the patient profile (D29,
- * docs/domain/patient-info.md "Screens"; docs/ux/mockups/screens-v2.html
- * profile).
+ * docs/domain/patient-info.md "Screens").
  *
  * Allergies are the one critical message of the profile: they use the design
  * system's [AllergyBanner] (fixed critical colours, never truncated) and sit

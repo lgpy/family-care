@@ -79,8 +79,8 @@ import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
 /**
- * The create / edit / follow-up form (docs/domain/appointments.md "Screens";
- * docs/ux/mockups/screens-v2.html `const addAppt`): one screen, the mockup's
+ * The create / edit / follow-up form (docs/domain/appointments.md "Screens"):
+ * one screen with
  * "What / Who / When / Where / Before going" sections and everything else under
  * a collapsed "More options".
  *

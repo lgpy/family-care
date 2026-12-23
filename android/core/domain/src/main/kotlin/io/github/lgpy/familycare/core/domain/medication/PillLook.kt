@@ -12,9 +12,8 @@ package io.github.lgpy.familycare.core.domain.medication
  * maps its `pill_*` columns onto this type.
  *
  * The values are the database tokens of `meds.medications` (the
- * `pill_shape`, `pill_color` and `pill_size` columns) and the fixed palette the
- * mockup (`docs/ux/mockups/screens-v2.html`, `pill()`) was approved with. They
- * are deliberately text tokens, not a database enum, so a future server can add
+ * `pill_shape`, `pill_color` and `pill_size` columns) and the fixed palette of
+ * D33. They are deliberately text tokens, not a database enum, so a future server can add
  * a shape without a migration that older phones would trip over: an unknown
  * token becomes `null` here, never a crash.
  *

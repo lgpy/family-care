@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 /**
- * The missed-doses list (docs/ux/mockups/missed-doses.html): dose groups of the
+ * The missed-doses list (docs/ux/screens.md §2): dose groups of the
  * [RECENT_DOSE_DAYS] days before today that nobody confirmed, so a caregiver who
  * forgot to tap "Give" can still record them.
  *

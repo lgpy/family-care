@@ -51,7 +51,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The fixed pill palette of D33 (docs/ux/mockups/screens-v2.html, `pill()`).
+ * The fixed pill palette of D33.
  *
  * Literal values, identical in light and dark: a pill is a picture of a real
  * object, not a theme colour, so it must not follow the wallpaper or the theme.
@@ -295,8 +295,7 @@ fun pillColorName(colour: PillColor, feminine: Boolean = false): String = string
 /**
  * One pill on the canvas, in the mockup's proportions.
  *
- * All coordinates are fractions of the square box, exactly as `pill()` in
- * docs/ux/mockups/screens-v2.html computes them from its pixel size, so the
+ * All coordinates are fractions of the square box, so the
  * shape is identical at 24 dp, 40 dp and 72 dp. [PillSize.scale] multiplies the
  * body inside the box, never the box itself.
  *

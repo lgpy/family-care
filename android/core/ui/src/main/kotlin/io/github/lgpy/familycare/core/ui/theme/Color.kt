@@ -20,9 +20,7 @@ import androidx.compose.ui.graphics.Color
 
 /**
  * One static preset: the M3 schemes used when Material You is off (and always
- * in previews). The green roles are the ones from
- * `docs/ux/mockups/scaling.html`; the remaining roles are filled out so every
- * M3 slot is sensible.
+ * in previews). Every M3 role is filled in.
  *
  * Presets beyond green arrive later; adding one means adding an instance of
  * this class, not changing the theme's signature.
@@ -145,7 +143,7 @@ internal val GreenPreset = FamilyCarePreset(
  * - **Critical** (red): allergies. The only red in the product; a dose that is
  *   merely done is neutral, never red and never green.
  *
- * Values are the fixed ones in `docs/ux/mockups/scaling.html`.
+ * The values are listed in docs/ux/design-system.md.
  */
 @Immutable
 data class FamilyCareColors(

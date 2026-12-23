@@ -28,10 +28,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * Today's single "Needs attention" card (dashboard order 0): every amber row of
- * the medicines module in one light card, as the approved mockup draws it
- * (`docs/ux/mockups/screens-v2.html` `const today`).
+ * the medicines module in one light card.
  *
- * The card merges what used to be three separate cards, in the mockup's order:
+ * The card merges what used to be three separate cards, in this order:
  *
  * 1. **Unconfirmed doses** ([NeedsAttentionViewModel]) — overdue and missed
  *    groups, most urgent first. The row's small button is the existing one-tap

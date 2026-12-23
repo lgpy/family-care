@@ -39,7 +39,7 @@ import java.time.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * "Missed doses" (docs/ux/mockups/missed-doses.html): the days before today,
+ * "Missed doses" (docs/ux/screens.md §2): the days before today,
  * newest first, each with the dose groups nobody confirmed on a time rail.
  *
  * Each open card has "It was given" (opens the dose-slot screen, which records

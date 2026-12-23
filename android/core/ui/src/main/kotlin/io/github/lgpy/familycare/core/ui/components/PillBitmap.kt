@@ -13,8 +13,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.lgpy.familycare.core.domain.medication.PillLook
 
 /**
- * The pill pictures of a reminder notification, as a bitmap (docs/ux/mockups/
- * screens-v2.html `const notif`).
+ * The pill pictures of a reminder notification, as a bitmap.
  *
  * [PillImage] draws on a Compose canvas; a notification's large icon needs an
  * `android.graphics.Bitmap`, and no composition is available where the

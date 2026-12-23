@@ -160,7 +160,7 @@ data class OrganizerCardState(
  * last day of today stays among the active ones until that day is over.
  *
  * The Medicines tab opens ordered "By time of day" (the pill organizer's
- * compartments, docs/ux/mockups/pill-organizer-spec.md): each medicine sits in
+ * compartments, D35): each medicine sits in
  * every compartment its current regimen has a time in, with the organizer card
  * above the groups. "A to Z" keeps the flat list the tab showed before. The
  * order lives in [PatientMedicationsUiState.order].

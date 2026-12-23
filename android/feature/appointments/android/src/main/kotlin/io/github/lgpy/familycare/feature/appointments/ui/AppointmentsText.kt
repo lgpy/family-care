@@ -120,8 +120,7 @@ fun dayLabel(date: LocalDate, today: LocalDate): String = when (date) {
 
 /**
  * A day of the agenda as a small group label: the calendar icon and the day,
- * `onSurfaceVariant` above the day's rows (docs/ux/mockups/screens-v2.html
- * `const agenda`).
+ * `onSurfaceVariant` above the day's rows.
  *
  * It is deliberately lighter than [io.github.lgpy.familycare.core.ui.components.SectionHeader]:
  * a day groups rows, it is not a section of the screen.

@@ -27,14 +27,13 @@ Out of scope: a compromised phone operating system, targeted state-level attacke
 
 ## 2. Authentication (D12)
 
-- **Sign in with Google** (via Supabase Auth) is the only login method in the MVP. No app passwords to forget or reuse.
+- **Sign in with Google** (via Supabase Auth) is the family's login method. Email and password sign-in is also available, mainly for people running their own server (D36).
 - **The Google account becomes the key to the health data.** Every caregiver's Google account must have **2-Step Verification enabled** (checked during onboarding, by a setup checklist — the app cannot enforce it).
 - Day-to-day the app opens **straight into the signed-in view**, with no second unlock screen. The phone's own screen lock is the barrier; the local database stays encrypted and signed-out users never see content.
 - Invitations are bound to the invited email address: the caregiver must sign in with the Google account for that address.
 - Recovery: Google handles account recovery; if a caregiver loses access, the owner removes and re-invites them.
 - Notification on new device sign-in to the app; "Sign out all devices" in settings (lost phone).
 - Google receives only that a sign-in happened (identity), never health data. Google is already a processor for push (FCM).
-- Email + password can be added later (e.g. for an iOS/web user without a Google account) without changing the data model.
 
 The same rule applies to the **admin accounts** that control the system: Supabase dashboard, PowerSync, Google/Firebase console, backup storage, domain/email — all with MFA. These accounts can bypass everything in the app.
 

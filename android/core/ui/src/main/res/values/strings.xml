@@ -399,7 +399,7 @@
     <string name="meds_existing_entry">Saved: %1$s at %2$s</string>
     <string name="meds_save">Save</string>
 
-    <!-- M3/D33: the Give screen (screens v2 `const giveSlot`). -->
+    <!-- M3/D33: the Give screen. -->
     <string name="meds_give_helper">All ticked as given. Untick any that were not taken.</string>
     <string name="meds_give_helper_recorded">Already recorded. Tap Change to correct it.</string>
     <string name="meds_give_some">Give %1$d · skip %2$d</string>
@@ -802,7 +802,7 @@
     <string name="appointments_form_new_title">New appointment</string>
     <string name="appointments_form_edit_title">Edit appointment</string>
     <string name="appointments_form_follow_up_title">Schedule follow-up</string>
-    <!-- The one-screen form's sections (docs/ux/mockups/screens-v2.html `const addAppt`). -->
+    <!-- The one-screen form's sections. -->
     <string name="appointments_section_what">What</string>
     <string name="appointments_section_who">Who</string>
     <string name="appointments_section_when">When</string>

@@ -33,7 +33,7 @@ The plaintext dumps and the unencrypted tar exist only in a private temporary
 directory and are removed by an EXIT trap, successful run or not. They are never
 uploaded and there is no `upload-artifact` step. The runner has no age private
 key, so CI can create a backup but cannot read one; the B2 application key can
-write and list, not read or delete. A failed run is a red workflow, and GitHub's
+write, not list, read or delete. A failed run is a red workflow, and GitHub's
 failure email is the alert.
 
 A missing secret fails the job with an `::error::` line naming the secret; a
@@ -47,7 +47,7 @@ Set once by the owner (never by the job, never in the repository):
 |---|---|---|
 | `SUPABASE_DB_URL_DEV` | secret | dev **session pooler** connection string (IPv4 — runners have no IPv6) |
 | `SUPABASE_DB_URL_PROD` | secret | prod session pooler connection string |
-| `B2_KEY_ID` | secret | Backblaze application key id (write + list only) |
+| `B2_KEY_ID` | secret | Backblaze application key id (write only) |
 | `B2_APPLICATION_KEY` | secret | Backblaze application key |
 | `B2_S3_ENDPOINT` | variable (optional) | S3 endpoint, default `https://s3.eu-central-003.backblazeb2.com` |
 

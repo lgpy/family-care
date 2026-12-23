@@ -51,8 +51,7 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The appointments module's contribution to Today: "Next 7 days" (order 200,
- * docs/domain/appointments.md "Screens"; docs/ux/mockups/screens-v2.html
- * `const today`).
+ * docs/domain/appointments.md "Screens").
  *
  * A section header with the calendar icon and an "Agenda" link, then up to five
  * appointments across every patient as day rows: the day number and short
