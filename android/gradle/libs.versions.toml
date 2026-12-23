@@ -58,18 +58,20 @@ supabase-auth = { module = "io.github.jan-tennert.supabase:auth-kt" }
 supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt" }
 # Session storage name for custom servers (transitive dependency of supabase-auth).
 multiplatform-settings = { module = "com.russhwolf:multiplatform-settings", version.ref = "multiplatform-settings" }
-# The `android` engine (HttpURLConnection) rather than OkHttp: Ktor 3.6.0's
-# OkHttp engine pulls okhttp-android 5.5.0, which requires compileSdk 37.
-ktor-client-android = { module = "io.ktor:ktor-client-android", version.ref = "ktor" }
+# OkHttp, not the `android` engine (HttpURLConnection): before Ktor 3.6.1 that one
+# crashes the app when an open sync stream is cancelled (KTOR-9848), which every
+# reconnect and sign-out does. Ktor 3.6.0's OkHttp engine pulls okhttp-android
+# 5.5.0, which requires compileSdk 37; 3.5.1 uses 5.3.2.
+ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 # JVM engine and core used by the data layer's JVM integration tests only: the
-# app itself always ships the Android engine above.
+# app itself always ships the OkHttp engine above.
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 
 # PowerSync Kotlin SDK (M1 sync). `:common` instead of `:core` is what the
 # encryption guide requires: `:core` bundles a SQLite driver and a Ktor engine,
 # while `:common` lets the app supply the encrypted driver
-# (`com.powersync:sqlite3multipleciphers`) and reuse ktor-client-android.
+# (`com.powersync:sqlite3multipleciphers`) and reuse ktor-client-okhttp.
 # 1.14.1 is built against Kotlin 2.3 and requires Ktor 3.5.0, so the existing
 # Ktor 3.5.1 resolves it without change.
 powersync-common = { module = "com.powersync:common", version.ref = "powersync" }

@@ -36,8 +36,9 @@ import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
 import io.ktor.client.HttpClient
-import io.ktor.client.engine.android.Android
+import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -135,10 +136,12 @@ class DataLayer internal constructor(
                 scope = scope,
             )
 
-            // One HTTP client for the sync stream. The Ktor engine is the one
-            // supabase-kt already uses (ktor-client-android): an OkHttp engine
-            // would pull artifacts that demand a newer compileSdk.
-            val httpClient = HttpClient(Android) { configureSyncHttpClient() }
+            // One HTTP client for the sync stream. OkHttp's 10-second read
+            // timeout is shorter than the stream's quiet periods.
+            val httpClient = HttpClient(OkHttp) {
+                configureSyncHttpClient()
+                engine { config { readTimeout(100, TimeUnit.SECONDS) } }
+            }
 
             val connectionFailed = MutableStateFlow(false)
             val rejections = UploadRejections()

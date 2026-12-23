@@ -60,6 +60,6 @@ dependencies {
     testRuntimeOnly(libs.junit.platform.launcher)
 
     // supabase-kt needs a Ktor client engine on the JVM; the app supplies the
-    // Android engine, so CIO exists only on this module's test classpath.
+    // OkHttp engine, so CIO exists only on this module's test classpath.
     testRuntimeOnly(libs.ktor.client.cio)
 }

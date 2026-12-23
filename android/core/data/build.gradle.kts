@@ -19,7 +19,7 @@ dependencies {
     implementation(libs.supabase.auth)
     implementation(libs.supabase.postgrest)
     implementation(libs.multiplatform.settings)
-    implementation(libs.ktor.client.android)
+    implementation(libs.ktor.client.okhttp)
 
     // PowerSync: `common` (no bundled driver/engine) plus the encrypted SQLite
     // driver, so the local file is encrypted at rest (security-and-privacy §4).
