@@ -785,6 +785,19 @@ class AdversarialRegressionTests(unittest.TestCase):
             run_main(["--execute", "--project-ref", REF, "--port", "0"], env={}, stdin=FakeStdin([]))
         self.assertEqual(ctx.exception.code, 2)
 
+    def test_jwks_with_symmetric_or_private_keys_is_not_a_pass(self):
+        public = '{"kty":"EC","kid":"public"}'
+        for bad in ('{"kty":"oct","kid":"x"}', '{"kty":"EC","d":"fake"}', '{"kty":"RSA","p":"fake"}'):
+            with self.subTest(key=bad):
+                result, output = run_main(
+                    ["--check-jwks", "--project-ref", REF],
+                    env={},
+                    stdin=FakeStdin([]),
+                    fetcher=FakeFetcher(status=200, body='{"keys":[' + public + "," + bad + "]}"),
+                )
+                self.assertEqual(result, 1)
+                self.assertIn("FAIL", output)
+
     def test_empty_jwks_is_not_a_pass(self):
         result, output = run_main(
             ["--check-jwks", "--project-ref", REF],

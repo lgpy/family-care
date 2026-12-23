@@ -505,7 +505,14 @@ def _has_nonempty_jwks(body: str) -> bool:
         return False
     if not isinstance(value, dict) or not isinstance(value.get("keys"), list) or not value["keys"]:
         return False
-    return any(isinstance(key, dict) and isinstance(key.get("kty"), str) and key["kty"] for key in value["keys"])
+    # Same rule as verify_setup.py: every key must be public-only.
+    private_fields = {"k", "d", "p", "q", "dp", "dq", "qi", "oth"}
+    for key in value["keys"]:
+        if not isinstance(key, dict) or not isinstance(key.get("kty"), str) or not key["kty"]:
+            return False
+        if key["kty"] == "oct" or private_fields.intersection(key):
+            return False
+    return True
 
 
 def check_jwks(url: str, timeout: float = 10.0, fetcher: Fetcher = fetch_url) -> Check:
@@ -515,7 +522,7 @@ def check_jwks(url: str, timeout: float = 10.0, fetcher: Fetcher = fetch_url) ->
         return Check(name, "FAIL", "No HTTP answer ({0}); check the URL, DNS, TLS, and network.".format(result.error))
     if result.status is not None and 200 <= result.status < 300:
         if not _has_nonempty_jwks(result.body):
-            return Check(name, "FAIL", "HTTP {0} did not return a non-empty JWKS key set.".format(result.status))
+            return Check(name, "FAIL", "HTTP {0} did not return a non-empty public JWKS key set free of symmetric/private key material.".format(result.status))
         return Check(
             name,
             "PASS",
