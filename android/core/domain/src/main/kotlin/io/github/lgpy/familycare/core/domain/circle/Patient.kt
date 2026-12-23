@@ -18,7 +18,7 @@ value class PatientId(val value: String) {
  * rejects saving a patient with it.
  */
 enum class ReminderPolicy(val serverValue: String) {
-    /** Primary caregiver is reminded; the server escalates to the others. */
+    /** Primary caregiver is reminded first. Nothing alerts the others yet (D37). */
     PRIMARY_WITH_ESCALATION("primary_with_escalation"),
 
     /** Only the primary caregiver is reminded; nothing escalates. */

@@ -52,7 +52,8 @@ they work:
   subscribed by the client.
 - Deliberately not synced: `invitations` (bearer codes and invitee emails stay
   on the server), `patient_access_overrides` (modelled, unused in the MVP) and
-  `audit_log` (server-side, owner-only Activity screen).
+  `audit_log` (server-side, owner-only Activity screen). Server push was
+  removed (D37), so there are no device-token or escalation/alert tables.
 
 ## Deploying
 
@@ -131,9 +132,8 @@ grant select on table info.patient_info to powersync_role;
 There are deliberately **no schema-wide or default SELECT grants**. A future
 synced table requires a reviewed change to the publication, `sync-config.yaml`,
 the exact grant list and the negative checks together. In particular,
-`core.invitations`, `core.audit_log`, `core.patient_access_overrides`,
-`core.push_devices`, `core.member_removal_unlinks`, `meds.escalations` and
-`meds.stock_alerts` must remain unreadable by this role.
+`core.invitations`, `core.audit_log`, `core.patient_access_overrides` and
+`core.member_removal_unlinks` must remain unreadable by this role.
 
 `bypassrls` is required because PowerSync reads rows for *many* users from one
 connection; the per-user filtering happens in the sync config above, never in

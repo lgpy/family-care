@@ -39,10 +39,6 @@ Access: read = any member (`core.can(patient_id,'read')`); insert/update = `writ
 - Alarm-clock alarms like dose reminders, horizon 8 days, rescheduled on app start, sync changes, boot, time/zone change and daily.
 - Notification channel `appointment_reminders`, private on the lock screen (D26): public text is generic ("Appointment reminder"); the private text names patient, title/kind, time and place.
 
-## Change push (D4, D27 pattern)
-- After an insert, or an update that changes `starts_local`, `time_zone`, `place`, `companion_user_id` or `cancelled_at`, for an appointment that is not more than a day in the past: a pg_net trigger posts the appointment id to the `appointment-changed` edge function.
-- Recipients: the circle's owners and caregivers **except the person who made the change**. Generic text per recipient language: "An appointment was added or changed" / "Uma consulta foi marcada ou alterada". Payload `type=appointment_changed` only. Channel `appointment_updates`; tapping opens the Agenda.
-
 ## Screens
 - **Agenda** tab: upcoming appointments across all patients (grouped by day), filter by patient, "Show past" toggle. Month view is v2.
 - **Patient profile → Appointments** tab: that patient's upcoming + past.

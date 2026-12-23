@@ -6,8 +6,7 @@
 --
 -- 1. Archive: only an owner sets or clears archived_at; while archived every
 --    child table refuses insert/update/delete with 42501; the patient stays
---    read-only even for an owner; unarchive restores writes; the reminder view
---    and the stock planner hide it.
+--    read-only even for an owner; unarchive restores writes.
 -- 2. Erase: caregiver/viewer refused, owner succeeds, all child rows and all
 --    audit rows of the patient are gone, exactly one minimal patient.erased
 --    security row remains, and a direct DELETE is refused at the privilege.
@@ -15,7 +14,6 @@
 --    keeps its regimens/dose-log rows' patient and circle).
 -- 4. Export logging and the owner-only Activity feed (labels only, paging,
 --    limit clamp, member sign-in events).
--- 5. The appointment change push is quiet for an archived patient.
 --
 -- Everything happens in one transaction and is rolled back.
 
@@ -23,7 +21,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(47);
+select plan(41);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Alice owns circle A; Bob is a caregiver, Carol a viewer.
@@ -199,37 +197,10 @@ select throws_ok(
   '42501', null,
   'adding an access override for an archived patient is refused');
 
--- The reminder view is service-role only (no SELECT for authenticated), so
--- this half runs as the migration role, like the server job does.
-reset role;
-
-select is_empty(
-  $$ select 1 from meds.effective_reminder
-      where patient_id = '40000000-0000-4000-8000-000000000001' $$,
-  'the reminder view hides an archived patient');
-
-select is((
-  select count(*)::int from meds.effective_reminder
-   where patient_id = '40000000-0000-4000-8000-000000000001'), 0,
-  'no effective-reminder row exists for the archived patient');
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
-
 select lives_ok(
   $$ update core.patients set archived_at = null
       where id = '40000000-0000-4000-8000-000000000001' $$,
   'the owner unarchives a patient');
-
-reset role;
-
-select is((
-  select count(*)::int from meds.effective_reminder
-   where patient_id = '40000000-0000-4000-8000-000000000001'), 1,
-  'the reminder view includes the patient again after unarchive');
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
 
 select lives_ok(
   $$ insert into appointments.appointments
@@ -435,49 +406,7 @@ select is((
      and new_data is null), 1,
   'exactly one minimal patient.erased security row remains');
 
--- --- 7. Appointment push is quiet for an archived patient -------------------
-
-select vault.create_secret(
-  'http://127.0.0.1:54321/functions/v1/appointment-changed',
-  'appointment_changed_url');
-select vault.create_secret('test-secret', 'push_cron_secret');
-
-set local role authenticated;
-set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
-
-select lives_ok(
-  $$ insert into appointments.appointments
-       (id, patient_id, kind, starts_local, time_zone)
-     values ('90000000-0000-4000-8000-000000000002',
-             '40000000-0000-4000-8000-000000000002', 'consultation',
-             date_trunc('minute', (now() at time zone 'Europe/Lisbon')) + interval '3 days',
-             'Europe/Lisbon') $$,
-  'an appointment insert for an active patient succeeds');
-
-reset role;
-
-select is((select count(*)::int from net.http_request_queue), 1,
-          'the appointment insert queues one change push');
-
--- Archive the patient, then exercise the notify trigger through the one path
--- that can still reach it (the erase flag, as the migration role). It must
--- stay quiet.
-update core.patients set archived_at = now()
- where id = '40000000-0000-4000-8000-000000000002';
-
-select set_config('familycare.erasing_patient',
-                  '40000000-0000-4000-8000-000000000002', true);
-
-update appointments.appointments
-   set starts_local = starts_local + interval '1 hour'
- where id = '90000000-0000-4000-8000-000000000002';
-
-select is((select count(*)::int from net.http_request_queue), 1,
-          'an update of an archived patient''s appointment queues nothing');
-
-select set_config('familycare.erasing_patient', '', true);
-
--- --- 8. Activity limit upper clamp ------------------------------------------
+-- --- 7. Activity limit upper clamp ------------------------------------------
 
 -- 205 synthetic in-circle rows so the 200 cap is observable.
 insert into core.audit_log (occurred_at, circle_id, table_name, action, event_kind)

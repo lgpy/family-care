@@ -91,8 +91,8 @@ class DoseReminderReceiver : BroadcastReceiver() {
 
                 ReminderNotifications.post(appContext, group, patientName, store, pillLooks)
             } catch (_: Exception) {
-                // A receiver must not crash the process; the next reschedule and
-                // the server escalation remain the safety nets.
+                // A receiver must not crash the process; the next reschedule
+                // remains the safety net.
             } finally {
                 pending.finish()
             }
@@ -115,8 +115,7 @@ private const val DOSE_LOG_TIMEOUT_MILLIS = 2_000L
  * that write succeeded** — a failed write leaves it showing.
  *
  * **Snooze**: local only. It schedules a one-off alarm-clock alarm 15 minutes
- * later and clears the current notification; it never delays server escalation
- * (docs/domain/care-circle.md).
+ * later and clears the current notification.
  */
 class DoseActionReceiver : BroadcastReceiver() {
 

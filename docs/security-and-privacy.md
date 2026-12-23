@@ -17,11 +17,16 @@ What we protect: medication, conditions, allergies, appointments, (later) docume
 | T3 | **Access-control bug** (data visible to the wrong user/circle) | Medium | Deny-by-default database policies, one access function, automated isolation tests, sync rules tested against the same cases |
 | T4 | **Misconfiguration / leaked secrets** (public bucket, admin key in the app) | Medium | Admin key only on the server, provider security checks, setup checklist, separate dev and prod projects |
 | T5 | **Data loss** (bad migration, accidental deletion, provider incident, compromised account deleting data) | Medium | Daily provider backups + independent encrypted backups that the app's accounts cannot delete, soft-delete, restore tests |
-| T6 | **Leaks through side channels** (push text, logs, crash reports, Android cloud backup, recent-apps screenshot) | Medium | Generic push text, no health data in logs, no analytics SDKs, scrubbed crash reports, Android auto-backup disabled |
+| T6 | **Leaks through side channels** (notification text, logs, crash reports, Android cloud backup, recent-apps screenshot) | Medium | Generic lock-screen notification text, no health data in logs, no analytics SDKs, scrubbed crash reports, Android auto-backup disabled |
 | T7 | **Access after it should end** (a removed caregiver keeps data on their phone) | Low | Revocation removes server access immediately; synced local data is wiped on the device's next sync |
 | T8 | **Provider breach or insider** | Low | EU hosting, DPAs, encryption at rest. Residual risk accepted for the MVP (D10) |
 
 Out of scope: a compromised phone operating system, targeted state-level attackers.
+
+Server push was removed (D37). Under the default `primary_with_escalation`
+policy only the primary caregiver is reminded first; if they miss a dose, nobody
+else is alerted yet. A check by the other phones is planned, not built.
+Choosing `all_caregivers` reminds every caregiver today.
 
 ---
 
@@ -33,9 +38,9 @@ Out of scope: a compromised phone operating system, targeted state-level attacke
 - Invitations are bound to the invited email address: the caregiver must sign in with the Google account for that address.
 - Recovery: Google handles account recovery; if a caregiver loses access, the owner removes and re-invites them.
 - Notification on new device sign-in to the app; "Sign out all devices" in settings (lost phone).
-- Google receives only that a sign-in happened (identity), never health data. Google is already a processor for push (FCM).
+- Google receives only that a sign-in happened (identity), never health data. Google is a processor for sign-in; FCM server push was removed (D37).
 
-The same rule applies to the **admin accounts** that control the system: Supabase dashboard, PowerSync, Google/Firebase console, backup storage, domain/email — all with MFA. These accounts can bypass everything in the app.
+The same rule applies to the **admin accounts** that control the system: Supabase dashboard, PowerSync, Google console, backup storage, domain/email — all with MFA. These accounts can bypass everything in the app.
 
 ---
 
@@ -60,7 +65,7 @@ The same rule applies to the **admin accounts** that control the system: Supabas
 | In transit | TLS (HTTPS) everywhere | Certificate pinning not used: risk of locking users out outweighs benefit at this scale |
 | Server database and files | Provider encryption at rest (AES-256) | Server-trusted model (D10) |
 | Phone | Local database encrypted (PowerSync's SQLite3MultipleCiphers package); key stored in Android Keystore | Cached documents (v2) also encrypted |
-| Server secrets (push keys, etc.) | Supabase Vault / environment secrets | Never in the repository |
+| Server secrets (database, auth, backup keys) | Environment or secret manager | Never in the repository |
 | Our own backups | Encrypted before upload with a key we hold | Key stored in a password manager + offline paper copy |
 
 End-to-end encryption remains out of the MVP (D10). Revisit for documents.
@@ -138,7 +143,7 @@ Recommendation, not a requirement: simply tell each grandparent that their medic
 |---|---|---|
 | Supabase | Database, auth, storage | DPA signed; EU region; US company → covered by EU–US Data Privacy Framework / SCCs |
 | PowerSync | Sync service | DPA; EU region (verify at setup) or self-host |
-| Google (FCM) | Push delivery | Payload contains no health data; device tokens are personal data |
+| Google | Sign-in (Google OAuth) | Identity only; never health data |
 | Email provider | Auth and alert emails | EU-based provider preferred |
 | Backup storage | Independent backups | EU provider; data encrypted before upload |
 
@@ -159,7 +164,7 @@ Recommendation, not a requirement: simply tell each grandparent that their medic
 ## 8. Operational security
 
 - Separate **dev and prod** projects. **No real health data in dev** — use invented test patients.
-- Secrets in environment/vault only; repository scanned for secrets with gitleaks (before each commit and in automated checks).
+- Secrets in environment or a secret manager only; repository scanned for secrets with gitleaks (before each commit and in automated checks).
 - Dependencies updated regularly; provider security advisor checked before each release.
 - Rate limiting on auth endpoints (provider default + review).
 - Android: auto-backup disabled, optional screenshot blocking on sensitive screens, notification text generic on the lock screen.

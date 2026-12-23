@@ -33,7 +33,6 @@ Medication ──< Regimen (versioned) ──> dose slots (computed)
 ## Dose slots — when each dose is due
 - **Computed from the regimen, not stored.**
 - The phone computes the next few days to schedule local reminders.
-- The server computes the same slots to detect unconfirmed doses and escalate.
 - A slot is identified by `(regimen_id, scheduled_local_datetime)`.
 - A medicine added with today as its start date begins at its next dose. Earlier times that day were never due, so they are not overdue, missed or escalated.
 
@@ -56,7 +55,7 @@ Rules:
 |---|---|
 | upcoming | before scheduled time |
 | due | scheduled time passed, within escalation delay |
-| overdue | past escalation delay, not confirmed (triggers escalation if policy says so) |
+| overdue | past escalation delay, not confirmed (will trigger escalation if the policy says so; not built yet, D37) |
 | missed | past missed window, not confirmed |
 | taken / skipped | log entry exists |
 
@@ -72,7 +71,7 @@ Current stock = the latest stocktake + what came in − what went out since (D28
 
 - Never a single number overwritten by two phones.
 - **Days remaining** = current stock ÷ scheduled daily consumption from the active regimen (exact rules: `shared/test-vectors/README.md`).
-- **Low stock** when days remaining ≤ threshold → dashboard card + shopping list entry + one push per low episode to owners and caregivers.
+- **Low stock** when days remaining ≤ threshold → dashboard card + shopping list entry.
 
 ## Refills and shopping list
 - A low-stock medication appears on the shopping list:
@@ -117,4 +116,4 @@ Marking the organizer filled records only `filled_from`, `filled_through`, `fill
 - Dashboard: "Needs attention" items, "Doses today", "Low stock".
 - Tasks: request prescription, buy medication.
 - Timeline: regimen started/changed/stopped.
-- Notifications: dose reminder, escalation, low stock.
+- Notifications: dose reminder.

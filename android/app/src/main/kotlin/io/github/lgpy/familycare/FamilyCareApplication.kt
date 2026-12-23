@@ -4,14 +4,10 @@ import android.app.Application
 import io.github.lgpy.familycare.core.data.backend.BackendConfig
 import io.github.lgpy.familycare.core.data.backend.BackendSettings
 import io.github.lgpy.familycare.core.data.sync.SyncService
-import io.github.lgpy.familycare.core.notifications.PushHandlers
-import io.github.lgpy.familycare.core.notifications.PushSession
 import io.github.lgpy.familycare.core.ui.export.PatientExporter
 import io.github.lgpy.familycare.di.appModule
-import io.github.lgpy.familycare.feature.appointments.push.AppointmentPush
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentReminderCoordinator
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentReminderScheduler
-import io.github.lgpy.familycare.feature.medications.push.PushNotifications
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSchedulerCoordinator
 import io.github.lgpy.familycare.ui.backend.RestartApp
@@ -41,14 +37,8 @@ class FamilyCareApplication : Application() {
             modules(appModule)
         }.koin
 
-        // Notification channels are plain system state: created on every start,
-        // before any server exists.
-        PushNotifications.ensureChannel(this)
-        PushNotifications.ensureStockChannel(this)
-        AppointmentPush.ensureChannel(this)
-
-        // D36: the data-layer services (sync, reminders, export cleanup, push
-        // registration) need a configured server. Observe the setting for the
+        // D36: the data-layer services (sync, reminders, export cleanup)
+        // need a configured server. Observe the setting for the
         // life of the process: on a public build's first launch the setup
         // screen leaves composition as soon as the server is saved, so a
         // callback owned by that screen can be cancelled before it starts sync.
@@ -82,9 +72,8 @@ internal fun CoroutineScope.observeBackendSettings(
 
 /**
  * Starts the data-layer services once a server is configured: sync, the dose
- * and appointment reminder schedulers, the export cleanup and (on builds with
- * push) the push token registration. Idempotent: the setup screen and the
- * Application both call it, whichever comes first.
+ * and appointment reminder schedulers and the export cleanup. Idempotent: the
+ * setup screen and the Application both call it, whichever comes first.
  */
 object BackendRuntime : KoinComponent {
 
@@ -111,15 +100,6 @@ object BackendRuntime : KoinComponent {
         // M7/D30: an export file is a copy of health data, so leftovers from
         // the previous run are deleted at every app start.
         koin.get<PatientExporter>().clear()
-
-        // M4 push (D4/D27, D29): the route table is built here too, so two
-        // handlers claiming the same push type fail at start-up, not at
-        // delivery. D36: the public build has no Firebase project of its own,
-        // so it never registers a push token.
-        koin.get<PushHandlers>()
-        if (BuildConfig.PUSH_ENABLED) {
-            koin.get<PushSession>().start()
-        }
 
         // Publish success only after every collaborator initialized. If a get
         // or start fails, the exception stays loud and a later call can retry.

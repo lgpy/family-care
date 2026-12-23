@@ -20,19 +20,6 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.FamilyCare">
 
-        <!-- M4/D17: FCM only. No analytics or other Firebase product is a
-             dependency, and these flags keep the (absent) analytics collector
-             off even if a transitive library ever tries to start it. -->
-        <meta-data
-            android:name="firebase_analytics_collection_enabled"
-            android:value="false" />
-        <meta-data
-            android:name="firebase_analytics_collection_deactivated"
-            android:value="true" />
-        <meta-data
-            android:name="google_analytics_automatic_screen_reporting_enabled"
-            android:value="false" />
-
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -101,11 +88,6 @@
                 <action android:name="io.github.lgpy.familycare.action.RESCHEDULE_APPOINTMENT_REMINDERS" />
             </intent-filter>
         </receiver>
-
-        <!-- M4 push (D4/D27, D29): the app's single FCM service is declared by
-             :core:notifications and merged from its manifest. It calls the core
-             for new tokens and data-only messages (the clear); the system draws
-             background escalations itself. -->
 
         <!-- M7/D30: patient export files live only in cache/exports and are
              shared with ACTION_SEND. The provider exposes nothing else. -->

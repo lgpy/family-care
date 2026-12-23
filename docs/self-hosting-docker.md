@@ -3,8 +3,8 @@
 Run Supabase and PowerSync on your own server and connect the public APK to it.
 
 > **Tested locally with disposable data only.** Public DNS/HTTPS, TLS on a
-> physical phone, and use with real health data are not verified. Server push is
-> not configured; reminders and alarms on the phone still work.
+> physical phone, and use with real health data are not verified. There is no
+> server push (D37); reminders and alarms on the phone still work.
 
 ## Choose a path
 
@@ -25,7 +25,10 @@ The [operator guide](../ops/selfhosted/README.md) has the commands and details:
 
 ## Limits to know before you start
 
-- **No server safety net.** Without push, nobody else is alerted when a dose is missed.
+- **No server safety net.** There is no server push (D37). Under
+  `primary_with_escalation` only the primary caregiver is reminded first; if
+  they miss a dose, nobody else is alerted yet. A check by the other phones is
+  planned, not built. Choosing `all_caregivers` reminds every caregiver today.
 - **No provider backups.** You run them, store them off-site and test restores.
 - **No high availability.** While the server is down, phones keep working offline
   but do not sync.

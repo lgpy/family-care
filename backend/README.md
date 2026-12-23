@@ -9,7 +9,6 @@ backend/
 ├─ supabase/
 │  ├─ config.toml         local stack config (project_id "family-care")
 │  ├─ migrations/         versioned schema, one schema per module
-│  ├─ functions/          edge functions (escalate, dose-confirmed, stock-low) + Deno tests
 │  └─ tests/              pgTAP database tests (access isolation, ...)
 ├─ powersync/
 │  ├─ sync-config.yaml    what each phone downloads (Sync Streams)
@@ -107,7 +106,7 @@ M1 (walking skeleton):
   only configures the local stack: on a **hosted** project add `core`, `meds`,
   `appointments` and `info` under
   Dashboard → Integrations → Data API → Settings → *Exposed schemas* (done on
-  dev and prod), or the app and edge functions get `PGRST106 Invalid schema`. Because they
+  dev and prod), or the app gets `PGRST106 Invalid schema`. Because they
   are not `public`, a REST client must name the schema in `Accept-Profile`
   (reads) and `Content-Profile` (writes) headers.
 
@@ -211,134 +210,23 @@ applied file):
   API role, and is the only code path the append-only guard lets delete; pg_cron
   runs it daily (`core_purge_audit_log`, 03:23 UTC).
 
-## M4 (push and escalation)
+## M4 (reminders; server push removed — D37)
 
-Database — `migrations/20261120120000_push_and_escalation.sql`:
+Dose reminders are alarm-clock alarms scheduled locally on each phone. The
+server push pieces built in M4 were removed by
+`migrations/20261223120000_remove_push.sql`: `core.push_devices`,
+`meds.escalations`, `meds.effective_reminder`, the Vault/pg_net webhook
+helpers, the `dose-confirmed` trigger and the five-minute cron job.
 
-- `core.push_devices`: one row per app install (`fcm_token` unique, `platform`
-  `android`, optional `app_language`, `last_seen_at`). Device tokens are
-  personal data: RLS is owner-only (`user_id = auth.uid()`), a co-member — even
-  the circle owner — sees nothing, and the table is **not** synced. Clients
-  register through `core.register_push_device(token)` (upsert by token; a token
-  that moved between accounts is reassigned, because a token identifies an
-  install) and remove it with `core.unregister_push_device(token)` (own rows
-  only). Registration is audited as `event_kind = 'security'` with
-  `circle_id = null`, and **the token is redacted from both JSON documents**
-  (`core.audit_push_device()`); only the device row id, user id, platform and
-  language reach the log.
-- `meds.escalations`: the ledger that makes the job idempotent, unique on
-  `(regimen_id, scheduled_local)`, with `patient_id`, `escalated_at` and
-  `recipients` (users notified, possibly 0). Server-only: no privilege for
-  `authenticated`/`anon`, no RLS policies, not synced.
-- `meds.effective_reminder` (view, `security_invoker`): active medications with
-  `coalesce(medication override, patient policy)` and
-  `coalesce(medication primary, patient primary)`, plus the patient's
-  `escalation_delay_minutes` / `missed_window_minutes`. Stopped medications are
-  excluded once `stopped_at` has passed; a future `stopped_at` is a pending stop
-  and stays active. Granted to `service_role` only.
-- Webhook plumbing, versioned rather than clicked together: `core.push_setting`
-  reads a Vault secret, `core.post_to_function` posts JSON with
-  `X-Cron-Secret`, and both no-op (never raise) when Vault, the secret or
-  `pg_net` is missing — the local/CI default. `meds.dose_log` gets an `AFTER
-  INSERT` trigger that posts only the new row id to `dose-confirmed`; pg_cron
-  runs `select core.enqueue_escalation_push()` every five minutes.
-- `service_role` is granted exactly what the two functions read (schema usage,
-  `push_devices`, `memberships`, `profiles`, `patients`, `medications`,
-  `regimens`, `dose_log`, the view, and read/insert/update on the ledger).
+There is no server push today. Under `primary_with_escalation` only the primary
+caregiver is reminded first; if they miss a dose, nobody else is alerted yet. A
+check by the other phones is planned, not built. Choosing `all_caregivers`
+reminds every caregiver today.
 
-Edge functions — `supabase/functions/`:
-
-- `_shared/doseSlots.ts` + `_shared/doseStatus.ts`: the TypeScript port of the
-  M3 dose-slot and dose-status rules, including Lisbon DST (gap → shift forward
-  by the gap; overlap → earlier offset) and the inclusive boundaries. They are
-  the M4 half of D22 and are asserted against **every** fixture in
-  `shared/test-vectors/` by `_shared/vectors_test.ts`.
-- `_shared/escalation.ts`: the pure selection logic (policy/primary coalescing,
-  overdue-only, ledger skip, owners/caregivers minus the primary, viewer never
-  notified, null primary → all caregivers per D24, per-recipient language).
-- `_shared/fcm.ts`: FCM HTTP v1 sender. Signs the OAuth assertion with WebCrypto
-  RS256, caches the access token, and classifies responses: `UNREGISTERED` /
-  `INVALID_ARGUMENT` are dead tokens (the caller deletes the device row), 429/5xx
-  and transport errors are retries. It never logs a token, a message body or a
-  response body.
-- `escalate/index.ts`: the cron entry point. Requires `X-Cron-Secret` ==
-  `ESCALATION_CRON_SECRET`, uses the service role, reads a bounded look-back
-  (widest missed window + 15 minutes), sends generic localized notifications
-  (title "Family Care"; body "A dose needs attention" / "Uma toma precisa de
-  atenção"; channel `escalations`, tag per patient + slot instant) with only
-  `type=escalation, patient_id, scheduled_local` in `data`, then writes the
-  ledger rows.
-- `dose-confirmed/index.ts`: on a dose-log insert, sends a **data-only**
-  high-priority `type=clear, regimen_id, scheduled_local` to every device of the
-  circle's owners/caregivers except the confirmer's own, so the other phones
-  cancel the local reminder and the escalation.
-
-### Deploying the M4 push functions (human steps)
-
-Firebase and Supabase hold the credentials; nothing here is committed. Do this
-on **dev** first, never against prod without the build-plan §5 gate.
-
-1. Firebase console → Project settings → **Service accounts** → *Generate new
-   private key*. That JSON is the FCM credential.
-2. Create the shared secret and store both in the function environment:
-
-   ```bash
-   # from backend/
-   npx supabase@latest secrets set \
-     --project-ref <dev-ref> \
-     FCM_SERVICE_ACCOUNT_JSON="$(cat /path/to/service-account.json)" \
-     ESCALATION_CRON_SECRET="$(openssl rand -hex 32)"
-   ```
-
-   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided by the edge
-   runtime; do not set them by hand.
-
-3. Store the function URLs and the **same** cron secret in Vault (SQL editor on
-   dev). The trigger and the cron job read these names; absent secrets are a
-   no-op, which is the local default:
-
-   ```sql
-   select vault.create_secret('https://<dev-ref>.supabase.co/functions/v1/escalate', 'escalate_url');
-   select vault.create_secret('https://<dev-ref>.supabase.co/functions/v1/dose-confirmed', 'dose_confirmed_url');
-   select vault.create_secret('<the ESCALATION_CRON_SECRET value>', 'push_cron_secret');
-   ```
-
-4. Enable the **pg_net** and **pg_cron** extensions (Dashboard → Database →
-   Extensions) if the project does not have them. The migration creates both
-   when it can and catches the failure otherwise; without `pg_net` the
-   webhooks do nothing.
-5. Deploy both functions. `verify_jwt = false` is set for them in `config.toml`
-   on purpose: pg_net cannot send a Supabase JWT, so they authenticate with the
-   shared secret header instead.
-
-   ```bash
-   npx supabase@latest functions deploy escalate dose-confirmed --project-ref <dev-ref>
-   ```
-
-6. Smoke test on dev: insert a dose row for a slot and watch
-   `select * from net._http_response order by id desc limit 5;` (pg_net records
-   the response), and check the function logs in the dashboard. The cron tick
-   runs at `*/5`; `select * from cron.job_run_details order by start_time desc
-   limit 5;` shows it.
-
-### Running the M4 tests locally
-
-Deno is not required system-wide; `npx deno` fetches it. From `backend/`:
-
-```bash
-npx supabase@latest db reset          # applies the push migration
-npx supabase@latest test db           # pgTAP incl. supabase/tests/push_test.sql
-bash powersync/check-sync-tests.sh    # stream/test drift (unchanged by M4)
-
-cd supabase/functions
-npx --yes deno test --allow-read      # shared vectors + escalation + FCM + stock
-npx --yes deno check escalate/index.ts dose-confirmed/index.ts stock-low/index.ts
-```
-
-`--allow-read` is only for reading `shared/test-vectors/` outside the function
-directory. `npx supabase@latest functions serve` is optional: the database side
-of the webhooks is exercised by `push_test.sql` with Vault configured inside the
-rolled-back transaction, so nothing needs the edge runtime to pass.
+If an older deployment left Vault secrets `escalate_url`,
+`dose_confirmed_url`, `stock_low_url`, `appointment_changed_url` or
+`push_cron_secret`, delete them; nothing reads them any more. `pg_net` stays
+installed because it is part of the Supabase stack.
 
 ## M5 (stock and shopping)
 
@@ -360,87 +248,21 @@ Database — `migrations/20261121120000_stock.sql`:
   `taken` entry with no `actual_quantity`, consumption per schedule type, days
   remaining with multiply-before-divide, low stock and the shopping status — are
   written out in `shared/test-vectors/README.md` and pinned by
-  `shared/test-vectors/stock.json` for the Kotlin app and the server (D22).
+  `shared/test-vectors/stock.json` for the Kotlin app (D22).
 - RLS mirrors the other meds tables through `meds.patient_of_medication()` +
   `core.can()`: any member reads, owner/caregiver appends, no client updates or
   deletes. Audit (`meds.audit_row_change()`) records the derived patient and
   circle for every movement.
-- `meds.stock_alerts`: the server-only ledger of low episodes, one row per
-  medication (`medication_id` primary key, `alerted_at`, `recipients`). No API
-  privilege, no policies and not synced, like `meds.escalations`. The row is
-  removed when the medication is no longer low, which re-arms the alert.
 - `stock_movements` joins the `powersync` publication (the phone derives stock
-  locally); `stock_alerts` does not.
-- Daily job plumbing in the same Vault/pg_net/pg_cron shape as M4:
-  `core.enqueue_stock_low_push()` posts to the URL in Vault under
-  `stock_low_url` with the shared `push_cron_secret`, and pg_cron runs it daily
-  at `0 9 * * *` (`stock_low_daily`). Absent secrets, pg_net or pg_cron make it
-  a no-op.
-- `service_role` gains `SELECT` on the movement ledger and
-  `SELECT`/`INSERT`/`DELETE` on the alert ledger; nothing else widens.
-
-Edge functions — `supabase/functions/`:
-
-- `_shared/stock.ts`: the TypeScript stock rules (baseline, effective dose
-  entries, active regimen, daily consumption, days remaining, low stock,
-  shopping status). `_shared/stock_vectors_test.ts` asserts every case in
-  `shared/test-vectors/stock.json`, numbers within 1e-9.
-- `_shared/stockAlerts.ts`: the pure planning of the daily job — which
-  medications are low, one push per low episode, owners/caregivers only (never
-  viewers, not routed by reminder policy), the text in each recipient's
-  language, an alert row even with zero devices, and the rows to clear for
-  recovered/stopped medications. Unit-tested in `_shared/stockAlerts_test.ts`.
-- `stock-low/index.ts`: the cron entry point. Same `X-Cron-Secret` check as
-  `escalate`, service role. Reads active medications with their regimens, the
-  stock and alert ledgers, and only the dose-log entries that can change a stock
-  figure (after the oldest baseline count). "Today" is the current date in each
-  regimen's zone. Sends generic localized notifications (channel
-  `stock_alerts`, tag `stock-<medication_id>`, `data` = `{"type":"stock_low"}`),
-  writes the new alert rows, clears recovered ones, deletes dead tokens and
-  returns counts.
-- `_shared/log.ts`: `errorText()`, used by all three functions in
-  `console.error`. It reads a PostgREST error object's `message`/`code`
-  (never `details`, a body or a token) instead of logging `[object Object]`.
-
-### Deploying the M5 stock-low function (human steps)
-
-Do this on **dev** first, never against prod without the build-plan §5 gate.
-
-1. The secrets are the M4 ones: `ESCALATION_CRON_SECRET` and
-   `FCM_SERVICE_ACCOUNT_JSON` are already in the function environment, so
-   nothing new goes to `secrets set`.
-2. Store the function URL in Vault (SQL editor on dev). The shared secret is the
-   existing `push_cron_secret`, whose value is `ESCALATION_CRON_SECRET`:
-
-   ```sql
-   select vault.create_secret('https://<dev-ref>.supabase.co/functions/v1/stock-low', 'stock_low_url');
-   ```
-
-   Without `stock_low_url` the job is a silent no-op, which looks like "no low
-   stock", not like an error.
-3. Deploy. `verify_jwt = false` is set for it in `config.toml` for the same
-   reason as the M4 functions (pg_net cannot send a Supabase JWT; the function
-   checks the shared secret itself).
-
-   ```bash
-   npx supabase@latest functions deploy stock-low --project-ref <dev-ref>
-   ```
-
-4. Smoke test on dev:
-
-   ```sql
-   select * from cron.job where jobname = 'stock_low_daily';
-   select * from cron.job_run_details order by start_time desc limit 5;
-   select * from net._http_response order by id desc limit 5;
-   select * from meds.stock_alerts;
-   ```
+  locally). There is no server low-stock push (D37); the phone derives days
+  remaining and low stock locally.
 
 ## M6 (appointments and patient info)
 
 Database — `migrations/20261122120000_appointments_and_info.sql`. Two
 independent modules in their own schemas (D5), each with its own grants, policies,
-audit trigger and publication membership. The appointment **change push**
-(D27/D29) is a separate migration (task 2): nothing here posts to pg_net.
+audit trigger and publication membership. Appointment change push was
+removed with server push (D37).
 
 - `appointments.appointments`: one row per appointment. `kind` is
   `appointments.appointment_kind` (`consultation`, `blood_test`, `exam`,
@@ -473,8 +295,7 @@ audit trigger and publication membership. The appointment **change push**
   member reads, owner/caregiver inserts and updates, only an owner deletes
   (appointments too — the app cancels instead). RLS is enabled **and forced**;
   nothing is granted to `anon`/`PUBLIC`; `authenticated` gets
-  `select/insert/update/delete`. `service_role` gets `USAGE` on the schema and
-  `SELECT` on `appointments.appointments` for the M6 change push.
+  `select/insert/update/delete`.
 - Audit (D14): `appointments.audit_row_change()` and `info.audit_row_change()`
   write `core.audit_log` with the actor and the patient/circle derived from
   `patient_id`. They live in their own schemas (not `core`) for the module rule.
@@ -487,54 +308,8 @@ audit trigger and publication membership. The appointment **change push**
   **hosted** projects they must also be added under
   Dashboard → Integrations → Data API → Settings → *Exposed schemas*, or every
   request gets `PGRST106 Invalid schema`.
-- Change push — `migrations/20261122130000_appointment_push.sql`
-  (docs/domain/appointments.md "Change push"). `appointments.notify_appointment_changed()`
-  (security definer, `search_path = ''`) is an AFTER INSERT/UPDATE trigger that
-  posts `{appointment_id, actor}` through the M4 `core.post_to_function` to the
-  URL in Vault under `appointment_changed_url`. On update it fires only when
-  `starts_local`, `time_zone`, `place`, `companion_user_id` or `cancelled_at`
-  changed, and it skips appointments that started more than a day ago
-  (`starts_local` read in the appointment's own `time_zone`). Like the dose
-  trigger it is best effort: no Vault, no pg_net or no secret is a silent
-  no-op, and it never raises.
-- `functions/appointment-changed/index.ts`: same shared-secret check and
-  service-role reads as `dose-confirmed`, plus `_shared/appointmentChanged.ts`
-  (pure planning, unit-tested). It reads the appointment → patient → circle,
-  takes the circle's owners and caregivers minus the actor (`created_by` on
-  insert, `updated_by` on update), sends a visible push per recipient in their
-  `preferred_language` — channel `appointment_updates`, tag
-  `appt-<appointment_id>`, `data` = `{"type":"appointment_changed"}` — deletes
-  dead tokens and returns counts. A missing appointment (cascade) returns zeros.
-
-### Deploying the M6 appointment-changed function (human steps)
-
-Do this on **dev** first, never against prod without the build-plan §5 gate.
-
-1. The secrets are the M4 ones: `ESCALATION_CRON_SECRET` and
-   `FCM_SERVICE_ACCOUNT_JSON` are already in the function environment, so
-   nothing new goes to `secrets set`.
-2. Store the function URL in Vault (SQL editor on dev). The shared secret is the
-   existing `push_cron_secret`, whose value is `ESCALATION_CRON_SECRET`:
-
-   ```sql
-   select vault.create_secret('https://<dev-ref>.supabase.co/functions/v1/appointment-changed', 'appointment_changed_url');
-   ```
-
-   Without `appointment_changed_url` the trigger is a silent no-op, which looks
-   like "the other phones were never told", not like an error.
-3. Deploy. `verify_jwt = false` is set for it in `config.toml` for the same
-   reason as the M4/M5 functions (pg_net cannot send a Supabase JWT; the
-   function checks the shared secret itself).
-
-   ```bash
-   npx supabase@latest functions deploy appointment-changed --project-ref <dev-ref>
-   ```
-
-4. Smoke test on dev: insert an appointment a few days ahead for a circle with
-   two devices and watch
-   `select * from net._http_response order by id desc limit 5;` plus the function
-   logs in the dashboard. An update of `notes` must produce no request; changing
-   `starts_local` must produce one.
+- The appointment change push trigger and edge function were removed with
+  server push (D37); appointments no longer send pushes.
 
 ## M7 (patient lifecycle: archive, erase, export, activity)
 
@@ -554,13 +329,10 @@ local flag, so they land together.
   clear `archived_at`; while archived, the only accepted update is clearing it.
   Server jobs (`auth.uid()` null) are not exempt: the rule is in the database,
   not the app.
-- **Hidden from server jobs.** `meds.effective_reminder` (same columns and
-  grants) now also requires `p.archived_at is null`, which covers escalation.
-  `functions/stock-low/index.ts` marks medicines of archived patients with
-  `patient_archived`; the pure planner in `_shared/stockAlerts.ts` skips them
-  and clears their `meds.stock_alerts` row like a stopped medicine, and
-  `appointments.notify_appointment_changed()` returns early for an archived
-  patient.
+- **Archived patients stay hidden from the phone.** The old server-job hiding
+  (`meds.effective_reminder`, the stock-low function and the appointment notify
+  trigger) was removed with server push (D37); archived patients remain
+  read-only and are not scheduled on the phone.
 - **Erase is the only delete path.** `core.erase_patient(p_patient_id)`
   (`security definer`, authenticated only): checks `core.can(p, 'manage')`,
   sets `familycare.erasing_patient` transaction-locally, deletes the patient's
@@ -568,8 +340,7 @@ local flag, so they land together.
   (`action = 'patient.erased'`, `table_name = 'patients'`, `record_id = id`,
   `circle_id`, actor, **null** `patient_id`/`old_data`/`new_data`) and deletes
   the patient. Cascades remove medications → regimens → dose log, stock
-  movements/alerts/escalations, appointments, patient info and access
-  overrides. `DELETE` is revoked from `authenticated` on `core.patients` and
+  movements, appointments, patient info and access overrides. `DELETE` is revoked from `authenticated` on `core.patients` and
   the old owner delete policy is dropped, so the RPC is the only path.
   Every audit trigger (core, meds, appointments, info) skips rows whose patient
   is being erased, and `core.audit_log_is_append_only()` opens a DELETE window
@@ -601,10 +372,10 @@ local flag, so they land together.
   function never returns `old_data`/`new_data`.
 - **Hosted security-advisor fixes.** The migration moves `pg_net` from
   `public` to the `extensions` schema (`drop extension` + `create extension …
-  with schema extensions`, tolerant of images without it; its functions stay
-  in `net`, so `core.post_to_function` is unaffected) and revokes EXECUTE on
-  `public.rls_auto_enable()` from `anon`, `authenticated` and `public` when
-  that hosted-only function exists.
+  with schema extensions`, tolerant of images without it) and revokes EXECUTE
+  on `public.rls_auto_enable()` from `anon`, `authenticated` and `public` when
+  that hosted-only function exists. `pg_net` stays installed; the repository no
+  longer uses it after server push removal (D37).
 - The remaining "authenticated can execute SECURITY DEFINER function" advisor
   notices are accepted: they are the intended RPCs (`core.create_circle`,
   `core.erase_patient`, `core.circle_activity`, `core.log_patient_export`, …)
@@ -619,13 +390,11 @@ local flag, so they land together.
 `npx supabase@latest test db` (from `backend/`) runs
 `supabase/tests/lifecycle_test.sql` with the rest. It covers archive refusal by
 role, every child table of an archived patient, unarchive and write-again, the
-reminder view, the erase rules (caregiver/viewer refused, owner ok, no child or
-audit rows left, exactly one minimal `patient.erased` row, direct delete
-refused), cascade attribution for a medication delete, export logging, the
-Activity feed (owner only, sign-in inclusion, paging, both limit clamps, no
-old/new columns) and the quiet appointment push for an archived patient.
-`db lint --level error` and the Deno suite/type-check in `supabase/functions/`
-are unchanged.
+erase rules (caregiver/viewer refused, owner ok, no child or audit rows left,
+exactly one minimal `patient.erased` row, direct delete refused), cascade
+attribution for a medication delete, export logging and the Activity feed
+(owner only, sign-in inclusion, paging, both limit clamps, no old/new
+columns). `db lint --level error` is unchanged.
 
 ## Fixes after M7
 
@@ -646,7 +415,7 @@ are unchanged.
 
 Database — `migrations/20261220120000_pill_organizers.sql`
 (`docs/domain/medications.md` "Pill organizer", D35). One table in the existing
-`meds` schema; no new schema, edge function or Deno code.
+`meds` schema; no new schema or edge function.
 
 - `meds.pill_organizers`: one row per patient, deterministic `id = patient_id`
   (both referencing `core.patients` with cascade), so two offline creates
@@ -729,25 +498,17 @@ schedule shape and `times` validation, the append-only dose log (no
 update/delete, confirmation spoofing, medication/regimen mismatch, skip-reason
 and given-by rules, correction slots) and the audit rows' actor/patient/circle.
 
-`push_test.sql` covers M4: push devices are owner-only (a co-member sees none and
-cannot insert/update/delete another's row), re-registering a token reassigns it
-instead of duplicating it, unregistering only touches the caller's rows, the
-token key and value never reach `core.audit_log` (and registrations are security
-events), the escalation ledger is unreadable and unwritable for `authenticated`,
-its slot key and patient/regimen checks fire, the effective-settings view
-coalesces overrides and hides stopped medications, and the webhooks are a no-op
-without Vault and queue exactly one pg_net request (URL, secret header) with it.
-The cron job's schedule and command are asserted too.
-
 `stock_test.sql` covers M5: the movement constraints (a count may be 0, refill
 and discard must be > 0, a discard needs a non-blank reason, the quantity range
 and the reason length), `created_by` spoofing, append-only refusal for
 `authenticated`, the table owner and `service_role`, RLS per role (owner and
 caregiver read and append, a viewer reads but cannot append, another circle and
-a user without a circle see and write nothing), the alert ledger being
-unreadable for every API role, the exact sync-stream query as each user, the
-audit row's derived patient/circle/actor, the Vault no-op and queued request,
-and the `stock_low_daily` cron job.
+a user without a circle see and write nothing), the exact sync-stream query as
+each user, and the audit row's derived patient/circle/actor.
+
+`push_removed_test.sql` covers the D37 cleanup: the push tables, view, functions
+and triggers are gone, only `core_purge_audit_log` remains scheduled, and
+`service_role` no longer has the push-only schema and table grants.
 
 `appointments_test.sql` covers M6 appointments: the enum values, forced RLS and
 privileges, the text/minutes/duration/time-zone checks, `patient_id`
@@ -755,14 +516,6 @@ immutability, `created_by` spoofing, the companion (viewer and outsider refused)
 and follow-up (self and other patient refused) rules, `updated_by` on update,
 RLS per role (delete only for an owner), the exact sync-stream query as each
 user, and the audit rows for insert/update/delete.
-
-`appointment_push_test.sql` covers the M6 change push: the trigger is a no-op
-without Vault (the insert still succeeds, nothing is queued), an insert queues
-exactly one pg_net request to `appointment_changed_url` with the Vault secret
-header and `{appointment_id, actor}` (`actor` = `created_by`), a `notes`-only
-update queues nothing, `starts_local` and `cancelled_at` updates queue one each
-(`actor` = `updated_by`), and an appointment over a day in the past queues
-nothing.
 
 `info_test.sql` covers M6 patient info: forced RLS and privileges, `id =
 patient_id` and the one-row-per-patient rule, both immutability rules, every
@@ -780,16 +533,6 @@ labels), `days`/`week_start`/filled-range constraints, `created_by` and
 refusal for insert/update/delete, erasure cascade and audit-row removal, and the
 audit rows for insert/update/delete.
 
-The Deno suite in `supabase/functions/` is the D22 guard: every case in
-`shared/test-vectors/dose-slots.json`, `dose-status.json` and `stock.json` is
-asserted against the TypeScript port, plus the pure escalation selection
-(overdue once, ledger skip, confirmed/missed/due skipped, `all_caregivers`
-local-only, medication override, null primary, viewer excluded, DST slot), the
-pure low-stock planning (one push per episode, recovered/stopped rows cleared,
-viewers excluded, language per recipient, zero devices), the error-log helper and
-the FCM sender against a mocked `fetch` (JWT signature, token cache, dead-token
-and retry classification).
-
 `core_care_circle_test.sql`, `meds_test.sql`, `stock_test.sql`, (M6)
 `appointments_test.sql` / `info_test.sql` and `pill_organizers_test.sql` also
 run the **exact Sync Streams queries** from `../powersync/sync-config.yaml` as
@@ -802,6 +545,4 @@ editing one side without the other fails the pull request.
 
 CI runs the same commands (the drift check, `supabase test db` and `db lint`) in
 the `database` job of `.github/workflows/ci.yml`, so a broken schema change or a
-stream/test mismatch fails the pull request. The `functions` job installs Deno,
-runs `deno test --allow-read` (the shared vectors, escalation selection, stock
-planning and FCM sender) and type-checks the four deployable functions.
+stream/test mismatch fails the pull request.

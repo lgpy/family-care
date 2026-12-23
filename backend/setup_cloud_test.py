@@ -156,8 +156,10 @@ class BuildSqlTests(unittest.TestCase):
         # Broad revokes must precede every exact grant, otherwise they would
         # either leave excess access behind or remove the grants just added.
         self.assertLess(sql.index("revoke all on all tables in schema core"), sql.index("grant select on table core.care_circles"))
-        self.assertIn("core.invitations", sql)
-        self.assertIn("core.audit_log", sql)
+        for table in ("core.invitations", "core.audit_log", "core.patient_access_overrides", "core.member_removal_unlinks"):
+            self.assertIn(table, sql)
+        for removed in ("core.push_devices", "meds.escalations", "meds.stock_alerts"):
+            self.assertNotIn(removed, sql)
         self.assertIn("raise exception 'powersync_role can SELECT non-published tables:", sql)
 
     def test_least_privilege_no_write_grants_and_no_auth_grants(self):

@@ -187,8 +187,6 @@ fun RemindersScreen(
                 ),
                 ok = current.alarmsInSync,
             ) { refresh(reschedule = true) }
-            // M4/D27: informational only — escalation is the server-side safety
-            // net, so an unregistered phone still reminds locally.
             CheckRow(
                 statusOn = stringResource(R.string.reminders_check_push_on),
                 statusOff = stringResource(R.string.reminders_check_push_off),

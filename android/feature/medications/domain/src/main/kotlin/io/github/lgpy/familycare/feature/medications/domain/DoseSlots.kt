@@ -55,8 +55,7 @@ data class DoseSlot(
 /**
  * Dose-slot calculation (docs/domain/medications.md "Dose slots").
  *
- * The same rules are implemented in TypeScript on the server for escalation;
- * the shared vectors in `shared/test-vectors` keep the two honest (D22).
+ * The vectors in `shared/test-vectors` pin the rules down (D22).
  *
  * ### Dates and time zones
  * A regimen's dates are **local dates in the regimen's own zone**. The zone is

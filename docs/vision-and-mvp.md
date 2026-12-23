@@ -38,7 +38,7 @@ There is no "patient mode": the app is designed for caregivers.
    - Medication + regimen: fixed daily times, specific weekdays, every N days, start/end date, quantity per time slot.
    - Reminders scheduled locally on the phone, with "Given" / "Snooze" actions in the notification.
    - Confirm a whole time slot in one tap; per-medication exceptions (skipped + reason).
-   - Missed doses derived automatically; escalation to the other caregiver.
+   - Missed doses derived automatically. There is no server push (D37): under `primary_with_escalation` only the primary caregiver is reminded first, and if they miss a dose nobody else is alerted yet. A check by the other phones is planned, not built. Choosing `all_caregivers` reminds every caregiver today.
    - Stock ledger, days remaining, low-stock alert (threshold in days).
    - Shopping list, including "needs prescription first" and refill entry on purchase.
 3. **Appointments and examinations**

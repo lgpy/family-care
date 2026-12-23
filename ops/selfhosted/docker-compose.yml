@@ -9,7 +9,8 @@
 # A real deployment needs the separately reviewed TLS profile, public DNS,
 # firewall rules, SMTP, and off-site backups. Do not use real health data yet.
 #
-# Push is NOT CONFIGURED in Slice 1 (product-owner sign-off 2026-12-22).
+# There is no server push (D37): no edge runtime or push functions. Local
+# reminders are scheduled on the phones.
 # The `tls` profile is deliberately NOT verified: its Caddy image tag is a
 # lowercase placeholder and must be pinned and tested before that profile is used.
 

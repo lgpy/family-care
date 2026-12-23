@@ -71,7 +71,7 @@ class BackendWiringTest {
         )
         assertTrue(
             "Runtime success is latched only after initialization",
-            application.indexOf("started = true") > application.indexOf("koin.get<PushSession>()"),
+            application.indexOf("started = true") > application.indexOf("koin.get<PatientExporter>()"),
         )
     }
 

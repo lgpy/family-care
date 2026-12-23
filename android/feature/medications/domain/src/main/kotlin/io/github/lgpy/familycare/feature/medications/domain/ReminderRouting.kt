@@ -8,20 +8,18 @@ import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
  * Who should be reminded on **this** phone (docs/domain/care-circle.md
  * "Reminder routing", D7/D11).
  *
- * The server runs escalation; this decides only which local alarms to schedule.
+ * This decides which local alarms to schedule. Nothing escalates yet (D37).
  * A medication may override the patient's policy and primary caregiver, so the
  * *effective* values are computed first: the medication's override when set,
  * otherwise the patient's setting.
  *
  * Rules:
  * - [ReminderPolicy.PRIMARY_WITH_ESCALATION]: only the effective primary
- *   caregiver's phone reminds. A null primary means **nobody locally** — there
- *   is no one to remind, and the escalation safety net is the only path left.
+ *   caregiver's phone reminds. A null primary means **nobody**.
  *   The app flags such a patient elsewhere (D24); the scheduler must not send a
  *   reminder to every caregiver instead.
  * - [ReminderPolicy.PRIMARY_ONLY]: only the effective primary caregiver's phone
- *   reminds, and a null primary means nobody — there is no server escalation to
- *   catch it, so the app flags the patient elsewhere (D24).
+ *   reminds, and a null primary means nobody, so the app flags the patient elsewhere (D24).
  * - [ReminderPolicy.ALL_CAREGIVERS]: every owner or caregiver is reminded; the
  *   first confirmation wins and clears the others (`DoseLogRepository`).
  * - [ReminderPolicy.ROTA]: not built; treat it as "nobody locally" so a future

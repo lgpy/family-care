@@ -1,6 +1,6 @@
 # Build Plan
 
-Status: **M0–M7 are built.** This is the plan they followed; later changes are in the [decision log](decisions.md). Every milestone ends with something that runs on a real phone and has a clear "done" test.
+Status: **M0–M7 are built.** This is the plan they followed; later changes are in the [decision log](decisions.md). Server push (FCM escalations, low-stock alerts and appointment pushes) described in M4–M6 was later removed in D37; the server no longer sends notifications. Every milestone ends with something that runs on a real phone and has a clear "done" test.
 
 Guiding rule: **build the riskiest parts first** — sign-in + sync + access control, then reminders. Features that are just forms and lists come later because they rarely surprise.
 
@@ -30,7 +30,6 @@ family-care/
 ├─ backend/
 │  ├─ supabase/
 │  │  ├─ migrations/              one schema per module: core, meds, appointments, info
-│  │  ├─ functions/               server jobs: escalation, low stock, push sender
 │  │  └─ tests/                   database tests: access isolation, audit, append-only
 │  └─ powersync/                  sync rules (what each user's phone downloads)
 ├─ shared/test-vectors/           dose-schedule cases both app and server must pass
@@ -53,7 +52,7 @@ Each feature's `domain/` module contains only rules (no Android, database or UI 
 The `android/` part of each feature holds local tables, repositories, Compose screens and a registration class that contributes dashboard cards, tasks, notification types, timeline entries and settings.
 
 ### One logic, two places: dose slots
-Dose slots are computed on the phone (to schedule reminders) **and** on the server (to escalate unconfirmed doses). Two implementations of the same rules can drift apart. Mitigation: a shared file of **test vectors** (regimen + date range → expected slots, including daylight-saving changes). Both the Kotlin code and the server code must pass the same file.
+Dose slots are computed on the phone (to schedule reminders) **and** were originally also on the server (to escalate unconfirmed doses). The server implementation was removed with server push (D37); only the Kotlin implementation remains. Mitigation for future ports: a shared file of **test vectors** (regimen + date range → expected slots, including daylight-saving changes).
 
 ---
 
@@ -70,10 +69,10 @@ Dose slots are computed on the phone (to schedule reminders) **and** on the serv
 | Google sign-in | Android Credential Manager → Supabase sign-in with the Google ID token |
 | Encryption key storage | Android Keystore |
 | Local reminders | AlarmManager **alarm-clock alarms** directly (D19) + receivers for reboot / time change; WorkManager for periodic rescheduling |
-| Push | Firebase Cloud Messaging (no other Firebase services) |
+| Push | Removed (D37); was Firebase Cloud Messaging |
 | Translations | Android string resources (`values/` English, `values-pt-rPT/` Portuguese) |
 | Tests | JUnit, kotlinx-coroutines-test, Turbine, Compose UI tests |
-| Server jobs | Supabase Edge Functions triggered by pg_cron |
+| Server jobs | pg_cron for audit-log retention only; edge functions removed (D37) |
 | Database tests | pgTAP |
 
 ---
@@ -154,7 +153,7 @@ After M7: MVP complete. First v2 candidates: documents, measurements (validates 
 | Level | What | When |
 |---|---|---|
 | Domain unit tests | Dose slots, statuses, days remaining, regimen versioning | Every push |
-| Shared test vectors | Same schedule cases for Kotlin and server | Every push |
+| Shared test vectors | Same schedule cases across implementations | Every push |
 | Database tests | Access isolation per role, audit written, audit cannot be changed, dose log append-only | Every push touching `backend/` |
 | Sync-rule tests | Test users download exactly what they should | Every change to sync rules |
 | Widget / integration tests | Sign-in, add medication, confirm doses | Every push (emulator) |
@@ -180,7 +179,7 @@ Everything starts **free**. Paying is a decision taken later, when the family re
 |---|---|---|---|---|
 | Supabase (dev + prod, EU) | Database, auth, storage, jobs | 2 projects, 500 MB database, 1 GB files | **Paused after 1 week of inactivity; no automatic backups** | Pro ~$25/month: never paused, daily backups (7 days) |
 | PowerSync (EU) | Sync | 2 GB synced/month, 50 devices | **Deactivated after 1 week of inactivity** | Pro from ~$49/month, or self-host the free Open Edition on a ~€5/month server |
-| Firebase | Push only (FCM) | Free | — | — |
+| Firebase | Removed with server push (D37) | — | — | — |
 | Google sign-in | Login | Free | — | — |
 | Backblaze B2 (EU) | Independent backups | First 10 GB free (our backups are a few MB) | — | ~$7/TB/month |
 | GitHub | Repository, automated checks, nightly backup job | Free for public repos | — | — |
@@ -214,7 +213,7 @@ Estimated cost: **€0/month while building**; **~€25/month** after upgrading 
 Safety nets that don't depend on these settings:
 - Alarm-clock alarms (D19) are the type phone makers are least willing to block.
 - The reminder health check warns when something is off.
-- Server escalation still alerts the other caregiver if a dose stays unconfirmed.
+- ~~Server escalation still alerts the other caregiver if a dose stays unconfirmed.~~ Removed in D37: there is no server push. Under `primary_with_escalation` only the primary caregiver is reminded first; if they miss a dose, nobody else is alerted yet. A check by the other phones is planned, not built. Choosing `all_caregivers` reminds every caregiver today.
 
 Both phones are in the M4 device test matrix. Settings names vary by system version; the guide is verified on the actual phones during M4 (reference: dontkillmyapp.com).
 

@@ -12,7 +12,6 @@ android {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
-    implementation(project(":core:notifications"))
     implementation(project(":core:ui"))
 
     implementation(project(":feature:medications:domain"))
@@ -34,11 +33,6 @@ dependencies {
     implementation(platform(libs.koin.bom))
     implementation(libs.koin.android)
     implementation(libs.koin.androidx.compose)
-
-    // M4 push (D4/D27): the feature's own message types and notifications, plus
-    // the short job that applies a `clear` while the app is in the background.
-    // The FCM service and token registration live in :core:notifications (D29).
-    implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation(libs.junit4)
     testImplementation(libs.kotlinx.coroutines.test)

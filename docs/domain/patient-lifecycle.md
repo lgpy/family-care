@@ -5,7 +5,7 @@ Decision: D30. Core feature (patients, audit) — no feature module owns it, but
 ## Archive
 - **Who:** owners only (`core.can(patient, 'manage')`). Unarchive likewise.
 - **Effect:** `core.patients.archived_at` set. The patient becomes **read-only for everyone**: the database refuses insert/update/delete on that patient's rows in `meds.*`, `appointments.appointments`, `info.patient_info` and `core.patient_access_overrides` (one trigger per table calling `core.assert_patient_writable(patient_id)`, error `42501`, message `patient is archived`). The only allowed write to an archived patient is the owner clearing `archived_at` (and a full erase).
-- **Hidden:** from Today (all cards), the Agenda, Shopping, dose and appointment reminders, the server's escalation, low-stock and appointment-change pushes. Still synced (so it can be unarchived and viewed). The Patients list shows archived patients in a collapsed "Archived" section; the profile opens read-only with an "Archived" banner.
+- **Hidden:** from Today (all cards), the Agenda, Shopping, and dose and appointment reminders. Still synced (so it can be unarchived and viewed). The Patients list shows archived patients in a collapsed "Archived" section; the profile opens read-only with an "Archived" banner.
 
 ## Erase (delete a patient)
 - **Who:** owners only. Through one RPC; a direct `delete from core.patients` is refused for API roles from M7 on (the RPC is the only path), so the audit rules below always hold.
@@ -21,7 +21,7 @@ Decision: D30. Core feature (patients, audit) — no feature module owns it, but
 
 ## Export
 - **Who:** owners and caregivers. Viewers cannot.
-- **Where:** the phone, from the local synced data (all of that patient's rows in `patients`, `patient_info`, `medications`, `regimens`, `dose_log`, `stock_movements`, `appointments`). Server-only operational tables (`meds.escalations`, `meds.stock_alerts`) and the audit log are not part of a patient export.
+- **Where:** the phone, from the local synced data (all of that patient's rows in `patients`, `patient_info`, `medications`, `regimens`, `dose_log`, `stock_movements`, `appointments`). The audit log is not part of a patient export.
 - **Formats** (one action, user picks):
   - **JSON** — `{"format":"family-care-patient-export","version":1,"exported_at","patient":{…},"patient_info":{…},"medications":[{…,"regimens":[…],"stock_movements":[…]}],"dose_log":[…],"appointments":[…]}`, column names as in the database.
   - **PDF** — a readable summary for a doctor: name, allergies (prominent), conditions, SNS number, family doctor, emergency contacts; active medications with schedule and current stock; stopped medications; upcoming and last 12 months of appointments; dose log of the last 90 days (date, time, medication, taken/skipped). Generated with Android's `PdfDocument`, A4, in the app's language.

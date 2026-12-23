@@ -8,8 +8,8 @@ is involved.
 > UNVERIFIED.** Work through the [production gate](#production-gate) before you
 > expose the stack or store real health data on it.
 >
-> **Server push is NOT CONFIGURED** (sign-off recorded on 2026-12-22). Reminders
-> and alarms on the phone still work; see [Push](#push) for what is missing.
+> **There is no server push** (D37). Reminders and alarms on the phone still
+> work; see [Push](#push) for the current limits.
 
 For the hosted alternative, see [docs/self-hosting.md](../../docs/self-hosting.md).
 
@@ -22,7 +22,7 @@ For the hosted alternative, see [docs/self-hosting.md](../../docs/self-hosting.m
 | Email and password sign-in | Tested locally |
 | Password-recovery email | Delivery tested to a local SMTP sink; the public redirect and app link are UNVERIFIED |
 | Reminders and alarms on the phone | Work; they do not depend on the server |
-| Server push (escalation, low stock, appointment changes, clearing other phones) | NOT CONFIGURED |
+| Server push | Removed (D37); no escalations, low-stock alerts, appointment pushes or cross-phone clears |
 | Google sign-in, Realtime, Storage, Studio, analytics | Not included |
 | Public DNS, Caddy/Let's Encrypt, TLS on a physical phone | UNVERIFIED |
 | Monitoring, off-site backup, restore drills | Tooling and runbooks below; you set them up |
@@ -196,7 +196,7 @@ Local run on 2026-12-22 with disposable data:
 | Database | 17 migrations applied; 749 pgTAP assertions passed; the drift check covers all 11 streams |
 | Preflight | 7/7 checks passed; the public JWKS contained one EC key and no private material |
 | App sync | A circle, patient, medicine, schedule and dose uploaded, then downloaded again after clearing the app's data |
-| Backup and restore | Row counts matched; `auth.users`, the publication and the 3 cron jobs were restored; the app synced against the restored stack; a non-empty target was refused |
+| Backup and restore | Row counts matched; `auth.users`, the publication and the cron job were restored; the app synced against the restored stack; a non-empty target was refused |
 | Email | Recovery mail reached a local SMTP sink |
 
 `bash verify-local.sh --static` runs the static checks and
@@ -260,8 +260,8 @@ The script verifies checksums, refuses an initialized target, restores roles +
 schema + data, repairs the exact replication grants, recreates the bucket
 database/login, aligns both role passwords with the new `secrets.env`, tests
 both logins, and runs the mandatory post-restore assertions. Those assertions
-include the exact publication/grants, bucket login, and all three cron job
-definitions **and owners**: each job must run as the existing `postgres` role,
+include the exact publication/grants, bucket login, and the cron job
+definition **and owner**: it must run as the existing `postgres` role,
 because `cron.schedule` upserts named jobs per username. Compare row counts
 with `ops/backup/compare-counts.sql`, confirm `auth.users`, repoint PowerSync,
 and confirm a real app sync. Record every drill.
@@ -291,14 +291,20 @@ and confirm a real app sync. Record every drill.
 
 ## Push
 
-Server push is NOT CONFIGURED: no dose escalations, low-stock alerts,
-appointment changes, or clearing of reminders on other phones. If the reminded
-caregiver misses a dose, **the server does not alert anyone else**.
+There is no server push (D37): no dose escalations, low-stock alerts,
+appointment changes, or clearing of reminders on other phones. The old push
+tables, functions, triggers and cron jobs are removed by
+`20261223120000_remove_push.sql`.
 
-Missing push configuration fails silently by design, so a healthy stack does not
-mean push works. Adding it needs your own Firebase project, a custom APK, Edge
-Runtime, Vault, pg_net, the function secrets, and a review of the gateway's JWT
-settings.
+Local reminders still fire on each phone. Under the default
+`primary_with_escalation` policy only the primary caregiver is reminded first;
+if they miss a dose, **nobody else is alerted yet**. A check by the other phones
+is planned, not built. Choosing to remind every caregiver (`all_caregivers`)
+works today: every caregiver's phone is reminded.
+
+If an older deployment left push secrets in Vault (`escalate_url`,
+`dose_confirmed_url`, `stock_low_url`, `appointment_changed_url`,
+`push_cron_secret`), delete them; nothing reads them any more.
 
 ## Primary sources
 

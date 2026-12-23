@@ -1,17 +1,17 @@
 # Shared test vectors
 
 Language-neutral fixtures for the dose-slot calculation and the derived dose
-status. Two implementations must agree on them (D22):
+status. The Kotlin app, `android/feature/medications/domain` (M3), reads them.
+The TypeScript server implementation was removed with server push (D37), so
+only the app implementation remains today; the fixtures stay neutral for any
+future port.
 
-- the Kotlin app, `android/feature/medications/domain` (M3), and
-- the TypeScript server, which will compute the same slots for escalation (M4).
-
-The app's tests read these files from the Gradle test classpath. The server
-tests will read the same files, so **neither side generates them**: add a case
-by hand, compute its expected values independently (paper, a zone table, a
-different library), and change both implementations until they match. A vector
-that was produced by dumping an implementation's output only tests that the
-implementation is stable, not that it is right.
+The app's tests read these files from the Gradle test classpath. **Do not
+generate them from an implementation**: add a case by hand, compute its
+expected values independently (paper, a zone table, a different library), and
+change the implementation until it matches. A vector that was produced by
+dumping an implementation's output only tests that the implementation is
+stable, not that it is right.
 
 ## Files
 
@@ -34,7 +34,7 @@ implementation is stable, not that it is right.
   `0.125`. `1` and `1.0` are the same quantity; compare numerically, not as
   text. The database column is `numeric(6,3)` and the valid range is
   `0 < quantity ≤ 100`.
-- Enums use the server values: `daily` / `weekdays` / `every_n_days`,
+- Enums use the database values: `daily` / `weekdays` / `every_n_days`,
   `taken` / `skipped`, `refused` / `not_needed` / `unavailable` / `other`.
 - Unknown fields must be ignored by a reader; unknown enum values are a test
   failure, not a default. The point of the vectors is to catch silent drift.
@@ -102,11 +102,11 @@ either. A case has:
 | Field | Meaning |
 |---|---|
 | `slot` | `regimen_id`, `medication_id`, `scheduled_local`, `instant`, `quantity`. |
-| `entries[]` | Zero or more dose-log entries (server field names, below). |
+| `entries[]` | Zero or more dose-log entries (database field names, below). |
 | `now` | The clock, an instant. |
 | `expected` | `{ "state": "...", "confirmation_count": n, "confirmed_twice": bool }`. |
 
-Entries use the `meds.dose_log` shape: `id`, `regimen_id`, `medication_id`,
+Entries use the database `meds.dose_log` shape: `id`, `regimen_id`, `medication_id`,
 `scheduled_local`, `outcome`, `skip_reason`, `note`, `actual_at`,
 `actual_quantity`, `confirmed_by`, `given_by_user_id`, `given_by_other`,
 `given_by_name`, `corrects_entry_id`.
@@ -198,8 +198,8 @@ Compare numbers with a tolerance of `1e-9`.
    the code under test.
 3. Append the case to the file. Keep `expected[]` in the required order.
 4. Run the Kotlin tests (`./gradlew :feature:medications:domain:test` from
-   `android/`) and, once it exists, the server's vector test.
-5. If an implementation disagrees, fix the implementation unless the vector
+   `android/`).
+5. If the implementation disagrees, fix the implementation unless the vector
    itself is wrong — and then say why in the commit.
 
 Do not renumber or rename existing cases: failures elsewhere point at them by

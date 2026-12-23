@@ -83,7 +83,7 @@ Circle members and invitations · reminder policy per patient · language · dat
 ## Walkthrough: one morning
 
 1. **08:00** — Grandma's 4 medications are due. Policy *primary + escalation*, primary = Mom. Only Mom's phone is reminded. She's out; nothing confirmed.
-2. **08:30** — The server sees the slot unconfirmed past the escalation delay and pushes to me: "A dose needs attention" (no health data in the text).
+2. **08:30** — The slot is still unconfirmed past the escalation delay, so my phone alerts me: "A dose needs attention" (planned, D37).
 3. **08:35** — I give the pills; Grandma refuses one. I log 3 taken + 1 skipped (refused), given by me.
 4. **08:35** — Stock decreases by 3. Metformin falls to 5 days (< 7) → `StockLow` → shown on Today for both of us; shopping list shows "Needs prescription first".
 5. **09:10** — Mom opens the app. Her notification is gone; Today shows "Given by you at 08:35".

@@ -36,8 +36,8 @@ enter your server details and sign in.
 
 ## Before you rely on it
 
-- The public app has **no server push**. If one caregiver misses a dose, the
-  others are not alerted.
+- If one caregiver is reminded first and misses the dose, **the others are not
+  alerted yet**. To be safe, choose to remind every caregiver.
 - Data is encrypted on the phone and in transit, but **not end-to-end encrypted**:
   whoever runs the server can read it.
 - You are responsible for backups of your server.

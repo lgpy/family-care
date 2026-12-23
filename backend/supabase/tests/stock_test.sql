@@ -1,14 +1,12 @@
--- M5 stock ledger, low-stock alert ledger and the daily push wiring
+-- M5 stock ledger
 -- (build-plan §M5, docs/domain/medications.md "Stock", D6/D9/D13/D14/D22/D28).
 --
 -- Run with: npx supabase@latest test db   (from backend/)
 --
 -- What is asserted here:
 --
--- 1. Schema and privileges: both tables exist, RLS is forced, the ledger is
---    append-only for every role, and `meds.stock_alerts` is invisible to the API
---    roles. The ledger is in the `powersync` publication; the ledger of alerts
---    is not.
+-- 1. Schema and privileges: the ledger exists, RLS is forced, the ledger is
+--    append-only for every role, and it is in the `powersync` publication.
 -- 2. Constraints: a count may be 0, a refill/discard must be > 0, a discard
 --    needs a non-blank reason, quantities stay within the stock range.
 -- 3. created_by cannot be spoofed by an authenticated client.
@@ -18,8 +16,6 @@
 -- 5. The exact Sync Streams query from backend/powersync/sync-config.yaml, run
 --    as each user with RLS bypassed (like the PowerSync replication role).
 -- 6. The audit trigger writes the derived patient and circle.
--- 7. The daily job is a no-op without Vault and queues exactly one pg_net
---    request with the Vault secret when it is configured; pg_cron has the job.
 --
 -- Everything happens in one transaction and is rolled back.
 
@@ -27,7 +23,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(64);
+select plan(46);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Circle A: Alice owner, Bob caregiver, Carol viewer. Circle B: Dave owner.
@@ -82,13 +78,10 @@ values
    'daily', '2026-11-01', 'Europe/Lisbon', '[{"time":"08:00","quantity":1}]'::jsonb);
 
 -- --- 1. Schema, replication and privileges ----------------------------------
--- (17 assertions)
+-- (9 assertions)
 
 select ok(to_regclass('meds.stock_movements') is not null,
           'meds.stock_movements exists');
-
-select ok(to_regclass('meds.stock_alerts') is not null,
-          'meds.stock_alerts exists');
 
 select is(
   (select array_agg(e.enumlabel::text order by e.enumsortorder)
@@ -102,10 +95,6 @@ select is(
 select ok((select relrowsecurity and relforcerowsecurity
              from pg_class where oid = 'meds.stock_movements'::regclass),
           'meds.stock_movements has RLS enabled and forced');
-
-select ok((select relrowsecurity and relforcerowsecurity
-             from pg_class where oid = 'meds.stock_alerts'::regclass),
-          'meds.stock_alerts has RLS enabled and forced');
 
 select ok(has_table_privilege('authenticated', 'meds.stock_movements', 'select'),
           'authenticated may read the stock ledger');
@@ -122,41 +111,12 @@ select ok(not has_table_privilege('authenticated', 'meds.stock_movements', 'dele
 select ok(not has_table_privilege('anon', 'meds.stock_movements', 'select,insert'),
           'anon has no privilege on the stock ledger');
 
-select ok(
-  not has_table_privilege('authenticated', 'meds.stock_alerts',
-                          'select,insert,update,delete'),
-  'authenticated has no privilege on the alert ledger');
-
-select ok(
-  not has_table_privilege('anon', 'meds.stock_alerts',
-                          'select,insert,update,delete'),
-  'anon has no privilege on the alert ledger');
-
-select ok(has_table_privilege('service_role', 'meds.stock_movements', 'select'),
-          'the service role may read the stock ledger');
-
-select ok(has_table_privilege('service_role', 'meds.stock_alerts',
-                              'select,insert,delete'),
-          'the service role may read, write and clear alert rows');
-
-select ok(
-  not has_function_privilege('authenticated',
-                             'core.enqueue_stock_low_push()', 'execute'),
-  'no API role may execute the stock-low cron entry point');
-
 select is((
   select string_agg(schemaname || '.' || tablename, ',' order by tablename)
     from pg_publication_tables
    where pubname = 'powersync' and schemaname = 'meds'),
   'meds.dose_log,meds.medications,meds.pill_organizers,meds.regimens,meds.stock_movements',
   'the powersync publication covers exactly the five meds tables');
-
-select is((
-  select count(*)::int from pg_publication_tables
-   where pubname = 'powersync'
-     and (schemaname, tablename) in
-         (('meds', 'stock_alerts'))), 0,
-  'the alert ledger is server state and is not replicated');
 
 -- --- 2. Quantity and reason constraints ------------------------------------
 -- (11 assertions; Alice is the owner of circle A)
@@ -288,17 +248,13 @@ select throws_ok(
 reset role;
 
 -- --- 5. RLS per role -------------------------------------------------------
--- (11 assertions)
+-- (10 assertions)
 
 set local role authenticated;
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000001","role":"authenticated"}';
 
 select is((select count(*)::int from meds.stock_movements), 5,
           'an owner reads the circle''s stock ledger');
-
-select throws_ok($$ select count(*) from meds.stock_alerts $$,
-                 '42501', null,
-                 'even a circle owner cannot read the alert ledger');
 
 set local request.jwt.claims = '{"sub":"10000000-0000-4000-8000-000000000002","role":"authenticated"}';
 
@@ -424,48 +380,6 @@ select is(
       and record_id = 'a0000000-0000-4000-8000-000000000001'),
   '10000000-0000-4000-8000-000000000001'::uuid,
   'the audit row carries the actor');
-
--- --- 8. The daily job: no-op without Vault, one queued request with it -----
--- (7 assertions)
-
-select is(core.enqueue_stock_low_push(), null::bigint,
-          'no Vault secret means no stock-low call');
-
-select is((select count(*)::int from net.http_request_queue), 0,
-          'nothing is queued when unconfigured');
-
-select lives_ok(
-  $$ select vault.create_secret('http://127.0.0.1:54321/functions/v1/stock-low',
-                                'stock_low_url'),
-            vault.create_secret('test-secret', 'push_cron_secret') $$,
-  'the function URL and shared secret can be stored in Vault');
-
-select ok(core.enqueue_stock_low_push() is not null,
-          'the daily tick queues the stock-low request when configured');
-
-select is((select count(*)::int from net.http_request_queue), 1,
-          'the cron entry point queues exactly one request');
-
-select is((select url from net.http_request_queue),
-          'http://127.0.0.1:54321/functions/v1/stock-low',
-          'the queued request goes to the stock-low URL');
-
-select is((select headers ->> 'X-Cron-Secret' from net.http_request_queue),
-          'test-secret',
-          'the queued request carries the Vault shared secret');
-
--- --- 9. Cron ---------------------------------------------------------------
--- (2 assertions)
-
-select is(
-  (select schedule from cron.job where jobname = 'stock_low_daily'),
-  '0 9 * * *',
-  'pg_cron runs the stock-low job every morning');
-
-select is(
-  (select command from cron.job where jobname = 'stock_low_daily'),
-  'select core.enqueue_stock_low_push()',
-  'the cron job calls the Vault-aware entry point');
 
 select * from finish();
 

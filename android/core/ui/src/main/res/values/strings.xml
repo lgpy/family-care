@@ -699,21 +699,6 @@
         <item quantity="other">%1$d medicines</item>
     </plurals>
 
-    <!-- M4: server escalation pushes (D4/D27). The channel name is what Android's
-         notification settings show; the text is generic — no names, no health data. -->
-    <string name="escalation_channel_name">Dose alerts</string>
-    <string name="escalation_channel_description">Alerts when a dose stayed unconfirmed. They say nothing about the medicine on the lock screen.</string>
-    <string name="escalation_notification_title">Family Care</string>
-    <string name="escalation_notification_body">A dose needs attention</string>
-    <string name="escalation_notification_public_text">Family Care · A dose is due</string>
-
-    <!-- M5: low-stock pushes (D28). Same rule as the escalation text: generic, no
-         names or health data, and the public (locked) version says the same. -->
-    <string name="stock_channel_name">Low stock</string>
-    <string name="stock_channel_description">When a medicine is running low</string>
-    <string name="stock_notification_title">Family Care</string>
-    <string name="stock_notification_body">A medicine is running low</string>
-
     <string name="reminders_needs_attention_title">Needs attention</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · not confirmed</string>
     <string name="reminders_health_card_title">Reminders need attention</string>
@@ -857,7 +842,7 @@
     <string name="appointments_error_companion">The companion must be an owner or caregiver of the circle.</string>
     <string name="appointments_error_follow_up">The follow-up must be another appointment of the same patient.</string>
 
-    <!-- M6 appointments, chunk 2: reminders, change push, Today card and History. -->
+    <!-- M6 appointments, chunk 2: reminders, Today card and History. -->
     <string name="appointments_reminder_channel_name">Appointment reminders</string>
     <string name="appointments_reminder_channel_description">Reminders for upcoming appointments.</string>
     <string name="appointments_reminder_public_title">Appointment reminder</string>
@@ -865,9 +850,6 @@
     <string name="appointments_reminder_text_tomorrow_place">%1$s: %2$s — tomorrow at %3$s, %4$s</string>
     <string name="appointments_reminder_text_in_hour">%1$s: %2$s — in 1 hour</string>
     <string name="appointments_reminder_text_in_hour_place">%1$s: %2$s — in 1 hour, %3$s</string>
-    <string name="appointments_updates_channel_name">Appointment changes</string>
-    <string name="appointments_updates_channel_description">Changes to appointments in your family circle.</string>
-    <string name="appointments_push_body">An appointment was added or changed</string>
     <string name="appointments_card_title">Next 7 days</string>
     <string name="appointments_card_more">+%1$d more</string>
     <!-- The section header's trailing link to the Agenda tab. -->

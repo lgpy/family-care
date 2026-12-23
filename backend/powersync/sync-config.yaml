@@ -98,6 +98,6 @@ streams:
 
   # Deliberately NOT synced: core.invitations (bearer codes / emails stay on the
   # server), core.patient_access_overrides (not used in the MVP),
-  # core.audit_log (server-side, owner-only Activity screen), the push tables
-  # (core.push_devices, meds.escalations, meds.stock_alerts: server state, no
-  # API privilege).
+  # core.audit_log (server-side, owner-only Activity screen) and
+  # core.member_removal_unlinks (server-only, transient). The old push tables
+  # were removed with server push (D37).

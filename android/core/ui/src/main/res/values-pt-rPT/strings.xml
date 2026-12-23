@@ -705,20 +705,6 @@
         <item quantity="other">%1$d medicamentos</item>
     </plurals>
 
-    <!-- M4: server escalation pushes (D4/D27). -->
-    <string name="escalation_channel_name">Alertas de tomas</string>
-    <string name="escalation_channel_description">Alertas quando uma toma fica por confirmar. No ecrã bloqueado não dizem nada sobre o medicamento.</string>
-    <string name="escalation_notification_title">Family Care</string>
-    <string name="escalation_notification_body">Uma toma precisa de atenção</string>
-    <string name="escalation_notification_public_text">Family Care · Há uma toma para dar</string>
-
-    <!-- M5: alertas de stock baixo (D28). Mesma regra do texto de escalonamento:
-         genérico, sem nomes nem dados de saúde, e o ecrã bloqueado diz o mesmo. -->
-    <string name="stock_channel_name">Stock baixo</string>
-    <string name="stock_channel_description">Quando um medicamento está a acabar</string>
-    <string name="stock_notification_title">Family Care</string>
-    <string name="stock_notification_body">Um medicamento está a acabar</string>
-
     <string name="reminders_needs_attention_title">Precisa de atenção</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · por confirmar</string>
     <string name="reminders_health_card_title">Os lembretes precisam de atenção</string>
@@ -862,7 +848,7 @@
     <string name="appointments_error_companion">O acompanhante tem de ser dono ou cuidador do círculo.</string>
     <string name="appointments_error_follow_up">O seguimento tem de ser outra consulta do mesmo doente.</string>
 
-    <!-- M6 appointments, chunk 2: reminders, change push, Today card and History. -->
+    <!-- M6 appointments, chunk 2: reminders, Today card and History. -->
     <string name="appointments_reminder_channel_name">Lembretes de consultas</string>
     <string name="appointments_reminder_channel_description">Lembretes para as próximas consultas.</string>
     <string name="appointments_reminder_public_title">Lembrete de consulta</string>
@@ -870,9 +856,6 @@
     <string name="appointments_reminder_text_tomorrow_place">%1$s: %2$s — amanhã às %3$s, %4$s</string>
     <string name="appointments_reminder_text_in_hour">%1$s: %2$s — daqui a 1 hora</string>
     <string name="appointments_reminder_text_in_hour_place">%1$s: %2$s — daqui a 1 hora, %3$s</string>
-    <string name="appointments_updates_channel_name">Alterações de consultas</string>
-    <string name="appointments_updates_channel_description">Alterações às consultas do seu círculo familiar.</string>
-    <string name="appointments_push_body">Uma consulta foi marcada ou alterada</string>
     <string name="appointments_card_title">Próximos 7 dias</string>
     <string name="appointments_card_more">+%1$d mais</string>
     <!-- A ligação do cabeçalho da secção para a Agenda. -->

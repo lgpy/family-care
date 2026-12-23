@@ -350,26 +350,6 @@ check_no_hardcoded_secrets() {
   fi
 }
 
-check_push_not_configured() {
-  local dir="$1" hit=0
-  if grep -qE '^[[:space:]]+[a-z_-]*functions[a-z_-]*:' "$dir/docker-compose.yml" 2>/dev/null; then
-    printf 'compose defines a functions service\n' >&2; hit=1
-  fi
-  if grep -qE '^edge-runtime:' "$dir/docker-compose.yml" 2>/dev/null; then
-    printf 'compose defines edge-runtime service\n' >&2; hit=1
-  fi
-  if grep -qE '^(FCM_SERVICE_ACCOUNT_JSON|ESCALATION_CRON_SECRET)=' "$dir/.env.example" 2>/dev/null; then
-    printf '.env.example assigns FCM/cron secrets\n' >&2; hit=1
-  fi
-  grep -q 'NOT CONFIGURED' "$dir/.env.example" 2>/dev/null || {
-    printf '.env.example missing NOT CONFIGURED statement\n' >&2; hit=1;
-  }
-  grep -qi 'sign-off recorded\|signoff recorded' "$dir/README.md" 2>/dev/null || {
-    printf 'README.md missing recorded push-less sign-off\n' >&2; hit=1;
-  }
-  [[ "$hit" -eq 0 ]]
-}
-
 check_sql_hygiene() {
   local dir="$1" hit=0
   grep -q 'single-transaction' "$dir/sql/02-bucket-storage.sql" 2>/dev/null || {
@@ -455,8 +435,7 @@ expected = [
 ]
 sensitive = [
     'core.invitations', 'core.audit_log', 'core.patient_access_overrides',
-    'core.push_devices', 'core.member_removal_unlinks', 'meds.escalations',
-    'meds.stock_alerts',
+    'core.member_removal_unlinks',
 ]
 errors = []
 for table in expected:
@@ -828,7 +807,7 @@ manifest.write_text("\n".join(digest + " *filter_roles.py" if line.endswith("*fi
   local control_fail=0 control_skip=0 rc
   local check
   for check in check_files_present check_yaml check_shell_syntax check_generator_tests check_env_keys check_manifest check_sync_copy \
-               check_no_credential_argv check_no_hardcoded_secrets check_push_not_configured \
+               check_no_credential_argv check_no_hardcoded_secrets \
                check_sql_hygiene check_unverified_markers check_loopback_ports check_replication_grants \
                check_backup_and_restore_guards check_noninteractive_and_file_guards check_lib_tests check_migration_tests check_role_filter_tests check_migration_wiring; do
     if "$check" "$tmp" >/dev/null 2>&1; then
@@ -889,7 +868,6 @@ run_static() {
   run_check 'no real environment values leaked' check_no_leaks "$target_dir" "$repo_root"
   run_check 'no credential-bearing argv or password URIs' check_no_credential_argv "$target_dir"
   run_check 'no hardcoded secret patterns' check_no_hardcoded_secrets "$target_dir"
-  run_check 'push explicitly NOT CONFIGURED' check_push_not_configured "$target_dir"
   run_check 'SQL hygiene and bucket least privilege' check_sql_hygiene "$target_dir"
   run_check 'honest UNVERIFIED limits and safe JWKS profiles' check_unverified_markers "$target_dir"
   run_check 'loopback-only database/API/PowerSync ports' check_loopback_ports "$target_dir"

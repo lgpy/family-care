@@ -52,9 +52,9 @@ Reminder policy is a per-patient setting (D7, D11), optionally overridden per me
 
 | Policy | Behaviour | Used for |
 |---|---|---|
-| `primary_with_escalation` | Primary caregiver is reminded. If unconfirmed after the escalation delay, other caregivers get an alert (server push). | Grandparents (primary = chosen caregiver); caregivers who are also patients (primary = themselves — "self-managed", D11) |
+| `primary_with_escalation` | Primary caregiver is reminded. Alerting the others after the escalation delay is planned but not built (D37). | Grandparents (primary = chosen caregiver); caregivers who are also patients (primary = themselves — "self-managed", D11) |
 | `all_caregivers` | Every caregiver is reminded. First confirmation wins; other notifications are cleared. | Available, not used by default |
-| `primary_only` | Only the primary caregiver is reminded; nothing escalates, and low-stock pushes go to the primary alone. | A self-managed patient in a shared family circle, so the rest of the family is not pinged |
+| `primary_only` | Only the primary caregiver is reminded; nothing escalates. | A self-managed patient in a shared family circle, so the rest of the family is not pinged |
 | `rota` | Who is on duty depends on day/time. | Not built |
 
 Defaults when creating a patient:
@@ -67,7 +67,6 @@ Settings per patient (defaults to validate, Q3):
 - `missed_window` — after this, an unconfirmed dose shows as missed; default 2 hours
 
 Notes:
-- Escalation runs on the server, so it works even if the primary's phone is off.
 - A phone that is offline can't have its notification cleared remotely. When opened, it shows who already confirmed the dose.
 - Snooze is local to one phone, not synced, and does not delay escalation.
 

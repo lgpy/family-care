@@ -6,8 +6,8 @@
 -- What is asserted here:
 --
 -- 1. Schema and privileges: the enum values, RLS enabled *and* forced, nothing
---    granted to anon/PUBLIC, the four DML grants for authenticated, a read grant
---    for the service role, and the `powersync` publication membership.
+--    granted to anon/PUBLIC, the four DML grants for authenticated, and the
+--    `powersync` publication membership.
 -- 2. Constraints and triggers: text lengths, whole-minute starts_local, the
 --    duration range, the IANA time zone, patient_id immutability, created_by
 --    spoofing, the companion rule (owner/caregiver of the circle, not a viewer,
@@ -26,7 +26,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(54);
+select plan(52);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Circle A: Alice owner, Bob caregiver, Carol viewer. Circle B: Dave owner.
@@ -69,7 +69,7 @@ insert into core.patients (id, circle_id, display_name) values
    'Other patient');
 
 -- --- 1. Schema, replication and privileges ----------------------------------
--- (9 assertions)
+-- (7 assertions)
 
 select is(
   (select array_agg(e.enumlabel::text order by e.enumsortorder)
@@ -107,12 +107,6 @@ select ok(has_table_privilege('authenticated', 'appointments.appointments',
 select ok(not has_table_privilege('anon', 'appointments.appointments',
                                   'select,insert,update,delete'),
           'anon has no privilege on appointments');
-
-select ok(has_table_privilege('service_role', 'appointments.appointments', 'select'),
-          'the service role may read appointments (the change push, task 2)');
-
-select ok(has_schema_privilege('service_role', 'appointments', 'usage'),
-          'the service role may use schema appointments (the change push, task 2)');
 
 select is((
   select string_agg(schemaname || '.' || tablename, ',' order by tablename)

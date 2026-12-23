@@ -3,7 +3,6 @@ package io.github.lgpy.familycare.di
 import android.app.AlarmManager
 import io.github.lgpy.familycare.BuildConfig
 import io.github.lgpy.familycare.auth.GoogleSignIn
-import io.github.lgpy.familycare.auth.PushAwareAuthRepository
 import io.github.lgpy.familycare.core.data.DataLayer
 import io.github.lgpy.familycare.core.data.activity.ActivityRepository
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
@@ -15,15 +14,6 @@ import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
-import io.github.lgpy.familycare.core.domain.push.PushDeviceRepository
-import io.github.lgpy.familycare.core.notifications.FcmTokenSource
-import io.github.lgpy.familycare.core.notifications.FirebaseTokenSource
-import io.github.lgpy.familycare.core.notifications.PushHandler
-import io.github.lgpy.familycare.core.notifications.PushHandlers
-import io.github.lgpy.familycare.core.notifications.PushRegistrationStore
-import io.github.lgpy.familycare.core.notifications.PushSession
-import io.github.lgpy.familycare.core.notifications.PushTokenRegistrar
-import io.github.lgpy.familycare.core.notifications.SharedPreferencesPushRegistrationStore
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCards
 import io.github.lgpy.familycare.core.ui.export.PatientExportFiles
@@ -52,7 +42,6 @@ import io.github.lgpy.familycare.feature.appointments.data.AppointmentsData
 import io.github.lgpy.familycare.feature.appointments.profile.AppointmentsPatientTab
 import io.github.lgpy.familycare.feature.appointments.profile.AppointmentsPatientSummarySource
 import io.github.lgpy.familycare.feature.appointments.profile.AppointmentsTimelineSource
-import io.github.lgpy.familycare.feature.appointments.push.AppointmentsPushHandler
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentReminderCoordinator
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentReminderScheduler
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentRemindersStore
@@ -66,7 +55,6 @@ import io.github.lgpy.familycare.feature.medications.medicationsModule
 import io.github.lgpy.familycare.feature.medications.profile.MedicationsPatientTab
 import io.github.lgpy.familycare.feature.medications.profile.MedicationsPatientSummarySource
 import io.github.lgpy.familycare.feature.medications.profile.MedicationsTimelineSource
-import io.github.lgpy.familycare.feature.medications.push.MedicationsPushHandler
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealthChecker
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderMoreStatusSource
@@ -159,15 +147,7 @@ val appModule: Module = module {
             ),
         )
     }
-    single<AuthRepository> {
-        // M4/D27: every sign-out unregisters this install's push token before
-        // the session is cleared, whichever screen started it.
-        PushAwareAuthRepository(
-            delegate = get<DataLayer>().authRepository,
-            push = get(),
-            pushEnabled = BuildConfig.PUSH_ENABLED,
-        )
-    }
+    single<AuthRepository> { get<DataLayer>().authRepository }
     single<SyncService> { get<DataLayer>().sync }
 
     // M2 care circle. Reads are local and offline-first; membership changes go
@@ -306,15 +286,6 @@ val appModule: Module = module {
         )
     }
 
-    // The push extension point (D29): a feature claims the message `type`s it
-    // owns, and the core's single FCM service routes each payload by `type`. The
-    // registry rejects a type claimed twice when it is built (at start-up).
-    single<PushHandler>(named("MedicationsPushHandler")) { MedicationsPushHandler() }
-    // M6 appointments (D29): the change push the server sends to owners and
-    // caregivers when an appointment is added or changed.
-    single<PushHandler>(named("AppointmentsPushHandler")) { AppointmentsPushHandler() }
-    single { PushHandlers(getAll<PushHandler>()) }
-
     // M4 dose reminders (D4/D19/D25). The scheduler, its local alarm index and
     // the health check are app-wide singletons: receivers reach them through
     // Koin after `FamilyCareApplication` has started it.
@@ -331,7 +302,7 @@ val appModule: Module = module {
             alarmManager = androidContext().getSystemService(AlarmManager::class.java),
         )
     }
-    single { ReminderHealthChecker(androidContext(), get(), get(), get()) }
+    single { ReminderHealthChecker(androidContext(), get(), get()) }
     // D5: More is the shell's screen, so the medications module contributes the
     // reminder row's status through this core contract instead of being named
     // there.
@@ -385,52 +356,6 @@ val appModule: Module = module {
     // The patient-info module's view models (the profile banner and Info tab,
     // and the edit form).
     includes(patientInfoModule)
-
-    // M4 push (D4/D27, D29): the device registration that makes pushes reach
-    // this phone. The types and the jobs live in :core:notifications. The token
-    // is fetched by Firebase and never logged; the registration is retried by
-    // WorkManager while offline, and the session (above) is what triggers it.
-    // D36: the public build (no compiled-in environment) has no Firebase
-    // project of its own; its push collaborators do nothing, so no token is
-    // registered anywhere and the server-side push jobs are never triggered.
-    // Local dose and appointment reminders are unaffected.
-    single<PushDeviceRepository> {
-        if (BuildConfig.PUSH_ENABLED) {
-            get<DataLayer>().pushDeviceRepository
-        } else {
-            object : PushDeviceRepository {
-                override suspend fun register(token: String): Result<Unit> = Result.success(Unit)
-                override suspend fun unregister(token: String): Result<Unit> = Result.success(Unit)
-            }
-        }
-    }
-    single<PushRegistrationStore> { SharedPreferencesPushRegistrationStore(androidContext()) }
-    single<FcmTokenSource> {
-        if (BuildConfig.PUSH_ENABLED) {
-            FirebaseTokenSource()
-        } else {
-            object : FcmTokenSource {
-                override suspend fun token(): String? = null
-                override suspend fun deleteToken(): Boolean = false
-            }
-        }
-    }
-    single {
-        PushTokenRegistrar(
-            repository = get(),
-            authState = get<DataLayer>().authState,
-            tokens = get(),
-            store = get(),
-        )
-    }
-    single {
-        PushSession(
-            context = androidContext(),
-            registrar = get(),
-            authState = get<DataLayer>().authState,
-            scope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
-        )
-    }
 
     // Needs an Activity at call time, so it is a plain collaborator rather than
     // a singleton holding one. The client id comes from the active server: the

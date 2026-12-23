@@ -7,8 +7,8 @@
 # included) into a NEW BLANK TARGET DATABASE, preserves existing platform
 # roles, recreates the bucket/login, aligns both PowerSync passwords with the
 # target secrets, tests both logins, and runs mandatory post-restore checks.
-# pg_cron job rows are normally dumped by the pinned extension; they are still
-# verified/recreated rather than assumed portable.
+# The pg_cron retention job is normally dumped by the pinned extension; it is
+# still verified/recreated rather than assumed portable.
 #
 #   ops/selfhosted/restore.sh <backup.tar.gz.age> <age-identity-file> [--secrets-file <path>]
 #

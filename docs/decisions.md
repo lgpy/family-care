@@ -209,6 +209,11 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** the user wants the app public. Publishing an APK wired to the family's prod project would let strangers create accounts and circles on it, spending the free-tier limits and the family's backend. Self-hosted projects keep each family's health data with that family and make the project honest about what it is.
 - **Consequences:** self-hosters run the migrations and deploy `backend/powersync/sync-config.yaml` themselves (documented). Email sign-in (Supabase's built-in Email provider) is now part of the app. A self-hosted server has no server-side push unless the operator sets up Firebase themselves. The public APK is attached to a GitHub Release and linked from the landing page's download section.
 
+### D37 — No server push: Firebase is removed
+- **Decision:** remove Firebase Cloud Messaging, the four edge functions that sent it, and the database tables, triggers and cron jobs that only served them. Phones will check for missed doses and low stock themselves: each caregiver's phone already has the schedule, so it can wake after the escalation delay, sync, and alert if the dose is still unconfirmed. **That check is not built yet.**
+- **Why:** push only worked on the family's own servers, because it needs a Firebase project tied to the APK. The phone check works for everyone with no setup, and the server no longer needs to read the schedule, which end-to-end encryption would require.
+- **Consequences:** until the phone check exists, `primary_with_escalation` reminds only the primary caregiver. Choosing `all_caregivers` reminds everyone at the dose time. There is no low-stock or appointment-change alert; both show in the app after a sync. Another phone's reminder clears after it syncs, not at once.
+- **Supersedes:** the push parts of D4, D27, D28 and D29. The dose-slot, status and stock rules now exist only in Kotlin; the shared test vectors stay as its tests (D22).
 ---
 
 ## Open questions

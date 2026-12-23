@@ -9,16 +9,17 @@
 --
 -- The pinned pg_cron extension registers cron.job/cron.job_run_details with
 -- pg_extension_config_dump, so a normal pg_dump data dump includes job rows.
--- This file still verifies and, when necessary, recreates them: extension
--- versions, dump options and restore contexts must not be assumed to preserve
--- a working schedule. It also fail-closed checks that all three jobs run as
--- the existing postgres role, the replication role, the exact publication set,
--- and the separate bucket database/login. restore.sh deliberately sets SESSION
--- AUTHORIZATION postgres because cron.schedule's named-job upsert is per user.
+-- This file still verifies and, when necessary, recreates the one retention
+-- job: extension versions, dump options and restore contexts must not be
+-- assumed to preserve a working schedule. It also fail-closed checks that the
+-- job runs as the existing postgres role, the replication role, the exact
+-- publication set, and the separate bucket database/login. restore.sh
+-- deliberately sets SESSION AUTHORIZATION postgres because cron.schedule's
+-- named-job upsert is per user.
 --
--- Slice 1 has NO Vault secrets by design (push is NOT CONFIGURED). A future
--- push-enabled restore must handle Vault secrets separately; they are not in
--- pg_dump and must never be silently assumed restored.
+-- Server push was removed (D37), so there are no push cron jobs and Slice 1
+-- uses no Vault secrets. Vault is not included in pg_dump: if an older
+-- deployment left push secrets in Vault, delete them deliberately.
 -- =============================================================================
 
 -- --- 1. pg_cron jobs -----------------------------------------------------------
@@ -42,44 +43,22 @@ begin
 end;
 $$;
 
--- Push jobs: present only if the migrations created them AND pg_cron accepted
--- the schedule. In Slice 1 they no-op (no Vault secrets). Re-create only if
--- missing; they remain NOT CONFIGURED regardless.
-do $$
-begin
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname = 'core' and p.proname = 'enqueue_escalation_push')
-     and not exists (select 1 from cron.job where jobname = 'push_escalation_tick') then
-    perform cron.schedule('push_escalation_tick', '*/5 * * * *', 'select core.enqueue_escalation_push()');
-    raise notice 'push_escalation_tick re-created; it no-ops without Vault secrets (push NOT CONFIGURED, Slice 1)';
-  end if;
-  if exists (select 1 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-             where n.nspname = 'core' and p.proname = 'enqueue_stock_low_push')
-     and not exists (select 1 from cron.job where jobname = 'stock_low_daily') then
-    perform cron.schedule('stock_low_daily', '0 9 * * *', 'select core.enqueue_stock_low_push()');
-    raise notice 'stock_low_daily re-created; it no-ops without Vault secrets (push NOT CONFIGURED, Slice 1)';
-  end if;
-end;
-$$;
-
 -- Fail loudly on duplicate names or a missing/wrong definition. A row count
 -- alone cannot reveal two copies of the same purge job.
 do $$
 begin
   if exists (
     select 1 from cron.job
-    where jobname in ('core_purge_audit_log', 'push_escalation_tick', 'stock_low_daily')
+    where jobname = 'core_purge_audit_log'
     group by jobname having count(*) <> 1
   ) then
-    raise exception 'duplicate pg_cron job names after restore; expected exactly one of each';
+    raise exception 'duplicate pg_cron job names after restore; expected exactly one core_purge_audit_log';
   end if;
 
   if exists (
     with expected(jobname, schedule, command) as (
       values
-        ('core_purge_audit_log', '23 3 * * *', 'select core.purge_audit_log()'),
-        ('push_escalation_tick', '*/5 * * * *', 'select core.enqueue_escalation_push()'),
-        ('stock_low_daily', '0 9 * * *', 'select core.enqueue_stock_low_push()')
+        ('core_purge_audit_log', '23 3 * * *', 'select core.purge_audit_log()')
     )
     select 1
     from expected e
@@ -89,6 +68,9 @@ begin
   ) then
     raise exception 'pg_cron job definitions are missing or different after restore';
   end if;
+
+  -- Other jobs are allowed: a backup taken before D37 still carries the two
+  -- push jobs until 20261223120000_remove_push.sql is applied.
 
   -- The restore procedure intentionally requires the platform's postgres role:
   -- restore.sh checks cron.database_name before running this file. A restored
@@ -101,7 +83,7 @@ begin
     select 1
     from cron.job j
     left join pg_roles r on r.rolname = j.username
-    where j.jobname in ('core_purge_audit_log', 'push_escalation_tick', 'stock_low_daily')
+    where j.jobname = 'core_purge_audit_log'
       and (j.username <> 'postgres' or r.rolname is null)
   ) then
     raise exception 'pg_cron jobs must run as the existing postgres role; inspect cron.job.username and rerun the migration that created them';
@@ -181,9 +163,9 @@ $$;
 do $$
 begin
   if exists (select 1 from pg_namespace where nspname = 'vault') then
-    raise notice 'vault schema exists; Slice 1 uses no Vault secrets. If push is ever enabled (Slice 2), its secrets are NOT in pg_dump and MUST be re-created deliberately — see ops/backup/RESTORE.md §2 step 4 for the hosted equivalent.';
+    raise notice 'vault schema exists; Slice 1 uses no Vault secrets and server push was removed (D37). Vault is not in pg_dump; delete any leftover push secrets deliberately.';
   else
-    raise notice 'no vault schema; consistent with Slice 1 (push NOT CONFIGURED)';
+    raise notice 'no vault schema; consistent with Slice 1 and removed server push (D37)';
   end if;
 end;
 $$;

@@ -138,59 +138,33 @@ prod; the quarterly test above is the rehearsal.
    local stack; a hosted project exposes `public` and `graphql_public` only.
    Dashboard → Integrations → Data API → Settings → *Exposed schemas*: add
    `core`, `meds`, `appointments` and `info` (4 of 4 each), Save. Without it the
-   app and the edge functions fail with `PGRST106 Invalid schema` (found while
-   setting up prod, 2026-11-18). Check: an anonymous request with
-   `Accept-Profile: meds` must answer `permission denied for schema meds`, not
-   `Invalid schema`.
-4. **Vault secrets.** The CLI's dump excludes the `vault` schema entirely, so
-   the secret values are not in the backup and must be re-created deliberately.
-   In the SQL editor:
-
-   ```sql
-   select vault.create_secret('https://<new-ref>.supabase.co/functions/v1/escalate', 'escalate_url');
-   select vault.create_secret('https://<new-ref>.supabase.co/functions/v1/dose-confirmed', 'dose_confirmed_url');
-   select vault.create_secret('https://<new-ref>.supabase.co/functions/v1/stock-low', 'stock_low_url');
-   select vault.create_secret('https://<new-ref>.supabase.co/functions/v1/appointment-changed', 'appointment_changed_url');
-   select vault.create_secret('<ESCALATION_CRON_SECRET>', 'push_cron_secret');
-   ```
-
-   The names come from `core.push_setting()` in
-   `backend/supabase/migrations/20261120120000_push_and_escalation.sql`,
-   `20261121120000_stock.sql` (`stock_low_url`) and
-   `20261122130000_appointment_push.sql` (`appointment_changed_url`). Without
-   them the webhooks and the daily low-stock job are silent no-ops, which looks
-   like "push stopped working", not like an error.
-5. **pg_cron jobs.** `cron` is not part of a database dump, so re-check and
-   re-create:
+   app fails with `PGRST106 Invalid schema` (found while setting up prod,
+   2026-11-18). Check: an anonymous request with `Accept-Profile: meds` must
+   answer `permission denied for schema meds`, not `Invalid schema`.
+4. **Vault secrets.** The CLI's dump excludes the `vault` schema entirely.
+   Server push was removed (D37), so the current schema needs no Vault secrets.
+   If the restored backup came from an older deployment, delete any leftover
+   push secrets (`escalate_url`, `dose_confirmed_url`, `stock_low_url`,
+   `appointment_changed_url`, `push_cron_secret`).
+5. **pg_cron job.** `cron` is not part of a database dump, so re-check the one
+   retention job:
 
    ```sql
    select jobid, jobname, schedule, command from cron.job order by jobname;
    ```
 
-   Expect `core_purge_audit_log` (`23 3 * * *`, `select core.purge_audit_log()`),
-   `push_escalation_tick` (`*/5 * * * *`,
-   `select core.enqueue_escalation_push()`) and `stock_low_daily`
-   (`0 9 * * *`, `select core.enqueue_stock_low_push()`). If any is missing:
+   Expect only `core_purge_audit_log` (`23 3 * * *`,
+   `select core.purge_audit_log()`). If it is missing:
 
    ```sql
    select cron.schedule('core_purge_audit_log', '23 3 * * *', 'select core.purge_audit_log()');
-   select cron.schedule('push_escalation_tick', '*/5 * * * *', 'select core.enqueue_escalation_push()');
-   select cron.schedule('stock_low_daily', '0 9 * * *', 'select core.enqueue_stock_low_push()');
    ```
 
-   Enable `pg_cron` and `pg_net` first if the dashboard does not already have
-   them.
-6. **Edge functions and their secrets.** From `backend/`:
-
-   ```bash
-   npx supabase@latest secrets set --project-ref <new-ref> \
-     FCM_SERVICE_ACCOUNT_JSON="$(cat /path/to/service-account.json)" \
-     ESCALATION_CRON_SECRET="<the value stored in Vault above>"
-   npx supabase@latest functions deploy escalate dose-confirmed stock-low appointment-changed --project-ref <new-ref>
-   ```
-
-   `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are supplied by the runtime.
-   `verify_jwt = false` for all four is already in `backend/supabase/config.toml`.
+   Enable `pg_cron` first if the dashboard does not already have it. The old
+   push cron jobs (`push_escalation_tick`, `stock_low_daily`) were removed by
+   `20261223120000_remove_push.sql` and should not exist.
+6. **No edge functions.** The four push edge functions were removed (D37);
+   do not deploy them.
 7. **PowerSync.** Create/point the instance at the new project: replication role
    `powersync_role`, database connection, Supabase Auth + JWKS, deploy
    `backend/powersync/sync-config.yaml` (steps in
@@ -200,8 +174,8 @@ prod; the quarterly test above is the rehearsal.
    `backend/setup_cloud.py` SQL (or the self-hosted `01-replication-role.sql`)
    to revoke broad direct/default grants and restore exactly the 11 published
    table SELECT grants; do **not** use schema-wide or default SELECT grants.
-   Verify that invitations, audit rows, push state and other non-published
-   tables are unreadable, then test a sync with a real test account (including
+   Verify that invitations, audit rows and other non-published tables are
+   unreadable, then test a sync with a real test account (including
    appointments and patient-info).
 8. **Google sign-in.** In Google Cloud, make sure the OAuth client for the
    release key still exists and add the new redirect URL if Supabase asks for
@@ -213,9 +187,9 @@ prod; the quarterly test above is the rehearsal.
    workflow's `SUPABASE_DB_URL_PROD` secret must also be replaced with the new
    project's session pooler URL, or every night will fail loudly until it is.
 10. **Verify before telling anyone it is back.** Sign in on one phone, check the
-    patients and today's doses, confirm a dose and watch the other phone's
-    notification clear, and run the row counts from §1 step 4 against the new
-    project. Then run the next six nights' backup runs green.
+    patients and today's doses, confirm a dose, check it on the other phone
+    after sync, and run the row counts from §1 step 4 against the new project.
+    Then run the next six nights' backup runs green.
 
 ## Restore test log
 

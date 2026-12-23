@@ -163,7 +163,8 @@ grant select on table info.patient_info to powersync_role;
 There are no schema-wide or default SELECT grants. Future synced tables require
 a reviewed publication + sync-config + exact-grant change. Sensitive
 non-published tables including `core.invitations`, `core.audit_log`,
-`core.push_devices` and `meds.escalations` must remain unreadable.
+`core.patient_access_overrides` and `core.member_removal_unlinks` must remain
+unreadable.
 
 `bypassrls` is required because one PowerSync connection reads rows for many
 users; per-user filtering is in `sync-config.yaml`, not in RLS. Do not grant
@@ -320,10 +321,17 @@ older APK.
 
 ## Limits
 
-- **Server push notifications** (dose escalations, low-stock alerts, appointment
-  changes) need a Firebase project and an app build configured for it. The
-  public build has push disabled. **Local reminders and alarms on the phone
-  work normally**, including Given ✓ and Snooze from the notification.
+- **No server push.** The server no longer sends push notifications (D37):
+  dose escalations, low-stock alerts, appointment changes and cross-phone
+  clears are gone, and the push tables, functions, triggers and cron jobs were
+  removed. **Local reminders and alarms on the phone work normally**, including
+  Given ✓ and Snooze from the notification. Under `primary_with_escalation`
+  only the primary caregiver is reminded first; if they miss a dose, nobody
+  else is alerted yet. A check by the other phones is planned, not built.
+  Choosing to remind every caregiver (`all_caregivers`) works today. If an
+  older deployment left Vault secrets `escalate_url`, `dose_confirmed_url`,
+  `stock_low_url`, `appointment_changed_url` or `push_cron_secret`, delete
+  them; nothing reads them any more.
 - **Sign in with Google** works only when you configured your own provider and
   entered its web client id. Email/password always remains available.
 - Data is encrypted on the phone and in transit for the HTTPS URLs accepted by

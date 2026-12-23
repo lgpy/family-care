@@ -10,7 +10,7 @@ import org.koin.dsl.module
 
 /**
  * Contributions (dashboard cards, patient tabs and headers, timeline and export
- * sources, push handlers) are several definitions of ONE type gathered with
+ * sources) are several definitions of ONE type gathered with
  * `getAll<T>()`. Koin keys a definition by type + qualifier, so two unqualified
  * `single<T>` silently override each other and `getAll` returns only the last:
  * 0.3.0–0.4.1 shipped with one patient tab, one Today card and one push handler

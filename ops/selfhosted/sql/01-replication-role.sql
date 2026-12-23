@@ -139,8 +139,7 @@ declare
   ];
   not_synced text[] := array[
     'core.invitations', 'core.audit_log', 'core.patient_access_overrides',
-    'core.push_devices', 'core.member_removal_unlinks',
-    'meds.escalations', 'meds.stock_alerts'
+    'core.member_removal_unlinks'
   ];
 begin
   foreach t in array synced loop

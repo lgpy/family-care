@@ -89,7 +89,7 @@ enum class EmailSignUpOutcome {
 /**
  * [AuthRepository.state] once the stored session has been read.
  *
- * Code that runs without a screen (an alarm, a boot or push receiver, a
+ * Code that runs without a screen (an alarm, a boot receiver, a
  * notification action) often starts in a process that is a few milliseconds
  * old, where the state is still [AuthState.Loading]. Reading `state.value`
  * there and treating "not signed in yet" as "signed out" drops the reminder, so

@@ -26,11 +26,12 @@
 #   ops/selfhosted/backup.sh --env <dev|prod> --output-dir <dir> [--no-upload]
 #
 # NOT backed up (documented in README.md): PowerSync bucket storage
-# (reconstructible from source), Vault secrets (none in Slice 1), TLS certs
-# (Caddy regenerates), and the secrets file itself (password manager is the
-# backup). The pinned pg_cron extension registers its job tables for dumping;
-# 03-restore-post.sql still verifies/recreates jobs so a different extension
-# version or dump context cannot silently produce a schedule-less restore.
+# (reconstructible from source), Vault secrets (none; server push was removed
+# in D37), TLS certs (Caddy regenerates), and the secrets file itself (password
+# manager is the backup). The pinned pg_cron extension registers its job tables
+# for dumping; 03-restore-post.sql still verifies/recreates the one retention
+# job so a different extension version or dump context cannot silently produce
+# a schedule-less restore.
 #
 # A failed run MUST alert loudly — a backup that silently did not happen is
 # the one failure mode that matters. Wire this script into the host's

@@ -3,11 +3,6 @@ import java.util.Properties
 plugins {
     id("familycare.android.application")
     id("familycare.android.compose")
-    // M4 push: turns android/app/google-services.json into the Firebase
-    // resources the FCM client reads. The file is committed because its values
-    // are public Firebase identifiers (like android/environments): the API key
-    // ships inside every APK anyway and grants only Firebase's own services.
-    alias(libs.plugins.google.services)
 }
 
 /*
@@ -67,10 +62,6 @@ fun com.android.build.api.dsl.ApplicationBuildType.environmentFields(environment
     field("SUPABASE_PUBLISHABLE_KEY", "supabase.publishableKey")
     field("GOOGLE_WEB_CLIENT_ID", "google.webClientId")
     field("POWERSYNC_URL", "powersync.url")
-    // Whether this build registers for FCM push (see PushAwareAuthRepository).
-    // Optional in the file: absent means on, for the family's environments.
-    val pushEnabled = values["push.enabled"]?.trim()?.lowercase() != "false"
-    buildConfigField("boolean", "PUSH_ENABLED", pushEnabled.toString())
 }
 
 /** A Java/Kotlin string literal safe to embed in generated BuildConfig code. */
@@ -133,7 +124,6 @@ android {
 dependencies {
     implementation(project(":core:domain"))
     implementation(project(":core:data"))
-    implementation(project(":core:notifications"))
     implementation(project(":core:ui"))
 
     // The medications module's data layer: its synced tables are composed into

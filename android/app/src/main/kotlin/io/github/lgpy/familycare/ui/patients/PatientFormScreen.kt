@@ -393,7 +393,7 @@ private fun PatientMoreOptions(
 
     if (!expanded) return
 
-    // The delay only means something when the server escalates.
+    // The delay only means something when the reminder escalates.
     if (uiState.reminderPolicy == ReminderPolicy.PRIMARY_WITH_ESCALATION) {
         MinuteField(
             label = R.string.patient_escalation_label,

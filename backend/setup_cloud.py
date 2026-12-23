@@ -323,7 +323,7 @@ def build_sql(project_ref: Optional[str], password: Optional[str] = None, placeh
     ]
     parts.append("  synced text[] := array[{0}];".format(", ".join("'{0}'".format(table) for table in PUBLISHED_TABLES)))
     parts += [
-        "  not_synced text[] := array['core.invitations', 'core.audit_log', 'core.patient_access_overrides', 'core.push_devices', 'core.member_removal_unlinks', 'meds.escalations', 'meds.stock_alerts'];",
+        "  not_synced text[] := array['core.invitations', 'core.audit_log', 'core.patient_access_overrides', 'core.member_removal_unlinks'];",
         "begin",
         "  foreach t in array synced loop",
         "    if not exists (select 1 from pg_class c join pg_namespace n on n.oid = c.relnamespace",
