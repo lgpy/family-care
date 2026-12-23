@@ -1,9 +1,7 @@
 # UX: Design System
 
 The rules behind the screens: colour, type, sizing and the shared components in
-`android/core/ui`. The visual reference is
-[mockups/scaling.html](mockups/scaling.html) — read it for the exact values and
-reflow behaviour; this page says why, and what the code exposes.
+`android/core/ui`: this page says why, and what the code exposes.
 
 Implemented in `io.github.lgpy.familycare.core.ui.theme` and
 `io.github.lgpy.familycare.core.ui.components`. Feature modules never copy a

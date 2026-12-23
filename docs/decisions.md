@@ -59,7 +59,7 @@ Each decision records what was decided and why. To change one, add a new entry t
 - **Revisit:** Client-side encryption for documents, when the documents module is designed.
 
 ### D11 — Self-managed reminders for caregiver-patients (supersedes D7 for them)
-- **Decision:** When a patient is also a user , the default policy is *self-managed*: `primary_with_escalation` with the primary set to the patient's own account. Only the patient's phone is reminded; the other caregiver is alerted only if the dose stays unconfirmed past the escalation delay.
+- **Decision:** When a patient is also a user, the default policy is *self-managed*: `primary_with_escalation` with the primary set to the patient's own account. Only the patient's phone is reminded; the other caregiver is alerted only if the dose stays unconfirmed past the escalation delay.
 - **Grandparents:** unchanged — `primary_with_escalation` with a chosen primary caregiver.
 - **Why:** Each of us manages our own medication without notifying the other, while keeping a safety net. No new policy type needed: self-managed is a default, not a separate mechanism.
 - **Resolves:** Q1.
@@ -167,7 +167,7 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 ---
 
 ### D32 — Design system: Material You colour, fixed semantic colours, a bundled typeface
-- **Decision:** The visual system lives in `android/core/ui` (tokens in `core.ui.theme`, stateless components in `core.ui.components`) and is documented in `docs/ux/design-system.md`; the approved reference is `docs/ux/mockups/scaling.html`.
+- **Decision:** The visual system lives in `android/core/ui` (tokens in `core.ui.theme`, stateless components in `core.ui.components`) and is documented in `docs/ux/design-system.md`.
   - **Colour:** Material You dynamic colour always (minSdk 33, so the dynamic schemes exist on every target); the static green scheme is the `dynamicColor = false` fallback and what previews render. Fixed semantic colours — amber attention, red allergies — and eight patient identity colours never follow the wallpaper; they are exposed as `FamilyCareTheme.colors` and `LocalPatientColors`. "Done" is neutral `onSurfaceVariant`, never green.
   - **Type:** Atkinson Hyperlegible Next (SIL OFL, licence in `core/ui/licenses/`) bundled as one variable font, 114,552 bytes (~112 KB), with weights 400/500/600/700 as variation settings. The full M3 scale uses that family with tabular numbers, plus 24 sp `time` and 20 sp `timeSmall` styles for the time rail and appointment day numbers.
   - **Sizing:** text in sp, everything else in dp, 48 dp touch targets, no fixed heights on anything containing text, never truncate medicine names, allergies, times or patient names, and no in-app density setting. Layout reflows by measurement (`ReflowRow`, the 26% time rail, the stock meter), never by `fontScale`.
@@ -189,7 +189,7 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Decision:** in the one-screen add form, both amounts — how much is taken each time and how many are there now — are numeric fields (decimal keyboard, `,` or `.` accepted) with − / + to nudge, plus one-tap chips for the usual answers: ½, 1, 2 per dose and a whole pack for the count. The count carries a line saying what it is for: "About 30 days left" at the amounts and schedule currently chosen, or that low-stock warnings stay off without it. Next to each amount the app draws the amount as pills with the medicine's own look (D33): one pill per whole unit and a partly filled pill for the fraction, filled from the bottom up, so 1¼ reads as a pill and a quarter of the next and ½ as a half pill. The drawing stops at six pills and is decoration — the typed number stays the authority. "Different amount per time" turns the shared amount into a field beside each time, in the same section, so there is only ever one place to set an amount and none is hidden inside More options.
 - **Why:** a box of 60 was 60 taps and a half tablet was a count of taps, and a number between two arrows did not look editable. Typing makes the common cases one entry; the days line connects the count to the doses, which is the only reason the count exists. The step size for a dose stays ¼ of a unit, which is the finest the database stores and what the − / + nudge.
 - **Trade-off accepted:** amounts stay text until the form parses them, so an invalid entry is refused at save and marks the same "times and amounts" field the domain does, instead of being corrected while typing. The change-dose screen keeps its own per-time rows for now.
-- **Reference:** `docs/ux/mockups/screens-v2.html`, "Add medicine (one screen)".
+- **Reference:** the "Add medicine (one screen)" design.
 
 ---
 

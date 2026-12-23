@@ -12,7 +12,6 @@ Private family health management app. Design phase: no code yet.
 | [domain/medications.md](domain/medications.md) | Medications, regimens, doses, stock, refills |
 | [ux/screens.md](ux/screens.md) | Navigation, main screens, daily-use walkthrough |
 | [build-plan.md](build-plan.md) | Repository structure, milestones M0–M7, testing, environments, costs |
-| [../ops/checklists/setup.md](../ops/checklists/setup.md) | M0: accounts and services setup checklist |
 
 ## Conventions
 

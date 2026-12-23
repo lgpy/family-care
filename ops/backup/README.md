@@ -51,8 +51,8 @@ Set once by the owner (never by the job, never in the repository):
 | `B2_APPLICATION_KEY` | secret | Backblaze application key |
 | `B2_S3_ENDPOINT` | variable (optional) | S3 endpoint, default `https://s3.eu-central-003.backblazeb2.com` |
 
-`AWS_DEFAULT_REGION` is `eu-central-003`. See
-[setup checklist §7](../checklists/setup.md) for the `gh secret set` commands.
+`AWS_DEFAULT_REGION` is `eu-central-003`. Set each
+secret with `gh secret set <NAME>`, which prompts for the value.
 
 ## Running a backup by hand
 

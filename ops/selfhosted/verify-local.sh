@@ -8,8 +8,7 @@
 # Exit 0 means every requested static check ran and passed; exit 77 means one
 # or more platform-dependent checks were SKIPPED and the result is incomplete,
 # never a pass. Neither status proves a deployment works. Live evidence and the
-# remaining public-DNS/TLS checks are in README.md and
-# artifacts/swarm/self-host-simplification/docker-verification.md.
+# remaining public-DNS/TLS checks are in README.md.
 set -euo pipefail
 
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"

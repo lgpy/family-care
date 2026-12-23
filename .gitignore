@@ -51,3 +51,19 @@ __pycache__/
 *.py[cod]
 captures/
 .cache/
+
+# --- Agent-assisted development (local only) -----------------------------------
+AGENTS.md
+CLAUDE.md
+.claude/
+.opencode/
+.vibe/
+artifacts/
+docs/agent-notes/
+docs/handoff-*.md
+docs/ux/mockups/
+docs/ux/first-use-audit.md
+
+# --- Private to the maintainer (local only) ------------------------------------
+ops/checklists/
+/android/*.png

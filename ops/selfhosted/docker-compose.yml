@@ -3,8 +3,7 @@
 # Verified on 2026-12-22 with disposable data on the shared development machine:
 # db/auth/rest/api-gw match official Supabase pin
 # 9a003b4ac08434d9b2cdce9d024ebf3785f653ca; PowerSync 1.31.1 completed app sync
-# round-trips, including against a restored backup. See README.md and
-# artifacts/swarm/self-host-simplification/docker-verification.md for evidence.
+# round-trips, including against a restored backup. See README.md for evidence.
 #
 # The db/api-gw/powersync host ports are loopback-only for local verification.
 # A real deployment needs the separately reviewed TLS profile, public DNS,
