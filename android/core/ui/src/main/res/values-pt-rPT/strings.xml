@@ -1060,16 +1060,14 @@
     <string name="organizer_short_body">Precisa de %1$s, só %2$s em stock. %3$s ficam sem ele até comprar mais.</string>
     <string name="organizer_short_dates_compartments">%1$s %2$s</string>
     <string name="organizer_checklist_title">Tirar das caixas</string>
-    <string name="organizer_checklist_done">%1$d de %2$d feitos</string>
     <string name="organizer_row_short">%1$d em falta: %2$s</string>
     <string name="organizer_meta_every_day">todos os dias</string>
     <string name="organizer_meta_weekday_only">só %1$s</string>
     <string name="organizer_meta_cut">corte %1$d, guarde a metade</string>
     <string name="organizer_meta_split">%1$s ao %2$s · %3$s</string>
     <string name="organizer_meta_regular">%1$s · %2$s</string>
-    <string name="organizer_and"> e </string>
-    <string name="organizer_days_range">%1$s a %2$s</string>
-    <string name="organizer_one_at_a_time">Um de cada vez</string>
+    <string name="organizer_and">" e "</string>
+    <string name="organizer_fill_one_at_a_time">Encher um de cada vez</string>
     <string name="organizer_step_count">Medicamento %1$d de %2$d</string>
     <plurals name="organizer_step_cut">
         <item quantity="one">Corte %1$d comprimido ao meio.</item>
@@ -1077,12 +1075,14 @@
     </plurals>
     <string name="organizer_step_put">Coloque %1$s em cada compartimento «%2$s» (%3$s).</string>
     <string name="organizer_step_keep_half">Guarde a metade que sobra para a próxima semana.</string>
-    <string name="organizer_step_done_next">Feito, próximo medicamento</string>
+    <string name="organizer_step_next">Medicamento seguinte</string>
+    <string name="organizer_step_last">Conferir a caixa</string>
+    <string name="organizer_step_position">%1$d de %2$d</string>
+    <string name="organizer_step_take_out">Retirar %1$s</string>
+    <string name="organizer_days_only">só em %1$s</string>
     <string name="organizer_meta_cut_only">corte %1$d</string>
     <string name="organizer_meta_cut_use_spare">corte %1$d e use a metade que sobrou</string>
     <string name="organizer_meta_use_spare">use a metade que sobrou</string>
-    <string name="organizer_step_use_half">Use a metade que sobrou.</string>
-    <string name="organizer_step_in_group">%1$d de %2$d</string>
     <string name="organizer_groups_edit">Editar grupos</string>
     <string name="organizer_groups_title">Grupos para encher</string>
     <string name="organizer_groups_intro">Dê aos grupos os nomes que quiser. Arraste os grupos e os medicamentos para a ordem em que os coloca. Todos os que cuidam de %1$s veem os mesmos grupos.</string>
@@ -1100,8 +1100,6 @@
     <string name="organizer_move">Mover %1$s</string>
     <string name="organizer_move_up">Mover para cima</string>
     <string name="organizer_move_down">Mover para baixo</string>
-    <string name="organizer_filled">Organizador preenchido</string>
-    <string name="organizer_filled_caption">Guarda quem o preencheu e quando. O stock continua a baixar à medida que cada toma é dada.</string>
     <plurals name="organizer_tablets">
         <item quantity="one">%1$s comprimido</item>
         <item quantity="other">%1$s comprimidos</item>
@@ -1126,8 +1124,6 @@
     <string name="meds_by_time_weekly_chip">semanal</string>
     <string name="meds_by_time_every_n_days">a cada %1$d dias</string>
     <string name="meds_by_time_card_title">Organizador de comprimidos</string>
-    <string name="meds_by_time_card_filled_until">Preenchido até %1$s</string>
-    <string name="meds_by_time_card_not_filled">Ainda não preenchido</string>
     <string name="meds_by_time_card_set_up_hint">Configure-o para o encher em poucos toques</string>
     <string name="meds_by_time_card_fill_week">Preencher semana</string>
     <string name="meds_by_time_card_fill">Preencher</string>

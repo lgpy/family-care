@@ -25,10 +25,6 @@ internal const val SELECT_PILL_ORGANIZER = """
            o.days AS days,
            o.compartments AS compartments,
            o.week_start AS week_start,
-           o.filled_from AS filled_from,
-           o.filled_through AS filled_through,
-           o.filled_at AS filled_at,
-           o.filled_by AS filled_by,
            o.fill_groups AS fill_groups
     FROM pill_organizers o
     JOIN patients p ON p.id = o.patient_id
@@ -47,13 +43,12 @@ internal const val SELECT_PILL_ORGANIZER_PRESENT = """
  */
 internal const val INSERT_PILL_ORGANIZER = """
     INSERT INTO pill_organizers (
-        id, patient_id, days, compartments, week_start,
-        filled_from, filled_through, filled_at, filled_by
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, patient_id, days, compartments, week_start
+    ) VALUES (?, ?, ?, ?, ?)
 """
 
 /**
- * Updates the setup and fill columns. `id`/`patient_id` are deliberately
+ * Updates the setup columns. `id`/`patient_id` are deliberately
  * absent: the row belongs to its patient and never moves. `fill_groups` is
  * absent too, so saving the setup never overwrites the filling groups.
  */
@@ -61,25 +56,11 @@ internal const val UPDATE_PILL_ORGANIZER = """
     UPDATE pill_organizers SET
         days = ?,
         compartments = ?,
-        week_start = ?,
-        filled_from = ?,
-        filled_through = ?,
-        filled_at = ?,
-        filled_by = ?
+        week_start = ?
     WHERE id = ?
 """
 
 /** Stores the filling groups: only that column changes. */
 internal const val UPDATE_PILL_ORGANIZER_FILL_GROUPS = """
     UPDATE pill_organizers SET fill_groups = ? WHERE id = ?
-"""
-
-/** Marks the organizer filled: only the four fill columns change. */
-internal const val UPDATE_PILL_ORGANIZER_FILLED = """
-    UPDATE pill_organizers SET
-        filled_from = ?,
-        filled_through = ?,
-        filled_at = ?,
-        filled_by = ?
-    WHERE id = ?
 """

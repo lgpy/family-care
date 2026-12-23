@@ -7,21 +7,17 @@ import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
-import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepository
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPlanning
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerSource
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
-import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
-import io.github.lgpy.familycare.feature.medications.ui.toUiError
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -31,7 +27,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.launch
 
 /** What the fill screen (and its one-at-a-time step mode) shows. */
 data class OrganizerFillUiState(
@@ -44,34 +39,34 @@ data class OrganizerFillUiState(
     val plan: OrganizerFillPlan? = null,
     /** The rows of [plan] in the user's filling groups (D38). */
     val sections: List<OrganizerFillSection> = emptyList(),
-    val checked: Set<OrganizerFillItem> = emptySet(),
     val stepMode: Boolean = false,
     val stepIndex: Int = 0,
-    val markingFilled: Boolean = false,
-    val filled: Boolean = false,
-    val error: MedsUiError? = null,
 ) {
 
-    /** The rows in the one-at-a-time walk: those with at least one dose actually placed. */
-    val stepRows: List<OrganizerFillRow>
-        get() = sections.flatMap { it.rows }.filter { it.plan.isFilled }
+    /**
+     * The one-at-a-time walk: each medicine once, where the groups first have
+     * it, with everything it needs placed. Medicines with no dose to place are
+     * left out.
+     */
+    val steps: List<OrganizerMedicationPlan>
+        get() {
+            val plans = plan?.medications.orEmpty().associateBy { it.medication.id }
+            return sections.flatMap { it.rows }
+                .map { it.item.medicationId }
+                .distinct()
+                .mapNotNull(plans::get)
+                .filter { it.isFilled }
+        }
 
-    val stepTotal: Int get() = stepRows.size
+    val step: OrganizerMedicationPlan? get() = steps.getOrNull(stepIndex)
 
-    val step: OrganizerFillRow? get() = stepRows.getOrNull(stepIndex)
-
-    /** The group the current step is in. */
-    val stepSection: OrganizerFillSection?
-        get() = step?.let { current -> sections.firstOrNull { current in it.rows } }
-
-    /** How many checklist rows are ticked. */
-    val doneCount: Int get() = sections.sumOf { doneCount(it) }
-
-    /** How many checklist rows there are. */
-    val totalCount: Int get() = sections.sumOf { it.rows.size }
-
-    /** How many rows of [section] are ticked. */
-    fun doneCount(section: OrganizerFillSection): Int = section.rows.count { it.item in checked }
+    /** The groups the current step's medicine is in. */
+    val stepSections: List<OrganizerFillSection>
+        get() = step?.let { current ->
+            sections.filter { section ->
+                section.rows.any { it.item.medicationId == current.medication.id && it.plan.isFilled }
+            }
+        }.orEmpty()
 }
 
 /**
@@ -80,12 +75,10 @@ data class OrganizerFillUiState(
  * regimen versions and the tracked stock on hand; the selected fill range is
  * shifted by whole organizer spans with the arrows.
  *
- * The list and the walk follow the user's filling groups (D38), where a medicine
- * taken at two times of day is two rows.
+ * The list and the walk follow the user's filling groups (D38). In the list a
+ * medicine taken at two times of day is two rows; in the walk it is one step.
  *
- * Checkbox state is local only (nothing is persisted per medicine), and is
- * ticked wholesale when the one-at-a-time walk finishes. "Organizer filled"
- * calls [PillOrganizerRepository.markFilled] with the plan's range.
+ * It is only a guide (D39): nothing here is saved.
  */
 class OrganizerFillViewModel(
     private val patientId: String,
@@ -101,12 +94,8 @@ class OrganizerFillViewModel(
 
     private data class Local(
         val selectedFrom: LocalDate? = null,
-        val checked: Set<OrganizerFillItem> = emptySet(),
         val stepMode: Boolean = false,
         val stepIndex: Int = 0,
-        val markingFilled: Boolean = false,
-        val filled: Boolean = false,
-        val error: MedsUiError? = null,
     )
 
     private val local = MutableStateFlow(Local())
@@ -144,11 +133,6 @@ class OrganizerFillViewModel(
             null
         }
         val sections = plan?.let(OrganizerGrouping::sections).orEmpty()
-        val rows = sections.flatMap { it.rows }
-        val items = rows.map { it.item }.toSet()
-        val steps = rows.filter { it.plan.isFilled }
-        val stepMode = state.stepMode && canWrite && steps.isNotEmpty()
-        val stepIndex = if (stepMode) state.stepIndex.coerceIn(0, steps.lastIndex) else 0
         OrganizerFillUiState(
             loaded = true,
             patientName = patient?.displayName,
@@ -158,13 +142,13 @@ class OrganizerFillViewModel(
             from = from,
             plan = plan,
             sections = sections,
-            checked = state.checked intersect items,
-            stepMode = stepMode,
-            stepIndex = stepIndex,
-            markingFilled = state.markingFilled,
-            filled = state.filled,
-            error = state.error,
-        )
+        ).let { shown ->
+            val stepMode = state.stepMode && canWrite && shown.steps.isNotEmpty()
+            shown.copy(
+                stepMode = stepMode,
+                stepIndex = if (stepMode) state.stepIndex.coerceIn(0, shown.steps.lastIndex) else 0,
+            )
+        }
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -185,20 +169,8 @@ class OrganizerFillViewModel(
         local.update {
             it.copy(
                 selectedFrom = shifted,
-                checked = emptySet(),
                 stepMode = false,
                 stepIndex = 0,
-                error = null,
-            )
-        }
-    }
-
-    /** Ticks or unticks one row of "Take out of the boxes" (writers only; local state). */
-    fun toggleChecked(item: OrganizerFillItem) {
-        if (!uiState.value.canWrite) return
-        local.update { state ->
-            state.copy(
-                checked = if (item in state.checked) state.checked - item else state.checked + item,
             )
         }
     }
@@ -206,16 +178,16 @@ class OrganizerFillViewModel(
     /** Opens the one-at-a-time step mode at the first medicine. */
     fun startStepMode() {
         val state = uiState.value
-        if (!state.loaded || !state.canWrite || state.stepRows.isEmpty()) return
-        local.update { it.copy(stepMode = true, stepIndex = 0, error = null) }
+        if (!state.loaded || !state.canWrite || state.steps.isEmpty()) return
+        local.update { it.copy(stepMode = true, stepIndex = 0) }
     }
 
-    /** Leaves the one-at-a-time step mode (the checklist keeps its current ticks). */
+    /** Leaves the one-at-a-time step mode. */
     fun exitStepMode() {
         local.update { it.copy(stepMode = false, stepIndex = 0) }
     }
 
-    /** Back in the step walk: the previous medicine, or the checklist from the first. */
+    /** Back in the step walk: the previous medicine, or the overview from the first. */
     fun stepBack() {
         val state = uiState.value
         if (!state.stepMode) return
@@ -226,49 +198,14 @@ class OrganizerFillViewModel(
         }
     }
 
-    /** Done, next medicine: advances, and after the last one returns with every row ticked. */
-    fun stepDone() {
+    /** Next medicine; after the last one, back to the overview to check the box against. */
+    fun nextStep() {
         val state = uiState.value
-        if (!state.stepMode || !state.canWrite) return
-        if (state.stepIndex >= state.stepRows.lastIndex) {
-            val all = state.sections.flatMap { section -> section.rows.map { it.item } }.toSet()
-            local.update {
-                it.copy(stepMode = false, stepIndex = 0, checked = all)
-            }
+        if (!state.stepMode) return
+        if (state.stepIndex >= state.steps.lastIndex) {
+            exitStepMode()
         } else {
             local.update { it.copy(stepIndex = state.stepIndex + 1) }
         }
-    }
-
-    /** Confirms the fill for the range the plan covers. */
-    fun markFilled() {
-        val state = uiState.value
-        if (!state.canWrite || state.markingFilled || state.filled) return
-        val plan = state.plan ?: return
-        local.update { it.copy(markingFilled = true, error = null) }
-        viewModelScope.launch {
-            when (val result = pillOrganizerRepository.markFilled(patientIdValue, plan.from, plan.through)) {
-                is MedsResult.Success -> local.update {
-                    it.copy(markingFilled = false, filled = true, error = null)
-                }
-                is MedsResult.Failure -> local.update {
-                    it.copy(
-                        markingFilled = false,
-                        filled = false,
-                        error = result.error.toUiError(),
-                    )
-                }
-            }
-        }
-    }
-
-    /** Clears the filled flag once the screen has navigated back. */
-    fun consumeFilled() {
-        local.update { it.copy(filled = false) }
-    }
-
-    /** Clears a failed write's message. */
-    fun clearError() {
-        local.update { it.copy(error = null) }
     }
 }

@@ -91,16 +91,13 @@ object MedicationsData {
     /**
      * [PillOrganizerRepository] over [database], for the app's Koin module.
      *
-     * One row per patient (`id = patient_id`), last write wins. [now] stamps
-     * `filled_at` of [PillOrganizerRepository.markFilled] and exists for tests.
+     * One row per patient (`id = patient_id`), last write wins.
      */
     fun pillOrganizerRepository(
         database: PowerSyncDatabase,
         authState: StateFlow<AuthState>,
-        now: () -> Instant = { Instant.now() },
     ): PillOrganizerRepository = PowerSyncPillOrganizerRepository(
         database = database,
         authState = authState,
-        now = now,
     )
 }

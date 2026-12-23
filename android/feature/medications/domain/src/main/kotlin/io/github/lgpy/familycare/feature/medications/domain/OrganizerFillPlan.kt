@@ -118,7 +118,41 @@ data class OrganizerMedicationPlan(
 
     /** Whether the medicine has at least one filled dose. */
     val isFilled: Boolean get() = doses.any { !it.short }
+
+    /** Whether a cut tablet leaves half over at the end of the range. */
+    val leavesSpareHalf: Boolean get() = totalQuantity.remainder(BigDecimal.ONE).signum() != 0
+
+    /**
+     * What to put where: one entry per different quantity and set of days, so
+     * 1 in the morning and ½ at night are two, and the same dose in two
+     * compartments is one. Short doses are left out.
+     */
+    val placements: List<OrganizerPlacement>
+        get() = filledDoses
+            .groupBy { it.compartmentIndex }
+            .toSortedMap()
+            .flatMap { (compartment, inCompartment) ->
+                inCompartment
+                    .groupBy { it.date }
+                    .mapValues { (_, sameDay) ->
+                        QuantityRules.normalize(
+                            sameDay.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
+                        )
+                    }
+                    .entries
+                    .groupBy({ it.value }, { it.key })
+                    .map { (quantity, dates) -> Triple(quantity, dates.sorted(), compartment) }
+            }
+            .groupBy({ it.first to it.second }, { it.third })
+            .map { (key, compartments) -> OrganizerPlacement(key.first, compartments, key.second) }
 }
+
+/** Put [quantity] in each of [compartments] on each of [dates]. */
+data class OrganizerPlacement(
+    val quantity: BigDecimal,
+    val compartments: List<Int>,
+    val dates: List<LocalDate>,
+)
 
 /**
  * The pill organizer's fill plan for one range: what goes in every cell, the

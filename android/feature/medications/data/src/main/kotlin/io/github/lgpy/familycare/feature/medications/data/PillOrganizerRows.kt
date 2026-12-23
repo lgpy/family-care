@@ -4,7 +4,6 @@ import com.powersync.db.SqlCursor
 import com.powersync.db.getString
 import com.powersync.db.getStringOptional
 import com.powersync.db.getLong
-import io.github.lgpy.familycare.core.data.circle.parseServerInstant
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
@@ -16,7 +15,6 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.DayOfWeek
 import java.time.LocalTime
-import kotlin.time.toJavaInstant
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonNull
@@ -30,7 +28,7 @@ import kotlinx.serialization.json.put
  * One `pill_organizers` row, before it becomes the domain [PillOrganizer].
  *
  * Kept separate from the cursor reading so the text and JSON contract —
- * `compartments`, dates, timestamps and the integer day/week columns — is
+ * `compartments` and the integer day/week columns — is
  * unit-tested without a PowerSync database.
  */
 internal data class PillOrganizerRow(
@@ -39,16 +37,12 @@ internal data class PillOrganizerRow(
     val days: Long,
     val compartments: String,
     val weekStart: Long,
-    val filledFrom: String?,
-    val filledThrough: String?,
-    val filledAt: String?,
-    val filledBy: String?,
     val fillGroups: String? = null,
 ) {
 
     /**
      * The domain organizer, or null when a value this app cannot read is
-     * present (malformed compartments, an unknown week day, a broken date).
+     * present (malformed compartments, an unknown week day).
      * Skipping the row beats crashing the fill screen or showing a broken grid.
      */
     fun toOrganizer(): PillOrganizer? {
@@ -57,28 +51,11 @@ internal data class PillOrganizerRow(
         val parsedWeekStart = weekStart.toInt().takeIf { it in 1..7 }
             ?.let { runCatching { DayOfWeek.of(it) }.getOrNull() }
             ?: return null
-        val from = when (val value = filledFrom) {
-            null -> null
-            else -> parseDate(value) ?: return null
-        }
-        val through = when (val value = filledThrough) {
-            null -> null
-            else -> parseDate(value) ?: return null
-        }
-        val at = when (val value = filledAt) {
-            null -> null
-            else -> parseServerInstant(value)?.toJavaInstant() ?: return null
-        }
-
         val organizer = PillOrganizer(
             patientId = PatientId(patientId),
             days = parsedDays,
             compartments = parsedCompartments,
             weekStart = parsedWeekStart,
-            filledFrom = from,
-            filledThrough = through,
-            filledAt = at,
-            filledBy = filledBy,
             fillGroups = parseFillGroups(fillGroups),
         )
         return organizer.takeIf { it.validate().isValid }
@@ -92,10 +69,6 @@ internal fun SqlCursor.toPillOrganizerRow(): PillOrganizerRow = PillOrganizerRow
     days = getLong("days"),
     compartments = getString("compartments"),
     weekStart = getLong("week_start"),
-    filledFrom = getStringOptional("filled_from"),
-    filledThrough = getStringOptional("filled_through"),
-    filledAt = getStringOptional("filled_at"),
-    filledBy = getStringOptional("filled_by"),
     fillGroups = getStringOptional("fill_groups"),
 )
 

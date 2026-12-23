@@ -33,13 +33,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,6 +54,7 @@ import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.stockMeterFraction
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
+import io.github.lgpy.familycare.feature.medications.organizer.organizerTypeLabel
 import io.github.lgpy.familycare.feature.medications.ui.MedsInstructionsItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
@@ -66,8 +65,6 @@ import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import io.github.lgpy.familycare.feature.medications.ui.weekdaysLabel
 import java.math.BigDecimal
 import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -391,8 +388,8 @@ private fun OrderSegment(
 }
 
 /**
- * The organizer card above the By-time groups: the icon and title, when the
- * organizer was last filled ("Filled until Sun 27 Dec" or "Not filled yet"),
+ * The organizer card above the By-time groups: the icon and title, its
+ * size ("4 days, 4 a day"),
  * and for writers the tonal "Set up" or "Fill week"/"Fill" action.
  */
 @Composable
@@ -424,14 +421,10 @@ private fun OrganizerCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = when {
-                        !card.setUp -> stringResource(R.string.meds_by_time_card_set_up_hint)
-                        card.filledThrough != null -> stringResource(
-                            R.string.meds_by_time_card_filled_until,
-                            localizedDayMonth(card.filledThrough),
-                        )
-                        else -> stringResource(R.string.meds_by_time_card_not_filled)
-                    },
+                    text = card.fillDays?.let { days ->
+                        organizerTypeLabel(days, card.compartmentsPerDay)
+                            .replaceFirstChar { it.titlecase() }
+                    } ?: stringResource(R.string.meds_by_time_card_set_up_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -450,15 +443,6 @@ private fun OrganizerCard(
                 }
             }
         }
-    }
-}
-
-/** "Sun 27 Dec" in the user's language for the "Filled until" line. */
-@Composable
-private fun localizedDayMonth(date: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(date, locale) {
-        date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
     }
 }
 

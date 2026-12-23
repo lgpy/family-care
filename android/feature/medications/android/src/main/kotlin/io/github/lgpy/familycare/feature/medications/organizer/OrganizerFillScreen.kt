@@ -25,14 +25,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -54,21 +52,15 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
@@ -76,20 +68,16 @@ import io.github.lgpy.familycare.core.ui.components.PillImage
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
-import io.github.lgpy.familycare.core.ui.components.pillDescription
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCellKey
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerDose
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillCell
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
-import io.github.lgpy.familycare.feature.medications.ui.formatTime
-import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -99,10 +87,10 @@ import org.koin.core.parameter.parametersOf
 /**
  * Fill the pill organizer (D35): the day-by-compartment grid with tiny drawn
  * pills, the compartment sheet on tapping a cell, shortage banners, the
- * "Take out of the boxes" checklist and "Organizer filled".
+ * "Take out of the boxes" list and the button into the one-at-a-time walk.
+ * Nothing about filling is saved (D39).
  *
- * Viewers get the same read-only screens without checkboxes, the one-at-a-time
- * action or the filled button. The step mode is the same plan walked one
+ * Viewers get the overview without the one-at-a-time button. The step mode is the same plan walked one
  * medicine at a time, lighting up only the compartments that medicine goes in.
  * Both follow the user's filling groups (D38), edited from "Edit groups".
  */
@@ -119,13 +107,6 @@ fun OrganizerFillScreen(
     )
     val uiState by viewModel.uiState.collectAsState()
     var menuExpanded by remember { mutableStateOf(false) }
-
-    LaunchedEffect(uiState.filled) {
-        if (uiState.filled) {
-            viewModel.consumeFilled()
-            onBack()
-        }
-    }
 
     val separator = stringResource(R.string.meds_list_separator)
     val range = if (uiState.from != null && uiState.plan != null) {
@@ -279,27 +260,12 @@ private fun OrganizerFillContent(
                 )
             }
             GridLegend(plan.hasShortage)
-            if (uiState.canWrite && plan.medications.any { it.isFilled }) {
-                FilledTonalButton(
-                    onClick = viewModel::startStepMode,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp),
-                ) {
-                    Icon(
-                        imageVector = FcIcons.Checklist,
-                        contentDescription = null,
-                        modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.labelLarge)),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.organizer_one_at_a_time))
-                }
-            }
             if (plan.hasShortage) {
                 ShortageBanners(plan)
             }
             Checklist(
                 plan = plan,
                 uiState = uiState,
-                onToggle = viewModel::toggleChecked,
                 onEditGroups = onEditGroups,
             )
             if (plan.keptOut.isNotEmpty()) {
@@ -308,17 +274,9 @@ private fun OrganizerFillContent(
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
                 )
             }
-            uiState.error?.let { error ->
-                Text(
-                    text = stringResource(error.messageRes()),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
             Spacer(modifier = Modifier.height(8.dp))
         }
-        OrganizerFillBottomBar(uiState = uiState, onMarkFilled = viewModel::markFilled)
+        OrganizerFillBottomBar(uiState = uiState, onStart = viewModel::startStepMode)
     }
 
     val selectedCell = selectedCellKey?.let { key -> plan.cell(key.date, key.compartmentIndex) }
@@ -634,7 +592,6 @@ private fun ShortageBanners(plan: OrganizerFillPlan) {
 private fun Checklist(
     plan: OrganizerFillPlan,
     uiState: OrganizerFillUiState,
-    onToggle: (OrganizerFillItem) -> Unit,
     onEditGroups: () -> Unit,
 ) {
     Row(
@@ -643,22 +600,14 @@ private fun Checklist(
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = stringResource(R.string.organizer_checklist_title),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-            )
-            Text(
-                text = stringResource(
-                    R.string.organizer_checklist_done,
-                    uiState.doneCount,
-                    uiState.totalCount,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Text(
+            text = stringResource(R.string.organizer_checklist_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier
+                .weight(1f)
+                .padding(vertical = 8.dp),
+        )
         if (uiState.canWrite) {
             TextButton(onClick = onEditGroups) {
                 Icon(
@@ -678,51 +627,18 @@ private fun Checklist(
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         uiState.sections.forEach { section ->
-            SectionHeading(plan = plan, uiState = uiState, section = section)
+            Text(
+                text = sectionName(plan.organizer.compartments, section),
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .padding(top = 10.dp, bottom = 2.dp)
+                    .semantics { heading() },
+            )
             section.rows.forEach { row ->
-                ChecklistRow(
-                    plan = plan,
-                    row = row,
-                    checked = row.item in uiState.checked,
-                    canWrite = uiState.canWrite,
-                    onToggle = { onToggle(row.item) },
-                )
+                ChecklistRow(plan = plan, row = row)
             }
         }
-    }
-}
-
-/** A filling group's name and how much of it is done. */
-@Composable
-private fun SectionHeading(
-    plan: OrganizerFillPlan,
-    uiState: OrganizerFillUiState,
-    section: OrganizerFillSection,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 10.dp, bottom = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = sectionName(plan.organizer.compartments, section),
-            style = MaterialTheme.typography.titleSmall,
-            fontWeight = FontWeight.Bold,
-            modifier = Modifier
-                .weight(1f)
-                .semantics { heading() },
-        )
-        Text(
-            text = stringResource(
-                R.string.organizer_checklist_done,
-                uiState.doneCount(section),
-                section.rows.size,
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -730,9 +646,6 @@ private fun SectionHeading(
 private fun ChecklistRow(
     plan: OrganizerFillPlan,
     row: OrganizerFillRow,
-    checked: Boolean,
-    canWrite: Boolean,
-    onToggle: () -> Unit,
 ) {
     val medPlan = row.plan
     val medication = medPlan.medication
@@ -762,12 +675,6 @@ private fun ChecklistRow(
                         ?: medication.name,
                     style = MaterialTheme.typography.bodyLarge,
                     fontWeight = FontWeight.SemiBold,
-                    textDecoration = if (checked) TextDecoration.LineThrough else null,
-                    color = if (checked) {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    } else {
-                        MaterialTheme.colorScheme.onSurface
-                    },
                 )
                 Text(
                     text = checklistMeta(plan, row),
@@ -792,46 +699,6 @@ private fun ChecklistRow(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(top = 2.dp),
-            )
-            if (canWrite) {
-                ChecklistBox(checked = checked, onToggle = onToggle)
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChecklistBox(checked: Boolean, onToggle: () -> Unit) {
-    val shape = RoundedCornerShape(6.dp)
-    Box(
-        modifier = Modifier
-            .size(22.dp)
-            .clip(shape)
-            .background(
-                if (checked) MaterialTheme.colorScheme.primary else Color.Transparent,
-            )
-            .border(
-                width = 2.dp,
-                color = if (checked) {
-                    MaterialTheme.colorScheme.primary
-                } else {
-                    MaterialTheme.colorScheme.outline
-                },
-                shape = shape,
-            )
-            .toggleable(
-                value = checked,
-                role = Role.Checkbox,
-                onValueChange = { onToggle() },
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (checked) {
-            Icon(
-                imageVector = FcIcons.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onPrimary,
-                modifier = Modifier.size(16.dp),
             )
         }
     }
@@ -878,7 +745,7 @@ private fun KeptOutNote(medications: List<Medication>, modifier: Modifier = Modi
 @Composable
 private fun OrganizerFillBottomBar(
     uiState: OrganizerFillUiState,
-    onMarkFilled: () -> Unit,
+    onStart: () -> Unit,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surface,
@@ -892,25 +759,12 @@ private fun OrganizerFillBottomBar(
         ) {
             if (uiState.canWrite) {
                 Button(
-                    onClick = onMarkFilled,
-                    enabled = !uiState.markingFilled && uiState.plan != null,
+                    onClick = onStart,
+                    enabled = uiState.steps.isNotEmpty(),
                     modifier = Modifier.fillMaxWidth(),
                 ) {
-                    Icon(
-                        imageVector = FcIcons.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.labelLarge)),
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(text = stringResource(R.string.organizer_filled))
+                    Text(text = stringResource(R.string.organizer_fill_one_at_a_time))
                 }
-                Text(
-                    text = stringResource(R.string.organizer_filled_caption),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.padding(top = 6.dp),
-                )
             } else {
                 Text(
                     text = stringResource(R.string.patient_read_only),
@@ -1012,10 +866,9 @@ private fun CompartmentSheet(
 private fun OrganizerStepContent(
     uiState: OrganizerFillUiState,
     plan: OrganizerFillPlan,
-    step: OrganizerFillRow,
+    step: OrganizerMedicationPlan,
     viewModel: OrganizerFillViewModel,
 ) {
-    val stepPlan = step.plan
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -1024,37 +877,38 @@ private fun OrganizerStepContent(
                 .padding(horizontal = 16.dp),
         ) {
             Spacer(modifier = Modifier.height(6.dp))
-            StepProgress(total = uiState.stepTotal, current = uiState.stepIndex)
+            StepProgress(total = uiState.steps.size, current = uiState.stepIndex)
             Spacer(modifier = Modifier.height(12.dp))
-            uiState.stepSection?.let { section ->
-                val steps = section.rows.filter { it.plan.isFilled }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = sectionName(plan.organizer.compartments, section),
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.weight(1f),
-                    )
-                    Text(
-                        text = stringResource(
-                            R.string.organizer_step_in_group,
-                            steps.indexOf(step) + 1,
-                            steps.size,
-                        ),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+            val groupNames = mutableListOf<String>()
+            for (section in uiState.stepSections) {
+                groupNames += sectionName(plan.organizer.compartments, section)
             }
-            val medication = stepPlan.medication
-            val half = stepPlan.tabletsToSplit > 0 ||
-                stepPlan.filledDoses.any { hasFractionalPart(it.quantity) }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = groupNames.joinToString(stringResource(R.string.meds_list_comma)),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f),
+                )
+                Text(
+                    text = stringResource(
+                        R.string.organizer_step_position,
+                        uiState.stepIndex + 1,
+                        uiState.steps.size,
+                    ),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            val medication = step.medication
+            val half = step.tabletsToSplit > 0 ||
+                step.filledDoses.any { hasFractionalPart(it.quantity) }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -1072,12 +926,24 @@ private fun OrganizerStepContent(
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold,
                     )
-                    val description = pillDescription(medication.pillLook)
-                    if (description.isNotBlank()) {
+                    Text(
+                        text = stringResource(
+                            R.string.organizer_step_take_out,
+                            formatQuantity(step.totalQuantity),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    if (step.hasShortage) {
                         Text(
-                            text = description,
+                            text = stringResource(
+                                R.string.organizer_row_short,
+                                step.shortCount,
+                                shortDatesLabel(step),
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = FamilyCareTheme.colors.attentionAccent,
+                            fontWeight = FontWeight.SemiBold,
                         )
                     }
                 }
@@ -1092,24 +958,20 @@ private fun OrganizerStepContent(
                     modifier = Modifier.padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (stepPlan.tabletsToSplit > 0) {
+                    if (step.tabletsToSplit > 0) {
                         InstructionLine(
                             icon = FcIcons.ContentCut,
                             text = pluralStringResource(
                                 R.plurals.organizer_step_cut,
-                                stepPlan.tabletsToSplit,
-                                stepPlan.tabletsToSplit,
+                                step.tabletsToSplit,
+                                step.tabletsToSplit,
                             ),
                         )
                     }
-                    InstructionLine(
-                        icon = FcIcons.Inventory2,
-                        text = stepPutInstruction(plan, stepPlan),
-                    )
-                    if (step.usesSpareHalf) {
+                    step.placements.forEach { placement ->
                         InstructionLine(
-                            icon = FcIcons.ContentCut,
-                            text = stringResource(R.string.organizer_step_use_half),
+                            icon = FcIcons.Inventory2,
+                            text = stepPutInstruction(plan, placement),
                         )
                     }
                     if (step.leavesSpareHalf) {
@@ -1122,7 +984,6 @@ private fun OrganizerStepContent(
                 }
             }
             Spacer(modifier = Modifier.height(14.dp))
-            val targetCompartments = stepPlan.doses.map { it.compartmentIndex }.distinct()
             OrganizerGridFrame(
                 from = plan.from,
                 days = plan.organizer.days,
@@ -1130,8 +991,7 @@ private fun OrganizerStepContent(
                 modifier = Modifier.fillMaxWidth(),
             ) { date, compartmentIndex ->
                 OrganizerStepCellView(
-                    target = compartmentIndex in targetCompartments,
-                    doses = stepPlan.filledDoses.filter {
+                    doses = step.filledDoses.filter {
                         it.date == date && it.compartmentIndex == compartmentIndex
                     },
                     look = medication.pillLook,
@@ -1157,16 +1017,18 @@ private fun OrganizerStepContent(
                     Text(text = stringResource(R.string.back))
                 }
                 Button(
-                    onClick = viewModel::stepDone,
+                    onClick = viewModel::nextStep,
                     modifier = Modifier.weight(2f),
                 ) {
-                    Icon(
-                        imageVector = FcIcons.Check,
-                        contentDescription = null,
-                        modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.labelLarge)),
+                    Text(
+                        text = stringResource(
+                            if (uiState.stepIndex >= uiState.steps.lastIndex) {
+                                R.string.organizer_step_last
+                            } else {
+                                R.string.organizer_step_next
+                            },
+                        ),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(text = stringResource(R.string.organizer_step_done_next))
                 }
             }
         }
@@ -1224,10 +1086,11 @@ private fun StepProgress(total: Int, current: Int) {
 
 @Composable
 private fun OrganizerStepCellView(
-    target: Boolean,
     doses: List<OrganizerDose>,
     look: io.github.lgpy.familycare.core.domain.medication.PillLook?,
 ) {
+    // Only the days it is taken light up, so a skipped day stands out.
+    val target = doses.isNotEmpty()
     val shape = RoundedCornerShape(9.dp)
     Box(
         modifier = Modifier

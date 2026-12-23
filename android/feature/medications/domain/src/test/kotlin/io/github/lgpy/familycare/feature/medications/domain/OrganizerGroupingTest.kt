@@ -200,5 +200,58 @@ class OrganizerGroupingTest {
         assertTrue(evening.usesSpareHalf)
         assertEquals(0, BigDecimal("3.5").compareTo(morning.plan.totalQuantity))
         assertEquals(7, plan.medications.single().tabletsToSplit)
+        assertFalse(plan.medications.single().leavesSpareHalf)
+    }
+
+    @Test
+    fun `placements join equal doses, and split different quantities and days`() {
+        fun plan(vararg times: DoseTime, mask: Int? = null) = OrganizerPlanning.fillPlan(
+            organizer = PillOrganizer(
+                patientId = Fixtures.patientId,
+                days = 4,
+                compartments = listOf(5, 11, 17).map { OrganizerCompartment(LocalTime.of(it, 0)) },
+            ),
+            sources = listOf(
+                OrganizerSource(
+                    Fixtures.medication(id = met, name = "Metformina"),
+                    listOf(
+                        Regimen(
+                            id = RegimenId("reg"),
+                            medicationId = met,
+                            scheduleType = if (mask == null) ScheduleType.DAILY else ScheduleType.WEEKDAYS,
+                            weekdays = mask,
+                            startDate = LocalDate.of(2026, 12, 1),
+                            timeZone = Fixtures.zone,
+                            times = times.toList(),
+                        ),
+                    ),
+                ),
+            ),
+            from = from,
+            now = Instant.parse("2026-12-20T12:00:00Z"),
+        ).medications.single().placements.map { Triple(it.quantity.toPlainString(), it.compartments, it.dates) }
+
+        val days = (0L..3L).map(from::plusDays)
+        val morning = LocalTime.of(8, 0)
+        val evening = LocalTime.of(20, 0)
+        val half = BigDecimal("0.5")
+
+        assertEquals(
+            listOf(Triple("1", listOf(0, 2), days)),
+            plan(DoseTime(morning, BigDecimal.ONE), DoseTime(evening, BigDecimal.ONE)),
+        )
+        assertEquals(
+            listOf(Triple("1", listOf(0), days), Triple("0.5", listOf(2), days)),
+            plan(DoseTime(morning, BigDecimal.ONE), DoseTime(evening, half)),
+        )
+        // Two doses in one compartment add up.
+        assertEquals(
+            listOf(Triple("1.5", listOf(0), days)),
+            plan(DoseTime(morning, BigDecimal.ONE), DoseTime(LocalTime.of(9, 0), half)),
+        )
+        assertEquals(
+            listOf(Triple("1", listOf(0), listOf(days[0], days[2]))),
+            plan(DoseTime(morning, BigDecimal.ONE), mask = WeekdayMask.MONDAY or WeekdayMask.WEDNESDAY),
+        )
     }
 }

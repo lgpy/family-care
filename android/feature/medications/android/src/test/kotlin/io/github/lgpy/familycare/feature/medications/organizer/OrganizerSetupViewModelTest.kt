@@ -8,7 +8,6 @@ import io.github.lgpy.familycare.feature.medications.FakePatientRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.medication
@@ -256,7 +255,7 @@ class OrganizerSetupViewModelTest {
     }
 
     @Test
-    fun `saving keeps the last fill stamps of an existing organizer`() = runTest {
+    fun `saving keeps the names of an existing organizer`() = runTest {
         patients.setPatient(patient())
         val existing = OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId)
             .copy(
@@ -264,24 +263,15 @@ class OrganizerSetupViewModelTest {
                         index, compartment ->
                     if (index == 0) compartment.copy(label = "My breakfast") else compartment
                 },
-                filledFrom = LocalDate.of(2026, 12, 14),
-                filledThrough = LocalDate.of(2026, 12, 20),
-                filledAt = Instant.parse("2026-12-20T08:00:00Z"),
-                filledBy = "u1",
             )
         organizers.setOrganizer(testPatientId, existing)
         val viewModel = viewModel()
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded && it.hasExistingOrganizer }
             assertEquals("My breakfast", state.compartments[0].label)
-            assertEquals(LocalDate.of(2026, 12, 14), state.filledFrom)
             viewModel.save()
             awaitWhere { it.saved }
             val saved = organizers.saves.single()
-            assertEquals(LocalDate.of(2026, 12, 14), saved.filledFrom)
-            assertEquals(LocalDate.of(2026, 12, 20), saved.filledThrough)
-            assertEquals(existing.filledAt, saved.filledAt)
-            assertEquals("u1", saved.filledBy)
             assertEquals("My breakfast", saved.compartments[0].label)
             cancelAndIgnoreRemainingEvents()
         }

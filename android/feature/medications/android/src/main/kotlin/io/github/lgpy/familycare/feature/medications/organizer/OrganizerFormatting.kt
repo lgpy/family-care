@@ -13,6 +13,7 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillRow
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerPlacement
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
@@ -176,7 +177,7 @@ fun keptOutLine(medications: List<Medication>): String {
     return builder.toString()
 }
 
-/** Compartment names for [indices], first capitalised and the rest lowercase when joined. */
+/** Compartment names for [indices], joined as they are named. */
 @Composable
 private fun compartmentPhrase(
     plan: OrganizerFillPlan,
@@ -186,20 +187,7 @@ private fun compartmentPhrase(
     for (index in indices.distinct().sorted()) {
         names += compartmentName(plan.organizer.compartments, index)
     }
-    if (names.size <= 1) return names.firstOrNull().orEmpty()
-    val comma = stringResource(R.string.meds_list_comma)
-    val and = stringResource(R.string.organizer_and)
-    val builder = StringBuilder(names[0])
-    for (index in 1 until names.size) {
-        val name = names[index].replaceFirstChar { ch -> ch.lowercase() }
-        if (index == names.lastIndex) {
-            builder.append(and)
-        } else {
-            builder.append(comma)
-        }
-        builder.append(name)
-    }
-    return builder.toString()
+    return joinWithAnd(names)
 }
 
 /** All dates of the fill range, ascending. */
@@ -310,47 +298,31 @@ fun shortageBody(plan: OrganizerFillPlan, medPlan: OrganizerMedicationPlan): Str
     )
 }
 
-/** Step instruction "Put ½ in each Breakfast compartment, Mon to Sun." */
+/** Step instruction "Put ½ in each Breakfast and Dinner compartment, every day." */
 @Composable
-fun stepPutInstruction(plan: OrganizerFillPlan, medPlan: OrganizerMedicationPlan): String {
-    val qty = medPlan.filledDoses.firstOrNull()?.quantity ?: BigDecimal.ONE
-    val compartments = compartmentPhrase(plan, medPlan.doses.map { it.compartmentIndex })
-    val dates = stepDaysText(plan, medPlan)
-    return stringResource(
+fun stepPutInstruction(plan: OrganizerFillPlan, placement: OrganizerPlacement): String =
+    stringResource(
         R.string.organizer_step_put,
-        formatQuantity(qty),
-        compartments,
-        dates,
+        formatQuantity(placement.quantity),
+        compartmentPhrase(plan, placement.compartments),
+        stepDaysText(plan, placement.dates),
     )
-}
 
-/** "Mon to Sun" for a full week range, or the weekdays/dates the medicine takes. */
+/** "every day" for the whole range, or the weekdays or dates it is for. */
 @Composable
-private fun stepDaysText(plan: OrganizerFillPlan, medPlan: OrganizerMedicationPlan): String {
-    val doseDates = medPlan.doses.map { it.date }.distinct().sorted()
-    if (doseDates.isEmpty()) return ""
+private fun stepDaysText(plan: OrganizerFillPlan, dates: List<LocalDate>): String {
     val allDates = rangeDates(plan)
-    if (doseDates == allDates) {
-        val from = weekdayShortName(plan.from.dayOfWeek)
-        val through = weekdayShortName(plan.through.dayOfWeek)
-        return stringResource(R.string.organizer_days_range, from, through)
-    }
-    val weekdays = doseDates.map { it.dayOfWeek }.distinct()
-    val recurring = allDates.filter { it.dayOfWeek in weekdays } == doseDates
-    val comma = stringResource(R.string.meds_list_comma)
-    val builder = StringBuilder()
+    if (dates == allDates) return stringResource(R.string.organizer_meta_every_day)
+    val weekdays = dates.map { it.dayOfWeek }.distinct()
+    // Longer ranges repeat a weekday: name it once when every one of them counts.
+    val recurring = allDates.size > 7 && allDates.filter { it.dayOfWeek in weekdays } == dates
+    val names = mutableListOf<String>()
     if (recurring) {
-        for (weekday in weekdays.sorted()) {
-            if (builder.isNotEmpty()) builder.append(comma)
-            builder.append(weekdayShortName(weekday))
-        }
+        for (weekday in weekdays.sorted()) names += weekdayShortName(weekday)
     } else {
-        for (date in doseDates) {
-            if (builder.isNotEmpty()) builder.append(comma)
-            builder.append(formatOrganizerDate(date, "EEEd"))
-        }
+        for (date in dates) names += formatOrganizerDate(date, "EEEd")
     }
-    return builder.toString()
+    return stringResource(R.string.organizer_days_only, joinWithAnd(names))
 }
 
 /** The time sheet meta ("1 · before breakfast, 07:30") for one medicine in a cell. */

@@ -220,6 +220,11 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** people fill in their own order, for example the fasting medicines first and then the rest of the morning, even when both go in the same compartment at the same time. A built-in "fasting first" rule would fit one family; named groups fit any. Groups are kept apart from compartments because the box has a fixed number of spaces.
 - **Trade-off accepted:** items refer to a compartment by position, so changing how many compartments a day there are can leave items in an unexpected group until the groups are edited again. The dose's compartment is never affected. The server must have the migration before a phone saves groups.
 - **Amended 2026-12-23 — a group decides the compartment too:** a group may carry `"space"`: a compartment index, or `"time"`. With four spaces a day and fasting pills due at the breakfast time, going by time alone left the fasting space empty although the user had moved the pills to that group. `space` is optional and the server's check ignores it, so no migration was needed; the app reads one it does not understand as by time. App builds from before this ignore it and drop it when they save groups.
+
+### D39 — The pill organizer is only a guide: filling is not recorded
+- **Decision:** the app no longer marks the organizer filled. The "Organizer filled" button, the "Filled until" line and the tick boxes are gone, and the fill range starts tomorrow (or the week containing it) instead of after the last fill. This replaces the fill stamp of D35. The main action is the one-at-a-time walk, with one step per medicine.
+- **Why:** the user needs to know what goes where, not to keep a record. The day grid stays, because medicines that are not taken every day leave gaps a single day would hide.
+- **Trade-off accepted:** the app cannot say how long the box lasts. The `filled_*` columns stay in the database unused, because app versions from before this still write them.
 ---
 
 ## Open questions

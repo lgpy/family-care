@@ -20,7 +20,6 @@ import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.toUiError
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,10 +44,6 @@ data class OrganizerSetupUiState(
     val compartments: List<OrganizerCompartment> =
         OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
     val weekStart: DayOfWeek = DayOfWeek.MONDAY,
-    val filledFrom: LocalDate? = null,
-    val filledThrough: LocalDate? = null,
-    val filledAt: Instant? = null,
-    val filledBy: String? = null,
     val hasExistingOrganizer: Boolean = false,
     /** Dose times of the patient's current regimens that land in each compartment index. */
     val doseTimesByCompartment: Map<Int, List<LocalTime>> = emptyMap(),
@@ -65,9 +60,7 @@ data class OrganizerSetupUiState(
  * kept out of the organizer.
  *
  * Like the other medications view models, the repository is the writer: the
- * screen edits a local draft and Save writes it through [PillOrganizerRepository],
- * preserving the last fill stamp so renaming a compartment does not forget when
- * the organizer was last filled.
+ * screen edits a local draft and Save writes it through [PillOrganizerRepository].
  */
 class OrganizerSetupViewModel(
     private val patientId: String,
@@ -85,10 +78,6 @@ class OrganizerSetupViewModel(
         val compartments: List<OrganizerCompartment> =
             OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
         val weekStart: DayOfWeek = DayOfWeek.MONDAY,
-        val filledFrom: LocalDate? = null,
-        val filledThrough: LocalDate? = null,
-        val filledAt: Instant? = null,
-        val filledBy: String? = null,
         val hasExistingOrganizer: Boolean = false,
         val saving: Boolean = false,
         val saved: Boolean = false,
@@ -114,10 +103,6 @@ class OrganizerSetupViewModel(
                     daysInput = visible.daysInput,
                     compartments = visible.compartments,
                     weekStart = visible.weekStart,
-                    filledFrom = visible.filledFrom,
-                    filledThrough = visible.filledThrough,
-                    filledAt = visible.filledAt,
-                    filledBy = visible.filledBy,
                     hasExistingOrganizer = visible.hasExistingOrganizer,
                     saving = visible.saving,
                     saved = visible.saved,
@@ -143,10 +128,6 @@ class OrganizerSetupViewModel(
                     daysInput = organizer.days.toString(),
                     compartments = organizer.compartments,
                     weekStart = organizer.weekStart,
-                    filledFrom = organizer.filledFrom,
-                    filledThrough = organizer.filledThrough,
-                    filledAt = organizer.filledAt,
-                    filledBy = organizer.filledBy,
                     hasExistingOrganizer = true,
                 )
             } else {
@@ -155,10 +136,6 @@ class OrganizerSetupViewModel(
                     daysInput = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
                     compartments = OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
                     weekStart = DayOfWeek.MONDAY,
-                    filledFrom = null,
-                    filledThrough = null,
-                    filledAt = null,
-                    filledBy = null,
                     hasExistingOrganizer = false,
                 )
             }
@@ -185,10 +162,6 @@ class OrganizerSetupViewModel(
             daysInvalid = days == null,
             compartments = initial.compartments,
             weekStart = initial.weekStart,
-            filledFrom = initial.filledFrom,
-            filledThrough = initial.filledThrough,
-            filledAt = initial.filledAt,
-            filledBy = initial.filledBy,
             hasExistingOrganizer = initial.hasExistingOrganizer,
             doseTimesByCompartment = doseTimes,
             keptOut = keptOut,
@@ -290,10 +263,6 @@ class OrganizerSetupViewModel(
             days = state.days,
             compartments = state.compartments,
             weekStart = state.weekStart,
-            filledFrom = state.filledFrom,
-            filledThrough = state.filledThrough,
-            filledAt = state.filledAt,
-            filledBy = state.filledBy,
         )
         val validation = organizer.validate()
         if (!validation.isValid) {

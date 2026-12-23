@@ -1055,16 +1055,14 @@
     <string name="organizer_short_body">Needs %1$s, only %2$s in stock. %3$s stay without it until you buy more.</string>
     <string name="organizer_short_dates_compartments">%1$s %2$s</string>
     <string name="organizer_checklist_title">Take out of the boxes</string>
-    <string name="organizer_checklist_done">%1$d of %2$d done</string>
     <string name="organizer_row_short">%1$d short: %2$s</string>
     <string name="organizer_meta_every_day">every day</string>
     <string name="organizer_meta_weekday_only">%1$s only</string>
     <string name="organizer_meta_cut">cut %1$d, keep the spare half</string>
     <string name="organizer_meta_split">%1$s at %2$s · %3$s</string>
     <string name="organizer_meta_regular">%1$s · %2$s</string>
-    <string name="organizer_and"> and </string>
-    <string name="organizer_days_range">%1$s to %2$s</string>
-    <string name="organizer_one_at_a_time">One at a time</string>
+    <string name="organizer_and">" and "</string>
+    <string name="organizer_fill_one_at_a_time">Fill one at a time</string>
     <string name="organizer_step_count">Medicine %1$d of %2$d</string>
     <plurals name="organizer_step_cut">
         <item quantity="one">Cut %1$d tablet in half.</item>
@@ -1072,12 +1070,14 @@
     </plurals>
     <string name="organizer_step_put">Put %1$s in each %2$s compartment, %3$s.</string>
     <string name="organizer_step_keep_half">Keep the spare half for next week.</string>
-    <string name="organizer_step_done_next">Done, next medicine</string>
+    <string name="organizer_step_next">Next medicine</string>
+    <string name="organizer_step_last">Check the box</string>
+    <string name="organizer_step_position">%1$d of %2$d</string>
+    <string name="organizer_step_take_out">Take out %1$s</string>
+    <string name="organizer_days_only">only on %1$s</string>
     <string name="organizer_meta_cut_only">cut %1$d</string>
     <string name="organizer_meta_cut_use_spare">cut %1$d and use the spare half</string>
     <string name="organizer_meta_use_spare">use the spare half</string>
-    <string name="organizer_step_use_half">Use the spare half you already cut.</string>
-    <string name="organizer_step_in_group">%1$d of %2$d</string>
     <string name="organizer_groups_edit">Edit groups</string>
     <string name="organizer_groups_title">Filling groups</string>
     <string name="organizer_groups_intro">Name the groups as you like. Drag groups and medicines into the order you fill them. Everyone who cares for %1$s sees the same groups.</string>
@@ -1095,8 +1095,6 @@
     <string name="organizer_move">Move %1$s</string>
     <string name="organizer_move_up">Move up</string>
     <string name="organizer_move_down">Move down</string>
-    <string name="organizer_filled">Organizer filled</string>
-    <string name="organizer_filled_caption">Saves who filled it and when. Stock still goes down as each dose is given.</string>
     <plurals name="organizer_tablets">
         <item quantity="one">%1$s tablet</item>
         <item quantity="other">%1$s tablets</item>
@@ -1121,8 +1119,6 @@
     <string name="meds_by_time_weekly_chip">weekly</string>
     <string name="meds_by_time_every_n_days">every %1$d days</string>
     <string name="meds_by_time_card_title">Pill organizer</string>
-    <string name="meds_by_time_card_filled_until">Filled until %1$s</string>
-    <string name="meds_by_time_card_not_filled">Not filled yet</string>
     <string name="meds_by_time_card_set_up_hint">Set it up to fill it in a few taps</string>
     <string name="meds_by_time_card_fill_week">Fill week</string>
     <string name="meds_by_time_card_fill">Fill</string>

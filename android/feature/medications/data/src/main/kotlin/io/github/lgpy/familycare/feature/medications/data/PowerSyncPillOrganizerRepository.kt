@@ -11,8 +11,6 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
-import java.time.Instant
-import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -34,15 +32,11 @@ import kotlinx.coroutines.flow.map
  * create the row offline and converge. Every write checks the signed-in role
  * first ([canWrite]) and that the patient belongs to the current circle; a
  * viewer gets [MedsError.NotAllowed] and nothing is queued.
- *
- * @param now The clock used for `filled_at` of [markFilled]; injectable for
- *   tests.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PowerSyncPillOrganizerRepository(
     private val database: PowerSyncDatabase,
     private val authState: StateFlow<AuthState>,
-    private val now: () -> Instant = { Instant.now() },
 ) : PillOrganizerRepository {
 
     private val signedInUserId: Flow<String?> = authState
@@ -85,35 +79,6 @@ internal class PowerSyncPillOrganizerRepository(
             } else {
                 tx.execute(INSERT_PILL_ORGANIZER, pillOrganizerInsertParameters(organizer))
             }
-        }
-    }
-
-    override suspend fun markFilled(
-        patientId: PatientId,
-        from: LocalDate,
-        through: LocalDate,
-    ): MedsResult<Unit> {
-        if (through.isBefore(from)) {
-            return MedsResult.Failure(
-                MedsError.Invalid(setOf(MedicationField.ORGANIZER_FILL_RANGE)),
-            )
-        }
-
-        val userId = writableUserId() ?: return denied()
-        existingRowFailure(patientId, userId)?.let { return it }
-
-        val filledAt = now()
-        return writeInOneTransaction(Unit) { tx ->
-            tx.execute(
-                UPDATE_PILL_ORGANIZER_FILLED,
-                pillOrganizerFilledParameters(
-                    patientId = patientId.value,
-                    from = from,
-                    through = through,
-                    filledAt = filledAt,
-                    filledBy = userId,
-                ),
-            )
         }
     }
 

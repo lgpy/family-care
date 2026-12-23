@@ -71,12 +71,6 @@ class PatientMedicationsViewModelTest {
         override suspend fun save(organizer: PillOrganizer): MedsResult<Unit> =
             MedsResult.Success(Unit)
 
-        override suspend fun markFilled(
-            patientId: PatientId,
-            from: LocalDate,
-            through: LocalDate,
-        ): MedsResult<Unit> = MedsResult.Success(Unit)
-
         override suspend fun saveFillGroups(
             patientId: PatientId,
             groups: List<OrganizerFillGroup>,
@@ -502,7 +496,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.canWrite)
             assertTrue(card.showSetUpButton)
             assertFalse(card.showFillButton)
-            assertNull(card.filledThrough)
             assertFalse(state.hasOrganizer)
             cancelAndIgnoreRemainingEvents()
         }
@@ -513,10 +506,7 @@ class PatientMedicationsViewModelTest {
         patients.setPatient(patient())
         circles.roleFlow.value = MemberRole.VIEWER
         organizerAt(
-            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId).copy(
-                filledFrom = LocalDate.of(2026, 11, 16),
-                filledThrough = LocalDate.of(2026, 11, 22),
-            ),
+            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId),
         )
         val viewModel = viewModel()
         viewModel.uiState.test {
@@ -545,13 +535,10 @@ class PatientMedicationsViewModelTest {
     }
 
     @Test
-    fun `a filled week organizer shows its end date and Fill week`() = runTest {
+    fun `a week organizer shows its size and Fill week`() = runTest {
         patients.setPatient(patient())
         organizerAt(
-            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId).copy(
-                filledFrom = LocalDate.of(2026, 11, 16),
-                filledThrough = LocalDate.of(2026, 11, 22),
-            ),
+            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId),
         )
 
         viewModel().uiState.test {
@@ -563,13 +550,14 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.showFillButton)
             assertFalse(card.showSetUpButton)
             assertTrue(card.fillIsWeek)
-            assertEquals(LocalDate.of(2026, 11, 22), card.filledThrough)
+            assertEquals(7, card.fillDays)
+            assertEquals(4, card.compartmentsPerDay)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `an unfilled month organizer shows no fill date and Fill`() = runTest {
+    fun `a month organizer shows Fill`() = runTest {
         patients.setPatient(patient())
         organizerAt(OrganizerPreset.MONTH_31_DAYS.organizer(testPatientId))
 
@@ -579,7 +567,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.visible)
             assertTrue(card.setUp)
             assertTrue(card.showFillButton)
-            assertNull(card.filledThrough)
             assertFalse(card.fillIsWeek)
             cancelAndIgnoreRemainingEvents()
         }

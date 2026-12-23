@@ -20,7 +20,6 @@ import io.github.lgpy.familycare.feature.medications.domain.WeekdayMask
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -138,8 +137,8 @@ data class PatientMedicationGroup(
 data class OrganizerCardState(
     val visible: Boolean = false,
     val setUp: Boolean = false,
-    val filledThrough: LocalDate? = null,
     val fillDays: Int? = null,
+    val compartmentsPerDay: Int = 0,
     val canWrite: Boolean = false,
 ) {
 
@@ -302,8 +301,8 @@ internal fun organizerCardState(organizer: PillOrganizer?, canWrite: Boolean): O
     return OrganizerCardState(
         visible = canWrite || setUp,
         setUp = setUp,
-        filledThrough = organizer?.filledThrough,
         fillDays = organizer?.days,
+        compartmentsPerDay = organizer?.compartments?.size ?: 0,
         canWrite = canWrite,
     )
 }

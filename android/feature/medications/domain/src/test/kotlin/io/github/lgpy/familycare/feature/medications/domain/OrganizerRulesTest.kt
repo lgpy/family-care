@@ -21,8 +21,6 @@ class OrganizerRulesTest {
         starts: List<String> = listOf("05:00", "11:00", "16:00", "21:00"),
         labels: List<String?> = starts.map { null },
         weekStart: DayOfWeek = DayOfWeek.MONDAY,
-        filledFrom: LocalDate? = null,
-        filledThrough: LocalDate? = null,
     ): PillOrganizer = PillOrganizer(
         patientId = Fixtures.patientId,
         days = days,
@@ -30,8 +28,6 @@ class OrganizerRulesTest {
             OrganizerCompartment(LocalTime.parse(start), labels[index])
         },
         weekStart = weekStart,
-        filledFrom = filledFrom,
-        filledThrough = filledThrough,
     )
 
     // --- Presets -------------------------------------------------------------
@@ -84,10 +80,6 @@ class OrganizerRulesTest {
             assertEquals(preset.compartmentsPerDay, organizer.compartments.size)
             assertEquals(preset.defaultStarts, organizer.compartments.map { it.starts })
             assertTrue(organizer.compartments.all { it.label == null })
-            assertNull(organizer.filledFrom)
-            assertNull(organizer.filledThrough)
-            assertNull(organizer.filledAt)
-            assertNull(organizer.filledBy)
             assertEquals(preset.days == 7, preset.isWeek)
         }
     }
@@ -162,30 +154,6 @@ class OrganizerRulesTest {
         assertEquals(
             setOf(MedicationField.ORGANIZER_COMPARTMENT_LABEL),
             organizer(starts = listOf("05:00"), labels = listOf("a".repeat(41))).validate().errors,
-        )
-    }
-
-    @Test
-    fun `fill bounds are both null or both set with through not before from`() {
-        val day = LocalDate.of(2026, 12, 21)
-        assertTrue(organizer().validate().isValid)
-        assertTrue(
-            organizer(filledFrom = day, filledThrough = day).validate().isValid,
-        )
-        assertTrue(
-            organizer(filledFrom = day, filledThrough = day.plusDays(6)).validate().isValid,
-        )
-        assertEquals(
-            setOf(MedicationField.ORGANIZER_FILL_RANGE),
-            organizer(filledFrom = day, filledThrough = null).validate().errors,
-        )
-        assertEquals(
-            setOf(MedicationField.ORGANIZER_FILL_RANGE),
-            organizer(filledFrom = null, filledThrough = day).validate().errors,
-        )
-        assertEquals(
-            setOf(MedicationField.ORGANIZER_FILL_RANGE),
-            organizer(filledFrom = day, filledThrough = day.minusDays(1)).validate().errors,
         )
     }
 
@@ -266,27 +234,6 @@ class OrganizerRulesTest {
     }
 
     @Test
-    fun `a week organizer that is already filled offers the next week`() {
-        val today = LocalDate.of(2026, 12, 21) // Monday, the week filled the day before
-
-        assertEquals(
-            LocalDate.of(2026, 12, 28),
-            OrganizerRules.defaultFillFrom(
-                organizer(days = 7, filledThrough = LocalDate.of(2026, 12, 27)),
-                today,
-            ),
-        )
-        // A stale fill does not push the start forward.
-        assertEquals(
-            LocalDate.of(2026, 12, 21),
-            OrganizerRules.defaultFillFrom(
-                organizer(days = 7, filledThrough = LocalDate.of(2026, 12, 13)),
-                LocalDate.of(2026, 12, 20),
-            ),
-        )
-    }
-
-    @Test
     fun `a week organizer follows its own week start`() {
         val sundayStart = organizer(days = 7, weekStart = DayOfWeek.SUNDAY)
         val today = LocalDate.of(2026, 12, 19) // Saturday
@@ -298,34 +245,10 @@ class OrganizerRulesTest {
     }
 
     @Test
-    fun `a non-week organizer uses filledThrough plus one or tomorrow`() {
-        val today = LocalDate.of(2026, 12, 20)
-        val tomorrow = LocalDate.of(2026, 12, 21)
-
+    fun `a non-week organizer starts tomorrow`() {
         assertEquals(
-            tomorrow,
-            OrganizerRules.defaultFillFrom(organizer(days = 31), today),
-        )
-        assertEquals(
-            tomorrow,
-            OrganizerRules.defaultFillFrom(
-                organizer(days = 31, filledThrough = today),
-                today,
-            ),
-        )
-        assertEquals(
-            LocalDate.of(2026, 12, 26),
-            OrganizerRules.defaultFillFrom(
-                organizer(days = 31, filledThrough = LocalDate.of(2026, 12, 25)),
-                today,
-            ),
-        )
-        assertEquals(
-            tomorrow,
-            OrganizerRules.defaultFillFrom(
-                organizer(days = 31, filledThrough = LocalDate.of(2026, 12, 19)),
-                today,
-            ),
+            LocalDate.of(2026, 12, 21),
+            OrganizerRules.defaultFillFrom(organizer(days = 4), LocalDate.of(2026, 12, 20)),
         )
     }
 

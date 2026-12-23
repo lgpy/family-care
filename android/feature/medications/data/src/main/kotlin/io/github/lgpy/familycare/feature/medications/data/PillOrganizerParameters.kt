@@ -25,23 +25,4 @@ private fun pillOrganizerValues(organizer: PillOrganizer): List<Any?> = listOf(
     organizer.days,
     formatCompartments(organizer.compartments),
     organizer.weekStart.value,
-    organizer.filledFrom?.let(::formatDate),
-    organizer.filledThrough?.let(::formatDate),
-    organizer.filledAt?.toString(),
-    organizer.filledBy,
-)
-
-/** Parameters of [UPDATE_PILL_ORGANIZER_FILLED], in column order. */
-internal fun pillOrganizerFilledParameters(
-    patientId: String,
-    from: java.time.LocalDate,
-    through: java.time.LocalDate,
-    filledAt: java.time.Instant,
-    filledBy: String,
-): List<Any?> = listOf(
-    formatDate(from),
-    formatDate(through),
-    filledAt.toString(),
-    filledBy,
-    patientId,
 )
