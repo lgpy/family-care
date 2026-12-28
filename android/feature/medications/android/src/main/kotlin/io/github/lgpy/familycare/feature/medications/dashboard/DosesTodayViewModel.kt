@@ -14,6 +14,7 @@ import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
+import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.uiError
@@ -95,6 +96,9 @@ data class DoseGroupUi(
  * The "Doses today" card: every active medication's slot for today, grouped per
  * patient and time, with the state the domain derived and a one-tap "Give ✓".
  *
+ * Medicines only someone else looks after are left out, like everywhere else on
+ * Today; the patient's page still has them.
+ *
  * Group confirmation is a UI convenience: [DoseLogRepository.confirm] still
  * writes one entry per medication. A group that already has an effective
  * confirmation is not given again in one tap; the card asks first
@@ -137,7 +141,7 @@ class DosesTodayViewModel(
             loaded = true,
             canWrite = role.canWrite,
             hasPatients = patients.isNotEmpty(),
-            groups = groups.map { group ->
+            groups = groups.mapNotNull { it.without(routed.onlySomeoneElses) }.map { group ->
                 group.toUi(
                     patientName = patientNames[group.patientId].orEmpty(),
                     memberNames = memberNames,
@@ -145,10 +149,6 @@ class DosesTodayViewModel(
                     pillLooks = pillLooks,
                 )
             },
-            toConfirmAbove = groups
-                .filter { it.hasOpenDoseOutside(routed.onlySomeoneElses) }
-                .map { it.patientId to it.scheduledLocal }
-                .toSet(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -210,17 +210,19 @@ data class DosesTodayUiState(
     /** A group whose doses were already confirmed; the dialog is showing. */
     val warning: DoseGroupUi? = null,
     val error: MedsUiError? = null,
-    /** Groups the attention card lists while they are late; see [railGroups]. */
-    val toConfirmAbove: Set<Pair<PatientId, LocalDateTime>> = emptySet(),
 ) {
 
     /** The groups the rail draws: the attention card above already has the late ones. */
     val railGroups: List<DoseGroupUi>
-        get() = groups.filterNot { group ->
-            (group.state == DoseGroupState.OVERDUE || group.state == DoseGroupState.MISSED) &&
-                (group.patientId to group.scheduledLocal) in toConfirmAbove
-        }
+        get() = groups.filterNot { it.state == DoseGroupState.OVERDUE || it.state == DoseGroupState.MISSED }
 }
+
+/** The group without the medicines in [others], or null when nothing is left. */
+private fun TodayDoseGroup.without(others: Set<MedicationId>): TodayDoseGroup? =
+    TodayDoseGroup(
+        group = group.copy(slots = slots.filterNot { it.medicationId in others }),
+        statuses = statuses.filterNot { it.slot.medicationId in others },
+    ).takeIf { it.slots.isNotEmpty() }
 
 /** Translates one domain group into what the card draws. */
 internal fun TodayDoseGroup.toUi(

@@ -211,17 +211,42 @@ class DosesTodayViewModelTest {
     }
 
     @Test
-    fun `a late group of medicines only someone else looks after stays on the rail`() = runTest {
+    fun `medicines only someone else looks after are left out`() = runTest {
         patients.patientsFlow.value = listOf(
             patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
         )
         doses.todayFlow.value = listOf(
             todayGroup(listOf(firstSlot), listOf(status(firstSlot, DoseState.OVERDUE))),
+            todayGroup(listOf(slot(firstRegimen, scheduled.plusHours(5)))),
         )
 
         viewModel().uiState.test {
-            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
-            assertEquals(1, state.railGroups.size)
+            assertEquals(emptyList<DoseGroupUi>(), awaitWhere { it.loaded }.groups)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a shared time shows and gives only the medicines I look after`() = runTest {
+        patients.patientsFlow.value = listOf(
+            patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+        )
+        meds.activeFlow.value = listOf(
+            withRegimens(medication(id = "med-1", name = "Metformin"), listOf(firstRegimen)),
+            withRegimens(
+                medication(id = "med-2", name = "Amlodipine")
+                    .copy(reminderPolicy = ReminderPolicy.ALL_CAREGIVERS),
+                listOf(secondRegimen),
+            ),
+        )
+        doses.todayFlow.value = listOf(todayGroup(listOf(firstSlot, secondSlot)))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            assertEquals(1, awaitWhere { it.groups.isNotEmpty() }.groups.single().doseCount)
+            viewModel.give(testPatientId, scheduled)
+
+            assertEquals(listOf(secondSlot), doses.confirmations.single().group.slots)
             cancelAndIgnoreRemainingEvents()
         }
     }
