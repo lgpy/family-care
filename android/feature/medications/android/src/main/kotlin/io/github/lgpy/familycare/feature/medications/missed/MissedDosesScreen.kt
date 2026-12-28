@@ -4,19 +4,28 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -43,7 +52,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * newest first, each with the dose groups nobody confirmed on a time rail.
  *
  * Each open card has "It was given" (opens the dose-slot screen, which records
- * it at the scheduled time) and "Not given" (records it skipped at once). A
+ * it at the scheduled time) and "Not given" (records it skipped at once).
+ * "Clear all" empties the list without saying either (D40). A
  * read-only member sees the same cards without buttons.
  */
 @Composable
@@ -55,6 +65,7 @@ fun MissedDosesScreen(
     val viewModel = koinViewModel<MissedDosesViewModel>()
     val uiState by viewModel.uiState.collectAsState()
     val today = LocalDate.now()
+    var confirmClear by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -109,6 +120,17 @@ fun MissedDosesScreen(
                             color = MaterialTheme.colorScheme.error,
                         )
                     }
+                    if (uiState.canWrite && uiState.clearable.isNotEmpty()) {
+                        OutlinedButton(
+                            onClick = { confirmClear = true },
+                            enabled = !uiState.saving,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp),
+                        ) {
+                            Text(text = stringResource(R.string.meds_missed_clear_all, uiState.clearable.size))
+                        }
+                    }
                     uiState.days.forEach { day ->
                         Text(
                             text = dayLabel(day.date, today),
@@ -127,6 +149,43 @@ fun MissedDosesScreen(
             }
         }
     }
+
+    if (confirmClear) {
+        ClearAllDialog(
+            count = uiState.clearable.size,
+            onDismiss = { confirmClear = false },
+            onConfirm = {
+                confirmClear = false
+                viewModel.clearAll()
+            },
+        )
+    }
+}
+
+@Composable
+private fun ClearAllDialog(count: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = pluralStringResource(R.plurals.meds_missed_clear_title, count, count)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text = stringResource(R.string.meds_missed_clear_everyone))
+                Text(
+                    text = stringResource(R.string.meds_missed_clear_stock),
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(text = stringResource(R.string.meds_missed_clear_history))
+            }
+        },
+        confirmButton = {
+            Button(onClick = onConfirm) {
+                Text(text = stringResource(R.string.meds_missed_clear_all, count))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(text = stringResource(R.string.cancel)) }
+        },
+    )
 }
 
 /** "Yesterday", else "Thursday, 19 November" (capitalised in every language). */

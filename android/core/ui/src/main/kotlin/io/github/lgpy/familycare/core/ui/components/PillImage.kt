@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -91,6 +92,9 @@ private val PillHighlight = Color.White.copy(alpha = 0.55f)
 /** The dark shade of the drop mark on the bottle, and of a capsule with no second colour. */
 private val PillShade = Color.Black.copy(alpha = 0.25f)
 private val PillCapNeutral = Color(0xFF555555)
+
+/** The medicated middle of a patch, over its fill. */
+private val PatchPad = Color.Black.copy(alpha = 0.13f)
 
 /** The drawing box the mockup scales its stroke widths against. */
 private const val DrawingBoxDp = 40f
@@ -266,6 +270,8 @@ private fun pillShapeName(shape: PillShape): Int = when (shape) {
     PillShape.TRIANGLE -> R.string.pill_shape_triangle
     PillShape.PENTAGON -> R.string.pill_shape_pentagon
     PillShape.DROPS -> R.string.pill_shape_drops
+    PillShape.PATCH_SQUARE -> R.string.pill_shape_patch_square
+    PillShape.PATCH_ROUND -> R.string.pill_shape_patch_round
 }
 
 /**
@@ -524,6 +530,60 @@ fun DrawScope.drawPill(
             }
         }
 
+        PillShape.PATCH_SQUARE -> {
+            val half = box * 0.35f * k
+            val pad = box * 0.175f * k
+            val r = box * 0.175f * k
+            val topLeft = Offset(cx - half, cy - half)
+            val whole = Size(half * 2f, half * 2f)
+            drawRoundRect(fill, topLeft, whole, CornerRadius(r))
+            drawRoundRect(PillOutline, topLeft, whole, CornerRadius(r), style = outline)
+            drawRoundRect(PatchPad, Offset(cx - pad, cy - pad), Size(pad * 2f, pad * 2f), CornerRadius(r * 0.43f))
+            drawRoundRect(
+                PillOutline,
+                Offset(cx - pad, cy - pad),
+                Size(pad * 2f, pad * 2f),
+                CornerRadius(r * 0.43f),
+                style = outline,
+            )
+            // The peeled corner, bottom right.
+            val peel = Path().apply {
+                moveTo(cx + half, cy + half - r * 1.28f)
+                lineTo(cx + half, cy + half - r)
+                arcTo(
+                    Rect(cx + half - r * 2f, cy + half - r * 2f, cx + half, cy + half),
+                    startAngleDegrees = 0f,
+                    sweepAngleDegrees = 90f,
+                    forceMoveTo = false,
+                )
+                lineTo(cx + half - r * 1.28f, cy + half)
+                close()
+            }
+            drawPath(peel, PillHighlight)
+            drawPath(peel, PillOutline, style = outline)
+        }
+
+        PillShape.PATCH_ROUND -> {
+            val r = box * 0.3625f * k
+            val pad = box * 0.1875f * k
+            drawCircle(fill, r, centre)
+            drawCircle(PillOutline, r, centre, style = outline)
+            drawCircle(PatchPad, pad, centre)
+            drawCircle(PillOutline, pad, centre, style = outline)
+            // The peeled edge, bottom right.
+            val peel = Path().apply {
+                arcTo(
+                    Rect(cx - r, cy - r, cx + r, cy + r),
+                    startAngleDegrees = 12f,
+                    sweepAngleDegrees = 66f,
+                    forceMoveTo = true,
+                )
+                close()
+            }
+            drawPath(peel, PillHighlight)
+            drawPath(peel, PillOutline, style = outline)
+        }
+
         PillShape.DROPS -> {
             val bodyWidth = box * 0.34f
             val bodyHeight = box * 0.42f
@@ -639,6 +699,8 @@ private fun PillImagePreview() {
                         PreviewLookDiamond,
                         PreviewLookTriangle,
                         PreviewLookDrops,
+                        PillLook(shape = PillShape.PATCH_SQUARE, color = PillColor.CREAM),
+                        PillLook(shape = PillShape.PATCH_ROUND, color = PillColor.CREAM),
                     ).forEach { PillImage(look = it) }
                 }
 

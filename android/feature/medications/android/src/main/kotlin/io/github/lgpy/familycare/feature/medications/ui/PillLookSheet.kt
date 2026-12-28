@@ -203,7 +203,7 @@ fun PillLookSheet(
                 Switch(
                     checked = draft.score,
                     onCheckedChange = { draft = draft.copy(score = it) },
-                    enabled = draft.shape != PillShape.CAPSULE && draft.shape != PillShape.DROPS,
+                    enabled = draft.shape.canBeScored,
                 )
             }
 
@@ -239,8 +239,11 @@ fun PillLookSheet(
 private fun PillLook.withShape(shape: PillShape): PillLook = copy(
     shape = shape,
     color2 = if (shape == PillShape.CAPSULE) color2 ?: PillColor.WHITE else null,
-    score = if (shape == PillShape.CAPSULE || shape == PillShape.DROPS) false else score,
+    score = shape.canBeScored && score,
 )
+
+private val PillShape.canBeScored: Boolean
+    get() = this != PillShape.CAPSULE && this != PillShape.DROPS && !isPatch
 
 @Composable
 private fun ShapeTile(shape: PillShape, selected: Boolean, onClick: () -> Unit) {

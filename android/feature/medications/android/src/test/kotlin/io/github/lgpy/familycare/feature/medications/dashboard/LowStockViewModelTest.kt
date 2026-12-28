@@ -1,9 +1,14 @@
 package io.github.lgpy.familycare.feature.medications.dashboard
 
 import app.cash.turbine.test
+import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
+import io.github.lgpy.familycare.feature.medications.FakeCareCircleRepository
+import io.github.lgpy.familycare.feature.medications.FakeMedicationRepository
+import io.github.lgpy.familycare.feature.medications.FakePatientRepository
 import io.github.lgpy.familycare.feature.medications.FakeStockRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
 import io.github.lgpy.familycare.feature.medications.medication
+import io.github.lgpy.familycare.feature.medications.patient
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.stockOverview
 import io.github.lgpy.familycare.feature.medications.stockSummary
@@ -30,6 +35,8 @@ import org.junit.Test
 class LowStockViewModelTest {
 
     private lateinit var stock: FakeStockRepository
+    private val meds = FakeMedicationRepository()
+    private val patients = FakePatientRepository()
 
     @Before
     fun setUp() {
@@ -42,7 +49,7 @@ class LowStockViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = LowStockViewModel(stockRepository = stock)
+    private fun viewModel() = LowStockViewModel(stock, meds, patients, FakeCareCircleRepository())
 
     /** One overview; [low] defaults to the threshold rule's result. */
     private fun overview(
@@ -70,6 +77,21 @@ class LowStockViewModelTest {
             val state = awaitWhere { it.loaded }
             assertFalse(state.isVisible)
             assertEquals(emptyList<LowStockLine>(), state.lines)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `is hidden when only someone else looks after the medicine`() = runTest {
+        patients.patientsFlow.value = listOf(
+            patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+        )
+        val low = overview("med-1", "Metformin", daysRemaining = 2, low = true)
+        meds.activeFlow.value = listOf(low.item)
+        stock.overviewsFlow.value = listOf(low)
+
+        viewModel().uiState.test {
+            assertFalse(awaitWhere { it.loaded }.isVisible)
             cancelAndIgnoreRemainingEvents()
         }
     }

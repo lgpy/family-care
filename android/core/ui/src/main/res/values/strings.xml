@@ -320,10 +320,10 @@
         <item quantity="one">%1$d dose</item>
         <item quantity="other">%1$d doses</item>
     </plurals>
-    <!-- The dose slot's pill row: how many pills it draws. -->
+    <!-- The dose slot's pill row: one picture per medicine, whatever the amount of each. -->
     <plurals name="meds_slot_pills">
-        <item quantity="one">%1$d pill</item>
-        <item quantity="other">%1$d pills</item>
+        <item quantity="one">%1$d medicine</item>
+        <item quantity="other">%1$d medicines</item>
     </plurals>
     <!-- Phase 2: the time rail's next-group countdown and a confirmed slot's line. -->
     <string name="meds_countdown_now">now</string>
@@ -360,11 +360,6 @@
         <item quantity="other">Give all %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s’s %2$s not confirmed</string>
-    <string name="meds_attention_group_title_yesterday">%1$s’s %2$s yesterday not confirmed</string>
-    <plurals name="meds_attention_medicines">
-        <item quantity="one">%1$d medicine</item>
-        <item quantity="other">%1$d medicines</item>
-    </plurals>
     <string name="meds_attention_low_stock_title">%1$s running low</string>
     <plurals name="meds_attention_low_stock">
         <item quantity="one">%1$s, %2$d day left</item>
@@ -643,7 +638,6 @@
     <string name="meds_stock_count">Recount stock</string>
     <string name="meds_stock_discard">Discard</string>
     <string name="meds_stock_refill_title">Record refill</string>
-    <string name="meds_stock_refill_body">Add the stock that came in, for example a new box.</string>
     <string name="meds_stock_recount_title">Recount</string>
     <string name="meds_stock_discard_title">Discard stock</string>
     <string name="meds_stock_discard_body">Remove stock that can no longer be used. It stays in the history.</string>
@@ -673,7 +667,6 @@
     <string name="shopping_prescription_missing">Prescription missing</string>
     <string name="shopping_prescription_expired">Prescription expired on %1$s</string>
     <string name="shopping_bought">Bought</string>
-    <string name="shopping_buy_title">How many %1$s did you buy?</string>
     <string name="shopping_got_prescription">Got a new prescription</string>
     <string name="shopping_prescription_title">New prescription</string>
     <string name="shopping_prescription_body">Set the date the new prescription is valid until.</string>
@@ -999,7 +992,7 @@
         <item quantity="one">%1$d missed dose</item>
         <item quantity="other">%1$d missed doses</item>
     </plurals>
-    <string name="meds_attention_missed_body">In the last %1$d days · %2$s</string>
+    <string name="meds_attention_missed_body">Last %1$d days</string>
     <string name="meds_slot_title_day">%1$s · %2$s</string>
     <string name="meds_give_chip_given_at">Given at %1$s</string>
     <string name="meds_give_time_title">When was it given?</string>
@@ -1110,7 +1103,6 @@
         <item quantity="other">%1$d medicines</item>
     </plurals>
     <string name="meds_by_time_no_schedule">No schedule</string>
-    <string name="meds_by_time_also_at">also at %1$s</string>
     <string name="meds_by_time_not_in_organizer">not in the organizer</string>
     <plurals name="meds_by_time_days_chip">
         <item quantity="one">%1$d day</item>
@@ -1207,4 +1199,38 @@
     <string name="sign_in_error_rate_limited">Too many attempts. Wait a little and try again.</string>
     <string name="sign_in_error_signup_disabled">This server does not accept new accounts.</string>
     <string name="sign_in_error_provider_disabled">This server does not have email sign-in turned on.</string>
+
+    <!-- Home, restocking and cleared doses (D40) -->
+    <plurals name="meds_attention_to_confirm">
+        <item quantity="one">%1$d dose to confirm</item>
+        <item quantity="other">%1$d doses to confirm</item>
+    </plurals>
+    <string name="meds_attention_yesterday_time">yesterday %1$s</string>
+    <string name="meds_open_doses_title">Doses to confirm</string>
+    <string name="meds_open_doses_empty">Everything is confirmed.</string>
+    <string name="meds_refill_now">Now %1$s</string>
+    <string name="meds_refill_after">After %1$s</string>
+    <string name="meds_refill_not_counted">Not counted yet</string>
+    <string name="meds_refill_add">Add %1$s %2$s</string>
+    <string name="meds_key_plus">Plus</string>
+    <string name="meds_key_minus">Minus</string>
+    <string name="meds_key_times">Times</string>
+    <string name="meds_key_divide">Divided by</string>
+    <string name="meds_key_decimal">Decimal point</string>
+    <string name="meds_key_delete">Delete</string>
+    <string name="meds_daily_total">%1$s a day</string>
+    <string name="meds_daily_total_detail">%1$s, %2$d times a day</string>
+    <string name="meds_each_time_at">at %1$s</string>
+    <string name="meds_missed_clear_all">Clear all %1$d</string>
+    <plurals name="meds_missed_clear_title">
+        <item quantity="one">Clear %1$d missed dose?</item>
+        <item quantity="other">Clear %1$d missed doses?</item>
+    </plurals>
+    <string name="meds_missed_clear_everyone">They leave this list for everyone.</string>
+    <string name="meds_missed_clear_stock">Stock does not change.</string>
+    <string name="meds_missed_clear_history">History will say “not recorded”, not “given” or “skipped”.</string>
+    <string name="meds_skip_not_recorded">Not recorded</string>
+    <string name="meds_log_not_recorded">not recorded</string>
+    <string name="pill_shape_patch_square">square patch</string>
+    <string name="pill_shape_patch_round">round patch</string>
 </resources>

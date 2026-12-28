@@ -56,7 +56,18 @@ class PillLookTest {
     @Test
     fun `every documented shape and colour token parses`() {
         assertEquals(
-            listOf("round", "oval", "oblong", "capsule", "diamond", "triangle", "pentagon", "drops"),
+            listOf(
+                "round",
+                "oval",
+                "oblong",
+                "capsule",
+                "diamond",
+                "triangle",
+                "pentagon",
+                "drops",
+                "patch_square",
+                "patch_round",
+            ),
             PillShape.entries.map { it.serverValue },
         )
         assertEquals(

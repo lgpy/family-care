@@ -46,7 +46,12 @@ enum class PillShape(val serverValue: String) {
     TRIANGLE("triangle"),
     PENTAGON("pentagon"),
     DROPS("drops"),
+    PATCH_SQUARE("patch_square"),
+    PATCH_ROUND("patch_round"),
     ;
+
+    /** A skin patch: it has no score line and no second colour. */
+    val isPatch: Boolean get() = this == PATCH_SQUARE || this == PATCH_ROUND
 
     companion object {
         /** The shape with this database value, or null when it is not one we know. */

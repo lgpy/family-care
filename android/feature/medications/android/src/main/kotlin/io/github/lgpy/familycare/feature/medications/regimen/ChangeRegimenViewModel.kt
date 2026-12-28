@@ -65,6 +65,7 @@ class ChangeRegimenViewModel(
                     notFound = loaded == null || regimen == null,
                     canWrite = role.canWrite,
                     medicationName = loaded?.medication?.name,
+                    stockUnit = loaded?.medication?.stockUnit.orEmpty(),
                     current = regimen,
                     schedule = ScheduleFormState.of(regimen),
                 )
@@ -177,6 +178,8 @@ data class ChangeRegimenUiState(
     val notFound: Boolean = false,
     val canWrite: Boolean = false,
     val medicationName: String? = null,
+    /** The stored unit token, so amounts are never bare numbers. */
+    val stockUnit: String = "",
     val current: Regimen? = null,
     val effectiveFrom: String = "",
     val schedule: ScheduleFormState = ScheduleFormState(),

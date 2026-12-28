@@ -2,9 +2,11 @@ package io.github.lgpy.familycare.feature.medications.missed
 
 import app.cash.turbine.test
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
+import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.feature.medications.FakeCareCircleRepository
 import io.github.lgpy.familycare.feature.medications.FakeDoseLogRepository
 import io.github.lgpy.familycare.feature.medications.FakeMedicationRepository
+import io.github.lgpy.familycare.feature.medications.FakePatientRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
 import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
@@ -12,6 +14,7 @@ import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.entry
 import io.github.lgpy.familycare.feature.medications.medication
+import io.github.lgpy.familycare.feature.medications.patient
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.slot
 import io.github.lgpy.familycare.feature.medications.status
@@ -40,6 +43,7 @@ class MissedDosesViewModelTest {
     private lateinit var doses: FakeDoseLogRepository
     private lateinit var meds: FakeMedicationRepository
     private lateinit var circles: FakeCareCircleRepository
+    private val patients = FakePatientRepository()
 
     private val yesterday: LocalDateTime = LocalDateTime.of(2026, 11, 21, 22, 0)
     private val twoDaysAgo: LocalDateTime = LocalDateTime.of(2026, 11, 20, 13, 0)
@@ -63,7 +67,7 @@ class MissedDosesViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = MissedDosesViewModel(doses, meds, circles)
+    private fun viewModel() = MissedDosesViewModel(doses, meds, circles, patients)
 
     private fun group(at: LocalDateTime, vararg states: DoseState): Pair<List<DoseSlot>, List<DoseState>> {
         val slots = listOf(slot(firstRegimen, at), slot(secondRegimen, at)).take(states.size)
@@ -103,6 +107,19 @@ class MissedDosesViewModelTest {
             assertEquals(1, state.days[1].groups.size)
             assertEquals(twoDaysAgo.plusHours(7), state.days[1].groups.single().dose.scheduledLocal)
             assertTrue(state.days.flatMap { it.groups }.all { it.open })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `medicines only someone else looks after are not listed`() = runTest {
+        patients.patientsFlow.value = listOf(
+            patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+        )
+        recent(group(yesterday, DoseState.MISSED, DoseState.MISSED))
+
+        viewModel().uiState.test {
+            assertTrue(awaitWhere { it.loaded }.days.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -150,6 +167,64 @@ class MissedDosesViewModelTest {
             awaitWhere { it.loaded && it.days.isNotEmpty() }
             recent(group(yesterday, DoseState.TAKEN))
             awaitWhere { it.days.isEmpty() }
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `clear all clears only the missed doses of the list, and never as given or skipped`() = runTest {
+        recent(
+            group(yesterday, DoseState.MISSED, DoseState.MISSED),
+            group(twoDaysAgo, DoseState.TAKEN, DoseState.MISSED),
+        )
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            val state = awaitWhere { it.loaded && it.days.isNotEmpty() }
+            assertEquals(3, state.clearable.size)
+            viewModel.clearAll()
+
+            assertEquals(
+                listOf(slot(firstRegimen, yesterday), slot(secondRegimen, yesterday), slot(secondRegimen, twoDaysAgo)),
+                doses.cleared.single(),
+            )
+            assertTrue(doses.confirmations.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `clear all leaves medicines only someone else looks after`() = runTest {
+        meds.activeFlow.value = listOf(
+            withRegimens(medication(id = "med-1", name = "Metformin"), listOf(firstRegimen)),
+            withRegimens(
+                medication(id = "med-2", name = "Amlodipine")
+                    .copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+                listOf(secondRegimen),
+            ),
+        )
+        patients.patientsFlow.value = listOf(patient())
+        recent(group(yesterday, DoseState.MISSED, DoseState.MISSED))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.days.isNotEmpty() }
+            viewModel.clearAll()
+            assertEquals(listOf(slot(firstRegimen, yesterday)), doses.cleared.single())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a viewer cannot clear`() = runTest {
+        circles.roleFlow.value = MemberRole.VIEWER
+        recent(group(yesterday, DoseState.MISSED))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.days.isNotEmpty() }
+            viewModel.clearAll()
+            assertTrue(doses.cleared.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }

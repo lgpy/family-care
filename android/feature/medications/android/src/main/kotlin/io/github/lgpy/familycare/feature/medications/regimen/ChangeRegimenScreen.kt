@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.HeadlineSmallTitleTopPadding
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
+import io.github.lgpy.familycare.feature.medications.ui.DailyTotal
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.ScheduleFields
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
@@ -132,7 +133,9 @@ fun ChangeRegimenScreen(
                     onStartDateChanged = {},
                     onEndDateChanged = {},
                     showDates = false,
+                    stockUnit = uiState.stockUnit,
                 )
+                DailyTotal(uiState.schedule.times.map { it.quantity }, uiState.stockUnit)
 
                 uiState.error?.let { error ->
                     Text(

@@ -47,6 +47,7 @@ enum class Destination(val route: String) {
     MedicationEdit(MedicationsRoutes.MEDICATION_EDIT),
     MedicationSchedule(MedicationsRoutes.REGIMEN_CHANGE),
     DoseSlot(MedicationsRoutes.DOSE_SLOT),
+    OpenDoses(MedicationsRoutes.OPEN_DOSES),
     MissedDoses(MedicationsRoutes.MISSED_DOSES),
     About("about"),
     ;

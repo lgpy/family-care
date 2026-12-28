@@ -1,12 +1,12 @@
 package io.github.lgpy.familycare.feature.medications.dashboard
 
+import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.slot
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.todayGroup
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealth
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderProblem
-import io.github.lgpy.familycare.core.ui.R
 import java.time.LocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,7 +61,7 @@ class AttentionDashboardCardTest {
         )
 
         assertEquals(
-            listOf("DoseGroup", "LowStock", "Reminders"),
+            listOf("Patient", "LowStock", "Reminders"),
             rows.map { it::class.simpleName },
         )
     }
@@ -148,14 +148,23 @@ class AttentionDashboardCardTest {
     }
 
     @Test
-    fun `the dose row's detail counts the group's medicines`() {
+    fun `one person is one row however many times are open`() {
+        val lunch = scheduled.plusHours(5)
+        val lunchGroup = doseGroup.copy(group = todayGroup(listOf(slot(regimen, lunch))))
         val row = attentionRows(
-            doses = NeedsAttentionUiState(groups = listOf(doseGroup)),
+            doses = NeedsAttentionUiState(groups = listOf(doseGroup, lunchGroup)),
             stock = LowStockUiState(loaded = true),
             health = null,
-        ).single() as AttentionRow.DoseGroup
+        ).single() as AttentionRow.Patient
 
-        assertEquals(1, row.group.doseCount)
+        assertEquals(2, row.doseCount)
+        assertEquals(listOf(scheduled, lunch), row.groups.map { it.scheduledLocal })
+        assertEquals("patients/${testPatientId.value}/doses", patientRoute(row))
+        assertEquals(
+            "one open time goes straight to it",
+            MedicationsRoutes.doseSlot(testPatientId.value, scheduled),
+            patientRoute(AttentionRow.Patient(listOf(doseGroup))),
+        )
     }
 
     @Test
@@ -164,7 +173,7 @@ class AttentionDashboardCardTest {
             doses = NeedsAttentionUiState(
                 groups = listOf(doseGroup),
                 missedEarlier = listOf(
-                    MissedEarlier(testPatientId, "Grandpa"),
+                    MissedEarlier(testPatientId, "Grandpa", doseCount = 2),
                     MissedEarlier(testPatientId, "Grandpa"),
                     MissedEarlier(io.github.lgpy.familycare.core.domain.circle.PatientId("p2"), "Grandma"),
                 ),
@@ -174,24 +183,13 @@ class AttentionDashboardCardTest {
         )
 
         assertEquals(
-            listOf("DoseGroup", "MissedEarlier", "LowStock"),
+            listOf("Patient", "MissedEarlier", "LowStock"),
             rows.map { it::class.simpleName },
         )
         assertEquals(
-            AttentionRow.MissedEarlier(count = 3, patientNames = listOf("Grandpa", "Grandma")),
+            AttentionRow.MissedEarlier(count = 4),
             rows[1],
         )
     }
 
-    @Test
-    fun `the earlier-day flag picks the yesterday title, not the phone's date`() {
-        assertEquals(
-            R.string.meds_attention_group_title,
-            groupTitleRes(doseGroup),
-        )
-        assertEquals(
-            R.string.meds_attention_group_title_yesterday,
-            groupTitleRes(doseGroup.copy(fromEarlierDay = true)),
-        )
-    }
 }

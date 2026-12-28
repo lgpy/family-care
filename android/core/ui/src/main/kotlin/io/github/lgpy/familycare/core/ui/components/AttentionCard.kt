@@ -31,6 +31,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareDimens
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 
@@ -40,6 +41,8 @@ import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
  * @param icon The kind (medicines for an unconfirmed dose, a box for low stock,
  *   a crossed bell for broken reminders). It sits in a 36 dp rounded tile
  *   tinted with the attention accent.
+ * @param patient Set when the row is about one person: their avatar takes the
+ *   icon tile's place.
  * @param title The bold one-liner ("Maria's 08:00 medicines aren't confirmed").
  * @param supportingText Optional second line ("4 medicines", "António, 5 days
  *   left · needs prescription"). It wraps; it is never truncated.
@@ -55,7 +58,11 @@ data class AttentionItem(
     val supportingText: String? = null,
     val action: AttentionAction? = null,
     val onClick: (() -> Unit)? = null,
+    val patient: AttentionPatient? = null,
 )
+
+/** The person an [AttentionItem] is about. */
+data class AttentionPatient(val id: PatientId, val name: String)
 
 /**
  * The button of an [AttentionItem]: compact, accent background, container text
@@ -132,7 +139,13 @@ private fun AttentionRowContent(item: AttentionItem) {
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(TileGap),
                 ) {
-                    Box(
+                    if (item.patient != null) {
+                        PatientAvatar(
+                            patientId = item.patient.id,
+                            name = item.patient.name,
+                            size = TileSize,
+                        )
+                    } else Box(
                         modifier = Modifier
                             .size(TileSize)
                             .clip(RoundedCornerShape(12.dp))

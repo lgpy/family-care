@@ -103,7 +103,6 @@ data class PatientMedicationDoseAtTime(
 data class PatientMedicationTimeEntry(
     val item: PatientMedicationUi,
     val doses: List<PatientMedicationDoseAtTime> = emptyList(),
-    val alsoAt: List<PatientMedicationGroupTitle> = emptyList(),
     val scheduleType: ScheduleType? = null,
     val weekdayMask: Int? = null,
     val weekdays: List<DayOfWeek> = emptyList(),
@@ -361,9 +360,6 @@ internal fun buildByTimeGroups(
             byCompartment.getOrPut(index) { mutableListOf() } += PatientMedicationTimeEntry(
                 item = item,
                 doses = doses,
-                alsoAt = indices
-                    .filter { it != index }
-                    .map { compartmentTitle(compartments, it) },
                 scheduleType = regimen.scheduleType,
                 weekdayMask = mask,
                 weekdays = weekdays,

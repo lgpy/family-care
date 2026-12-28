@@ -57,6 +57,7 @@ import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
 import io.github.lgpy.familycare.feature.medications.organizer.organizerTypeLabel
 import io.github.lgpy.familycare.feature.medications.ui.MedsInstructionsItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
+import io.github.lgpy.familycare.feature.medications.ui.amountWithUnit
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
@@ -582,9 +583,9 @@ private fun MetaChip(text: String) {
 }
 
 /**
- * "1 · 07:30 · before breakfast · Mon, Wed, Fri · also at dinner ·
+ * "1 tablet · 07:30 · before breakfast · Mon, Wed, Fri ·
  * not in the organizer": the dose lines first, then instructions, the schedule
- * wording, the other compartments the medicine is in and (when an organizer
+ * wording and (when an organizer
  * is set) the kept-out note for non-tablet/capsule forms.
  */
 @Composable
@@ -596,13 +597,7 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
     if (entry.doses.isNotEmpty()) {
         val doseTexts = mutableListOf<String>()
         for (dose in entry.doses) {
-            val amount = if (entry.inOrganizer) {
-                formatQuantity(dose.quantity)
-            } else {
-                val count = if (dose.quantity > BigDecimal.ONE) 2 else 1
-                formatQuantity(dose.quantity) + " " +
-                    stockUnitLabel(entry.medication.stockUnit, count)
-            }
+            val amount = amountWithUnit(dose.quantity, entry.medication.stockUnit)
             doseTexts += amount + separator + formatTime(dose.time)
         }
         parts += doseTexts.joinToString(comma)
@@ -626,20 +621,6 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
         }
 
         else -> Unit
-    }
-
-    if (entry.alsoAt.isNotEmpty()) {
-        val names = mutableListOf<String>()
-        for (title in entry.alsoAt) {
-            val text = groupTitleText(title)
-            // "also at dinner", not "also at Dinner"; a user's own label keeps its case.
-            names += if (title is PatientMedicationGroupTitle.Default) {
-                text.replaceFirstChar { it.lowercase() }
-            } else {
-                text
-            }
-        }
-        parts += stringResource(R.string.meds_by_time_also_at, names.joinToString(comma))
     }
 
     if (!entry.inOrganizer && hasOrganizer) {

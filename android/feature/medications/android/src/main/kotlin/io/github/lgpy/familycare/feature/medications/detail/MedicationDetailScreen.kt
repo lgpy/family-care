@@ -63,6 +63,7 @@ import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
+import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.domain.StockSummary
 import io.github.lgpy.familycare.feature.medications.ui.PrescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
@@ -71,6 +72,7 @@ import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
 import io.github.lgpy.familycare.feature.medications.ui.MedsTimeChip
 import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
+import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
@@ -235,9 +237,23 @@ fun MedicationDetailScreen(
     }
 
     uiState.stockAction?.let { action ->
+        val medicine = uiState.medication?.medication
+        if (action == StockAction.REFILL && medicine != null) {
+            RefillSheet(
+                medicine = listOfNotNull(medicine.name, medicine.strength).joinToString(" "),
+                stockUnit = medicine.stockUnit,
+                current = uiState.stock?.takeIf { it.tracked }?.summary?.displayStock,
+                saving = uiState.recordingStock,
+                errors = uiState.stockErrors,
+                onQuantityChanged = viewModel::onStockQuantityChanged,
+                onDismiss = viewModel::dismissStock,
+                onConfirm = viewModel::confirmStock,
+            )
+            return@let
+        }
         StockDialog(
             uiState = uiState,
-            action = action,
+            discard = action == StockAction.DISCARD,
             onDismiss = viewModel::dismissStock,
             onQuantityChanged = viewModel::onStockQuantityChanged,
             onReasonChanged = viewModel::onStockReasonChanged,
@@ -689,7 +705,10 @@ private fun LogSection(entries: List<DoseLogEntry>) {
             val whenText = localizedDate(entry.scheduledLocal.toLocalDate()) +
                 stringResource(R.string.meds_list_separator) +
                 formatTime(entry.scheduledLocal.toLocalTime())
-            val what = stringResource(
+            val what = if (entry.skipReason == SkipReason.NOT_RECORDED) {
+                // Cleared from the missed list: nobody said it was skipped (D40).
+                stringResource(R.string.meds_log_not_recorded)
+            } else stringResource(
                 if (entry.outcome == DoseOutcome.TAKEN) {
                     R.string.meds_status_taken
                 } else {
@@ -764,11 +783,11 @@ private fun historyLine(regimen: Regimen): String {
     }
 }
 
-/** Refill, recount and discard: one quantity, plus a reason for a discard. */
+/** Recount and discard: one quantity, plus a reason for a discard. A refill is [RefillSheet]. */
 @Composable
 private fun StockDialog(
     uiState: MedicationDetailUiState,
-    action: StockAction,
+    discard: Boolean,
     onDismiss: () -> Unit,
     onQuantityChanged: (String) -> Unit,
     onReasonChanged: (String) -> Unit,
@@ -779,25 +798,20 @@ private fun StockDialog(
         title = {
             Text(
                 text = stringResource(
-                    when (action) {
-                        StockAction.REFILL -> R.string.meds_stock_refill_title
-                        StockAction.RECOUNT -> R.string.meds_stock_recount_title
-                        StockAction.DISCARD -> R.string.meds_stock_discard_title
-                    },
+                    if (discard) R.string.meds_stock_discard_title else R.string.meds_stock_recount_title,
                 ),
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = when (action) {
-                        StockAction.REFILL -> stringResource(R.string.meds_stock_refill_body)
-                        StockAction.RECOUNT -> stringResource(
+                    text = if (discard) {
+                        stringResource(R.string.meds_stock_discard_body)
+                    } else {
+                        stringResource(
                             R.string.meds_stock_count_label,
                             uiState.medication?.medication?.stockUnit.orEmpty(),
                         )
-
-                        StockAction.DISCARD -> stringResource(R.string.meds_stock_discard_body)
                     },
                 )
                 OutlinedTextField(
@@ -810,13 +824,9 @@ private fun StockDialog(
                 )
                 FieldError(
                     MedicationField.STOCK_QUANTITY in uiState.stockErrors,
-                    if (action == StockAction.RECOUNT) {
-                        R.string.meds_error_stock_quantity
-                    } else {
-                        R.string.meds_error_stock_quantity_positive
-                    },
+                    if (discard) R.string.meds_error_stock_quantity_positive else R.string.meds_error_stock_quantity,
                 )
-                if (action == StockAction.DISCARD) {
+                if (discard) {
                     OutlinedTextField(
                         value = uiState.stockReason,
                         onValueChange = onReasonChanged,
@@ -835,11 +845,7 @@ private fun StockDialog(
             TextButton(onClick = onConfirm, enabled = !uiState.recordingStock) {
                 Text(
                     text = stringResource(
-                        when (action) {
-                            StockAction.REFILL -> R.string.meds_stock_refill_action
-                            StockAction.RECOUNT -> R.string.meds_stock_recount_action
-                            StockAction.DISCARD -> R.string.meds_stock_discard_action
-                        },
+                        if (discard) R.string.meds_stock_discard_action else R.string.meds_stock_recount_action,
                     ),
                 )
             }

@@ -71,6 +71,7 @@ val medicationsModule: Module = module {
             doseLogRepository = get(),
             medicationRepository = get(),
             careCircleRepository = get(),
+            patientRepository = get(),
         )
     }
 
@@ -81,11 +82,19 @@ val medicationsModule: Module = module {
             doseLogRepository = get(),
             medicationRepository = get(),
             careCircleRepository = get(),
+            patientRepository = get(),
         )
     }
 
     // M5/D28: the Today card that digests the low-stock list.
-    viewModel { LowStockViewModel(stockRepository = get()) }
+    viewModel {
+        LowStockViewModel(
+            stockRepository = get(),
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+        )
+    }
 
     viewModel { (patientId: String, scheduledLocal: String) ->
         DoseSlotViewModel(

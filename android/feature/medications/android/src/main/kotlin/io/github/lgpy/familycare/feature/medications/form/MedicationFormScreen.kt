@@ -77,6 +77,7 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationSuggestion
 import io.github.lgpy.familycare.feature.medications.domain.QuantityRules
 import io.github.lgpy.familycare.feature.medications.reminders.FirstMedicineReminderPrompt
 import io.github.lgpy.familycare.feature.medications.reminders.SuppressShellReminderPrompt
+import io.github.lgpy.familycare.feature.medications.ui.DailyTotal
 import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
@@ -86,6 +87,7 @@ import io.github.lgpy.familycare.feature.medications.ui.ScheduleFields
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.instructionsMentionFasting
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
+import io.github.lgpy.familycare.feature.medications.ui.joinNames
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
 import io.github.lgpy.familycare.feature.medications.ui.localizedDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
@@ -685,6 +687,7 @@ private fun EachTimeSection(viewModel: MedicationFormViewModel, state: Medicatio
                     isError = isError,
                 )
             }
+            DailyTotal(state.selectedTimes.map(state::quantityFor), state.stockUnit)
         }
         return
     }
@@ -697,7 +700,11 @@ private fun EachTimeSection(viewModel: MedicationFormViewModel, state: Medicatio
         onStep = viewModel::onTimeQuantityStep,
         enabled = state.canWrite,
         isError = isError,
+        supportingText = state.selectedTimes.takeIf { it.isNotEmpty() }?.let { times ->
+            stringResource(R.string.meds_each_time_at, joinNames(times.map(::formatTime)))
+        },
     )
+    DailyTotal(state.selectedTimes.map(state::quantityFor), state.stockUnit)
 }
 
 @OptIn(ExperimentalLayoutApi::class)

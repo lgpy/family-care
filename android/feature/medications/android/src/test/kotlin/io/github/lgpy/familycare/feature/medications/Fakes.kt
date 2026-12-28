@@ -370,6 +370,14 @@ class FakeDoseLogRepository : DoseLogRepository {
         return confirmResult
     }
 
+    val cleared = mutableListOf<List<DoseSlot>>()
+    var clearResult: MedsResult<Unit> = MedsResult.Success(Unit)
+
+    override suspend fun clearMissed(slots: List<DoseSlot>): MedsResult<Unit> {
+        cleared += slots
+        return clearResult
+    }
+
     override suspend fun correct(
         entry: DoseLogEntry,
         outcome: DoseOutcome,

@@ -20,7 +20,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(151);
+select plan(154);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Alice owns circle A; Bob is a caregiver, Carol a viewer, Erin a caregiver who
@@ -94,7 +94,7 @@ select is(
      join pg_type t on t.oid = e.enumtypid
      join pg_namespace n on n.oid = t.typnamespace
     where n.nspname = 'meds' and t.typname = 'skip_reason'),
-  array['refused', 'not_needed', 'unavailable', 'other'],
+  array['refused', 'not_needed', 'unavailable', 'other', 'not_recorded'],
   'meds.skip_reason has the agreed values');
 
 select is(
@@ -1043,6 +1043,25 @@ select lives_ok(
   $$ update meds.medications set pill_shape = 'pentagon'
       where id = '50000000-0000-4000-8000-000000000001' $$,
   'a five-sided tablet is an allowed pill shape');
+
+select lives_ok(
+  $$ update meds.medications set pill_shape = 'patch_square'
+      where id = '50000000-0000-4000-8000-000000000001' $$,
+  'a square patch is an allowed shape');
+
+select lives_ok(
+  $$ update meds.medications set pill_shape = 'patch_round'
+      where id = '50000000-0000-4000-8000-000000000001' $$,
+  'a round patch is an allowed shape');
+
+select lives_ok(
+  $$ insert into meds.dose_log
+       (regimen_id, medication_id, scheduled_local, outcome, skip_reason, actual_at)
+     values
+       ('60000000-0000-4000-8000-000000000001',
+        '50000000-0000-4000-8000-000000000001',
+        '2026-11-18 21:00', 'skipped', 'not_recorded', now()) $$,
+  'a missed dose can be cleared as not recorded (D40)');
 
 select throws_ok(
   $$ update meds.medications set pill_color = 'black'

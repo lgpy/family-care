@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
@@ -11,6 +12,7 @@ import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.RECENT_DOSE_DAYS
 import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
+import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.uiError
 import java.time.LocalDateTime
@@ -34,7 +36,8 @@ import kotlinx.coroutines.launch
  * kept when OVERDUE or MISSED) and the earlier-day groups of
  * [DoseLogRepository.recentDoses] that are late but not yet missed (marked
  * [DoseGroupUi.fromEarlierDay]). Both use the same group-confirm write, which
- * writes only the open slots. A group that is
+ * writes only the open slots. Medicines only someone else looks after
+ * ([routedMedicines]) are left out. A group that is
  * still unconfirmed cannot already have a confirmation, but the same
  * double-confirmation guard is kept so a sync arriving between the tap and the
  * save cannot cause a second entry.
@@ -43,6 +46,7 @@ class NeedsAttentionViewModel(
     private val doseLogRepository: DoseLogRepository,
     medicationRepository: MedicationRepository,
     careCircleRepository: CareCircleRepository,
+    patientRepository: PatientRepository,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(NeedsAttentionUiState())
@@ -55,10 +59,12 @@ class NeedsAttentionViewModel(
     val uiState: StateFlow<NeedsAttentionUiState> = combine(
         local,
         groupsFlow,
-        medicationRepository.activeMedications,
+        routedMedicines(medicationRepository, patientRepository, careCircleRepository),
         careCircleRepository.myRole,
         careCircleRepository.members,
-    ) { state, (groups, recent), medications, role, members ->
+    ) { state, (groups, recent), routed, role, members ->
+        val medications = routed.all
+        val others = routed.onlySomeoneElses
         val patientNames = medications.associate { it.patient.patientId to it.patient.displayName }
         val memberNames = members.associate { it.userId to it.displayName }
         val myUserId = members.firstOrNull { it.isMe }?.userId
@@ -70,7 +76,7 @@ class NeedsAttentionViewModel(
             // after midnight) come first; once missed they are counted by
             // [missedEarlier] below. Today's groups keep the overdue/missed rule.
             groups = recent
-                .filter { group -> group.isLateNotMissed() }
+                .filter { group -> group.isLateNotMissed() && group.hasOpenDoseOutside(others) }
                 .map { group ->
                     group.toUi(
                         patientName = patientNames[group.patientId].orEmpty(),
@@ -80,6 +86,7 @@ class NeedsAttentionViewModel(
                         fromEarlierDay = true,
                     )
                 } + groups
+                .filter { group -> group.hasOpenDoseOutside(others) }
                 .map { group ->
                     group.toUi(
                         patientName = patientNames[group.patientId].orEmpty(),
@@ -92,11 +99,16 @@ class NeedsAttentionViewModel(
                     group.state == DoseGroupState.OVERDUE || group.state == DoseGroupState.MISSED
                 },
             missedEarlier = recent
-                .filter { group -> group.statuses.any { it.state == DoseState.MISSED } }
+                .filter { group ->
+                    group.statuses.any { it.state == DoseState.MISSED && it.slot.medicationId !in others }
+                }
                 .map { group ->
                     MissedEarlier(
                         patientId = group.patientId,
                         patientName = patientNames[group.patientId].orEmpty(),
+                        doseCount = group.statuses.count {
+                            it.state == DoseState.MISSED && it.slot.medicationId !in others
+                        },
                     )
                 },
         )
@@ -157,6 +169,10 @@ private fun TodayDoseGroup.isLateNotMissed(): Boolean =
     statuses.none { it.state == DoseState.MISSED } &&
         statuses.any { !it.isConfirmed }
 
+/** Whether a dose still to confirm is of a medicine not in [others]. */
+internal fun TodayDoseGroup.hasOpenDoseOutside(others: Set<MedicationId>): Boolean =
+    statuses.any { !it.isConfirmed && it.slot.medicationId !in others }
+
 /** What the card shows: overdue/missed groups and dialog state. */
 data class NeedsAttentionUiState(
     val groups: List<DoseGroupUi> = emptyList(),
@@ -173,4 +189,6 @@ data class NeedsAttentionUiState(
 data class MissedEarlier(
     val patientId: PatientId,
     val patientName: String,
+    /** The missed medicines in it. */
+    val doseCount: Int = 1,
 )

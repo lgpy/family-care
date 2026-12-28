@@ -58,6 +58,7 @@ fun ScheduleFields(
     onEndDateChanged: (String) -> Unit,
     showDates: Boolean = true,
     showTimes: Boolean = true,
+    stockUnit: String = "",
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -192,7 +193,7 @@ fun ScheduleFields(
                 }
                 Text(
                     text = stringResource(R.string.meds_quantity_label) + ": " +
-                        formatQuantity(entry.quantity),
+                        amountWithUnit(entry.quantity, stockUnit),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }

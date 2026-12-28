@@ -120,13 +120,14 @@ class DosesTodayViewModel(
     val uiState: StateFlow<DosesTodayUiState> = combine(
         local,
         doseLogRepository.dosesToday,
-        medicationRepository.activeMedications,
+        routedMedicines(medicationRepository, patientRepository, careCircleRepository),
         combine(
             careCircleRepository.myRole,
             careCircleRepository.members,
         ) { role, members -> role to members },
         patientRepository.patients,
-    ) { state, groups, medications, circle, patients ->
+    ) { state, groups, routed, circle, patients ->
+        val medications = routed.all
         val (role, members) = circle
         val patientNames = medications.associate { it.patient.patientId to it.patient.displayName }
         val memberNames = members.associate { it.userId to it.displayName }
@@ -144,6 +145,10 @@ class DosesTodayViewModel(
                     pillLooks = pillLooks,
                 )
             },
+            toConfirmAbove = groups
+                .filter { it.hasOpenDoseOutside(routed.onlySomeoneElses) }
+                .map { it.patientId to it.scheduledLocal }
+                .toSet(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -205,7 +210,17 @@ data class DosesTodayUiState(
     /** A group whose doses were already confirmed; the dialog is showing. */
     val warning: DoseGroupUi? = null,
     val error: MedsUiError? = null,
-)
+    /** Groups the attention card lists while they are late; see [railGroups]. */
+    val toConfirmAbove: Set<Pair<PatientId, LocalDateTime>> = emptySet(),
+) {
+
+    /** The groups the rail draws: the attention card above already has the late ones. */
+    val railGroups: List<DoseGroupUi>
+        get() = groups.filterNot { group ->
+            (group.state == DoseGroupState.OVERDUE || group.state == DoseGroupState.MISSED) &&
+                (group.patientId to group.scheduledLocal) in toConfirmAbove
+        }
+}
 
 /** Translates one domain group into what the card draws. */
 internal fun TodayDoseGroup.toUi(

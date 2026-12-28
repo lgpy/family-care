@@ -336,7 +336,7 @@ fun DoseSlotScreen(
             title = { Text(text = stringResource(R.string.meds_skip_reason_label)) },
             text = {
                 Column {
-                    SkipReason.entries.forEach { reason ->
+                    SkipReason.choices.forEach { reason ->
                         SelectableOption(
                             selected = item.skipReason == reason,
                             label = stringResource(reason.labelRes()),
@@ -466,7 +466,7 @@ private fun MedicationRow(
                 text = name,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
-                textDecoration = if (skipped) TextDecoration.LineThrough else null,
+                textDecoration = if (skipped && item.skipReason != SkipReason.NOT_RECORDED) TextDecoration.LineThrough else null,
                 color = if (skipped) {
                     MaterialTheme.colorScheme.onSurface.copy(alpha = SkippedRowAlpha)
                 } else {
@@ -485,12 +485,16 @@ private fun MedicationRow(
                         modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.bodyMedium)),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    // A cleared dose never claims it was skipped (D40).
+                    val notRecorded = item.skipReason == SkipReason.NOT_RECORDED
                     Text(
-                        text = stringResource(R.string.meds_skipped),
+                        text = stringResource(
+                            if (notRecorded) R.string.meds_skip_not_recorded else R.string.meds_skipped,
+                        ),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    item.skipReason?.let { reason ->
+                    item.skipReason?.takeUnless { notRecorded }?.let { reason ->
                         ReasonChip(text = stringResource(reason.labelRes()))
                     }
                 }
@@ -691,7 +695,7 @@ private fun givenByChipLabel(uiState: DoseSlotUiState): String = when (uiState.g
  */
 @Composable
 private fun givenByLine(item: SlotMedicationUi, members: List<CircleMember>): String? {
-    val entry = item.existing ?: return null
+    val entry = item.existing?.takeIf { it.skipReason != SkipReason.NOT_RECORDED } ?: return null
     val time = formatTime(entry.actualAt.atZone(ZoneId.systemDefault()).toLocalTime())
     if (entry.givenByOther) {
         return entry.givenByName

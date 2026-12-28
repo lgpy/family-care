@@ -45,6 +45,9 @@ import org.koin.compose.viewmodel.koinViewModel
  * the existing one-tap group confirmation, so the module's behaviour is
  * unchanged and only the presentation moved to the shared components.
  *
+ * A late group the attention card already lists is left out
+ * ([DosesTodayUiState.railGroups]).
+ *
  * The section header carries the medicines icon, like every other section title
  * on Today (docs/ux/design-system.md §3, §6).
  *
@@ -65,10 +68,15 @@ class MedicationsDashboardCard : DashboardCard {
         val now = LocalDateTime.now()
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            SectionHeader(
-                title = stringResource(R.string.meds_doses_today_title),
-                icon = FcIcons.Medication,
-            )
+            // Every dose of today is late and already on the card above: an
+            // empty section would only repeat that.
+            val allAbove = uiState.groups.isNotEmpty() && uiState.railGroups.isEmpty()
+            if (!allAbove) {
+                SectionHeader(
+                    title = stringResource(R.string.meds_doses_today_title),
+                    icon = FcIcons.Medication,
+                )
+            }
 
             if (uiState.groups.isEmpty()) {
                 when {
@@ -98,7 +106,7 @@ class MedicationsDashboardCard : DashboardCard {
                         )
                     }
                 }
-            } else {
+            } else if (!allAbove) {
                 TimeRail(
                     groups = uiState.toTimeGroups(
                         now = now,
@@ -141,7 +149,7 @@ private fun DosesTodayUiState.toTimeGroups(
     viewModel: DosesTodayViewModel,
     onNavigate: (String) -> Unit,
 ): List<DoseTimeGroup> {
-    val byTime = groups
+    val byTime = railGroups
         .groupBy { it.time }
         .toSortedMap()
 
@@ -241,7 +249,7 @@ internal fun lateSpan(now: LocalDateTime, scheduled: LocalDateTime): LateSpan? {
 
 /** "40 min late", "2 h late" or "2 h 15 min late". */
 @Composable
-private fun lateText(span: LateSpan): String = when (span) {
+internal fun lateText(span: LateSpan): String = when (span) {
     is LateSpan.Minutes -> pluralStringResource(
         R.plurals.meds_late_minutes,
         span.minutes.toInt(),

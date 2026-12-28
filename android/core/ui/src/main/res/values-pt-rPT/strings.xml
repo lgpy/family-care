@@ -321,10 +321,10 @@
         <item quantity="one">%1$d toma</item>
         <item quantity="other">%1$d tomas</item>
     </plurals>
-    <!-- A fila de comprimidos de uma toma: quantos desenha. -->
+    <!-- A fila de comprimidos de uma toma: um desenho por medicamento, seja qual for a quantidade. -->
     <plurals name="meds_slot_pills">
-        <item quantity="one">%1$d comprimido</item>
-        <item quantity="other">%1$d comprimidos</item>
+        <item quantity="one">%1$d medicamento</item>
+        <item quantity="other">%1$d medicamentos</item>
     </plurals>
     <!-- Fase 2: a contagem decrescente do próximo grupo e a linha de uma toma confirmada. -->
     <string name="meds_countdown_now">agora</string>
@@ -364,13 +364,8 @@
         <item quantity="other">Dar todos %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s às %2$s por confirmar</string>
-    <string name="meds_attention_group_title_yesterday">%1$s às %2$s de ontem por confirmar</string>
     <!-- MissingQuantity: pt-PT has no "many" form; the other plurals in this
          file raise the same warning and are read the same way. -->
-    <plurals name="meds_attention_medicines" tools:ignore="MissingQuantity">
-        <item quantity="one">%1$d medicamento</item>
-        <item quantity="other">%1$d medicamentos</item>
-    </plurals>
     <string name="meds_attention_low_stock_title">%1$s está a acabar</string>
     <plurals name="meds_attention_low_stock">
         <item quantity="one">%1$s, resta %2$d dia</item>
@@ -649,7 +644,6 @@
     <string name="meds_stock_count">Recontar stock</string>
     <string name="meds_stock_discard">Deitar fora</string>
     <string name="meds_stock_refill_title">Registar reabastecimento</string>
-    <string name="meds_stock_refill_body">Adicione o stock que entrou, por exemplo uma caixa nova.</string>
     <string name="meds_stock_recount_title">Recontar</string>
     <string name="meds_stock_discard_title">Deitar stock fora</string>
     <string name="meds_stock_discard_body">Retire o stock que já não pode ser usado. Fica no histórico.</string>
@@ -679,7 +673,6 @@
     <string name="shopping_prescription_missing">Falta a receita</string>
     <string name="shopping_prescription_expired">Receita expirada a %1$s</string>
     <string name="shopping_bought">Comprado</string>
-    <string name="shopping_buy_title">Quantos %1$s comprou?</string>
     <string name="shopping_got_prescription">Tenho nova receita</string>
     <string name="shopping_prescription_title">Nova receita</string>
     <string name="shopping_prescription_body">Indique até quando é válida a nova receita.</string>
@@ -1004,7 +997,7 @@
         <item quantity="one">%1$d toma em falta</item>
         <item quantity="other">%1$d tomas em falta</item>
     </plurals>
-    <string name="meds_attention_missed_body">Nos últimos %1$d dias · %2$s</string>
+    <string name="meds_attention_missed_body">Últimos %1$d dias</string>
     <string name="meds_slot_title_day">%1$s · %2$s</string>
     <string name="meds_give_chip_given_at">Dada às %1$s</string>
     <string name="meds_give_time_title">A que horas foi dada?</string>
@@ -1115,7 +1108,6 @@
         <item quantity="other">%1$d medicamentos</item>
     </plurals>
     <string name="meds_by_time_no_schedule">Sem horário</string>
-    <string name="meds_by_time_also_at">também ao %1$s</string>
     <string name="meds_by_time_not_in_organizer">não está no organizador</string>
     <plurals name="meds_by_time_days_chip" tools:ignore="MissingQuantity">
         <item quantity="one">%1$d dia</item>
@@ -1212,4 +1204,38 @@
     <string name="sign_in_error_rate_limited">Demasiadas tentativas. Aguarde um pouco e tente novamente.</string>
     <string name="sign_in_error_signup_disabled">Este servidor não aceita novas contas.</string>
     <string name="sign_in_error_provider_disabled">Este servidor não tem o início de sessão por email ativado.</string>
+
+    <!-- Início, reabastecer e tomas limpas (D40) -->
+    <plurals name="meds_attention_to_confirm" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma por confirmar</item>
+        <item quantity="other">%1$d tomas por confirmar</item>
+    </plurals>
+    <string name="meds_attention_yesterday_time">ontem %1$s</string>
+    <string name="meds_open_doses_title">Tomas por confirmar</string>
+    <string name="meds_open_doses_empty">Está tudo confirmado.</string>
+    <string name="meds_refill_now">Agora %1$s</string>
+    <string name="meds_refill_after">Depois %1$s</string>
+    <string name="meds_refill_not_counted">Ainda sem contagem</string>
+    <string name="meds_refill_add">Adicionar %1$s %2$s</string>
+    <string name="meds_key_plus">Mais</string>
+    <string name="meds_key_minus">Menos</string>
+    <string name="meds_key_times">Vezes</string>
+    <string name="meds_key_divide">A dividir por</string>
+    <string name="meds_key_decimal">Vírgula decimal</string>
+    <string name="meds_key_delete">Apagar</string>
+    <string name="meds_daily_total">%1$s por dia</string>
+    <string name="meds_daily_total_detail">%1$s, %2$d vezes por dia</string>
+    <string name="meds_each_time_at">às %1$s</string>
+    <string name="meds_missed_clear_all">Limpar todas (%1$d)</string>
+    <plurals name="meds_missed_clear_title" tools:ignore="MissingQuantity">
+        <item quantity="one">Limpar %1$d toma em falta?</item>
+        <item quantity="other">Limpar %1$d tomas em falta?</item>
+    </plurals>
+    <string name="meds_missed_clear_everyone">Saem desta lista para toda a gente.</string>
+    <string name="meds_missed_clear_stock">O stock não muda.</string>
+    <string name="meds_missed_clear_history">O histórico vai dizer “sem registo”, não “dada” nem “não tomada”.</string>
+    <string name="meds_skip_not_recorded">Sem registo</string>
+    <string name="meds_log_not_recorded">sem registo</string>
+    <string name="pill_shape_patch_square">adesivo quadrado</string>
+    <string name="pill_shape_patch_round">adesivo redondo</string>
 </resources>

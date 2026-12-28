@@ -67,6 +67,7 @@ Settings per patient (defaults to validate, Q3):
 - `missed_window` — after this, an unconfirmed dose shows as missed; default 2 hours
 
 Notes:
+- Medicines under `primary_only` with someone else as primary are also left out of this phone's "Needs attention" card and missed-doses list. "Doses today" and Shopping still show them.
 - A phone that is offline can't have its notification cleared remotely. When opened, it shows who already confirmed the dose.
 - Snooze is local to one phone, not synced, and does not delay escalation.
 

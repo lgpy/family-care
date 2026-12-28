@@ -42,6 +42,7 @@ import io.github.lgpy.familycare.feature.appointments.agenda.AgendaScreen
 import io.github.lgpy.familycare.feature.appointments.detail.AppointmentDetailScreen
 import io.github.lgpy.familycare.feature.appointments.form.AppointmentFormScreen
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
+import io.github.lgpy.familycare.feature.medications.dashboard.OpenDosesScreen
 import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailScreen
 import io.github.lgpy.familycare.feature.medications.doses.DoseSlotScreen
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormScreen
@@ -418,6 +419,16 @@ fun FamilyCareApp(
                 ChangeRegimenScreen(
                     medicationId = entry.arguments?.getString(MEDICATION_ID_ARG).orEmpty(),
                     onBack = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = Destination.OpenDoses.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                OpenDosesScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> navController.navigate(route) },
                 )
             }
             composable(route = Destination.MissedDoses.route) {

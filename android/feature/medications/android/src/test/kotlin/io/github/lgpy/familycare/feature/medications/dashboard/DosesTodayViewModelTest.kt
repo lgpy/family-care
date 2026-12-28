@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.feature.medications.dashboard
 
 import app.cash.turbine.test
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
+import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.core.domain.medication.PillColor
 import io.github.lgpy.familycare.core.domain.medication.PillLook
 import io.github.lgpy.familycare.core.domain.medication.PillShape
@@ -14,6 +15,7 @@ import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.entry
 import io.github.lgpy.familycare.feature.medications.medication
+import io.github.lgpy.familycare.feature.medications.patient
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.slot
 import io.github.lgpy.familycare.feature.medications.status
@@ -189,6 +191,37 @@ class DosesTodayViewModelTest {
         viewModel().uiState.test {
             val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
             assertFalse(state.canWrite)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `late groups the attention card lists are left out of the rail`() = runTest {
+        val later = slot(firstRegimen, scheduled.plusHours(5))
+        doses.todayFlow.value = listOf(
+            todayGroup(listOf(firstSlot), listOf(status(firstSlot, DoseState.OVERDUE))),
+            todayGroup(listOf(later), listOf(status(later, DoseState.UPCOMING))),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.size == 2 }
+            assertEquals(listOf(scheduled.plusHours(5)), state.railGroups.map { it.scheduledLocal })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a late group of medicines only someone else looks after stays on the rail`() = runTest {
+        patients.patientsFlow.value = listOf(
+            patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+        )
+        doses.todayFlow.value = listOf(
+            todayGroup(listOf(firstSlot), listOf(status(firstSlot, DoseState.OVERDUE))),
+        )
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded && it.groups.isNotEmpty() }
+            assertEquals(1, state.railGroups.size)
             cancelAndIgnoreRemainingEvents()
         }
     }

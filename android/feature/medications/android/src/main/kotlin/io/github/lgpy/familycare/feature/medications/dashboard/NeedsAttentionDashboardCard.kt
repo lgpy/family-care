@@ -2,18 +2,17 @@ package io.github.lgpy.familycare.feature.medications.dashboard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.R
-import io.github.lgpy.familycare.core.ui.components.AttentionAction
 import io.github.lgpy.familycare.core.ui.components.AttentionCard
 import io.github.lgpy.familycare.core.ui.components.AttentionItem
+import io.github.lgpy.familycare.core.ui.components.AttentionPatient
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardActions
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
@@ -23,7 +22,7 @@ import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealth
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderProblem
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderRoutes
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
-import io.github.lgpy.familycare.feature.medications.ui.messageRes
+import io.github.lgpy.familycare.feature.medications.ui.joinNames
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -33,12 +32,12 @@ import org.koin.compose.viewmodel.koinViewModel
  * The card merges what used to be three separate cards, in this order:
  *
  * 1. **Unconfirmed doses** ([NeedsAttentionViewModel]) — overdue and missed
- *    groups, most urgent first. The row's small button is the existing one-tap
- *    group confirmation ("Give" / "Give all 4"); tapping the row opens the
- *    dose-slot screen, where a dose can still be recorded or skipped.
+ *    groups, one line per person however many times are open ("15 doses to
+ *    confirm · 08:00, 13:00"). It opens [OpenDosesScreen], or the dose slot
+ *    itself when only one time is open.
  * 2. **Missed earlier** — one row while doses of the days before today are
- *    still missed ("4 missed doses · in the last 7 days · whose"); it opens
- *    the missed-doses list, where each can be marked given or not given.
+ *    still missed ("4 missed doses · Last 7 days"); it opens the missed-doses
+ *    list, where each can be marked given or not given, or all cleared.
  * 3. **Low stock** ([LowStockViewModel]) — one row naming the medication when
  *    a single one is low, otherwise one summary row ("21 medicines are running
  *    low", with whose they are). Either opens the Shopping tab, which holds
@@ -71,32 +70,10 @@ class NeedsAttentionDashboardCard : DashboardCard {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AttentionCard(
                     items = rows.map { row ->
-                        row.toItem(
-                            canWrite = doses.canWrite,
-                            onGive = { group ->
-                                dosesViewModel.give(group.patientId, group.scheduledLocal)
-                            },
-                            onNavigate = actions.onNavigate,
-                        )
+                        row.toItem(onNavigate = actions.onNavigate)
                     },
                 )
-
-                doses.error?.let { error ->
-                    Text(
-                        text = stringResource(error.messageRes()),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
             }
-        }
-
-        doses.warning?.let { warning ->
-            AlreadyGivenDialog(
-                group = warning,
-                onDismiss = dosesViewModel::dismissWarning,
-                onConfirm = dosesViewModel::giveAnyway,
-            )
         }
     }
 
@@ -115,11 +92,17 @@ class NeedsAttentionDashboardCard : DashboardCard {
  */
 internal sealed interface AttentionRow {
 
-    /** An overdue or missed dose group of [NeedsAttentionViewModel]. */
-    data class DoseGroup(val group: DoseGroupUi) : AttentionRow
+    /** One person's doses to confirm, most urgent time first. */
+    data class Patient(val groups: List<DoseGroupUi>) : AttentionRow {
+        val patientId: PatientId get() = groups.first().patientId
+        val patientName: String get() = groups.first().patientName
 
-    /** Missed groups of earlier days: how many, and whose. */
-    data class MissedEarlier(val count: Int, val patientNames: List<String>) : AttentionRow
+        /** Medicines still to confirm, over every time. */
+        val doseCount: Int get() = groups.sumOf { it.openCount }
+    }
+
+    /** Doses missed on earlier days: how many medicines. */
+    data class MissedEarlier(val count: Int) : AttentionRow
 
     /** One medication of [LowStockViewModel] about to run out. */
     data class LowStock(val line: LowStockLine) : AttentionRow
@@ -143,14 +126,9 @@ internal fun attentionRows(
     stock: LowStockUiState,
     health: ReminderHealth?,
 ): List<AttentionRow> = buildList {
-    doses.groups.forEach { group -> add(AttentionRow.DoseGroup(group)) }
+    doses.groups.groupBy { it.patientId }.values.forEach { add(AttentionRow.Patient(it)) }
     if (doses.missedEarlier.isNotEmpty()) {
-        add(
-            AttentionRow.MissedEarlier(
-                count = doses.missedEarlier.size,
-                patientNames = doses.missedEarlier.map { it.patientName }.distinct(),
-            ),
-        )
+        add(AttentionRow.MissedEarlier(count = doses.missedEarlier.sumOf { it.doseCount }))
     }
     when (stock.lines.size) {
         0 -> Unit
@@ -171,55 +149,29 @@ internal fun attentionRows(
  * fully confirmed group keep the chevron (the row still opens the dose slot).
  *
  * Separated from the composable so the rule is testable without a device; the
- * plural wording itself lives in `meds_give_all` and `meds_attention_medicines`.
+ * plural wording itself lives in `meds_give_all`.
  */
 internal fun showsGiveAction(canWrite: Boolean, allConfirmed: Boolean): Boolean =
     canWrite && !allConfirmed
 
 @Composable
-private fun AttentionRow.toItem(
-    canWrite: Boolean,
-    onGive: (DoseGroupUi) -> Unit,
-    onNavigate: (String) -> Unit,
-): AttentionItem = when (this) {
-    is AttentionRow.DoseGroup -> AttentionItem(
-        icon = FcIcons.MedicationFilled,
-        title = groupTitle(group),
-        supportingText = pluralStringResource(
-            R.plurals.meds_attention_medicines,
-            group.doseCount,
-            group.doseCount,
-        ),
-        action = if (showsGiveAction(canWrite, group.allConfirmed)) {
-            AttentionAction(
-                label = pluralStringResource(
-                    R.plurals.meds_give_all,
-                    group.openCount,
-                    group.openCount,
-                ),
-                onClick = { onGive(group) },
-            )
-        } else {
-            null
-        },
-        onClick = {
-            onNavigate(
-                MedicationsRoutes.doseSlot(
-                    patientId = group.patientId.value,
-                    scheduledLocal = group.scheduledLocal,
-                ),
-            )
-        },
-    )
+private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = when (this) {
+    is AttentionRow.Patient -> {
+        val times = groups.map { groupTime(it) }.joinToString(stringResource(R.string.meds_list_comma))
+        AttentionItem(
+            icon = FcIcons.MedicationFilled,
+            patient = AttentionPatient(id = patientId, name = patientName),
+            title = patientName,
+            supportingText = pluralStringResource(R.plurals.meds_attention_to_confirm, doseCount, doseCount) +
+                stringResource(R.string.meds_list_separator) + times,
+            onClick = { onNavigate(patientRoute(this)) },
+        )
+    }
 
     is AttentionRow.MissedEarlier -> AttentionItem(
         icon = FcIcons.Schedule,
         title = pluralStringResource(R.plurals.meds_attention_missed_title, count, count),
-        supportingText = stringResource(
-            R.string.meds_attention_missed_body,
-            RECENT_DOSE_DAYS,
-            joinNames(patientNames),
-        ),
+        supportingText = stringResource(R.string.meds_attention_missed_body, RECENT_DOSE_DAYS),
         onClick = { onNavigate(MedicationsRoutes.MISSED_DOSES) },
     )
 
@@ -251,19 +203,19 @@ private fun AttentionRow.toItem(
     )
 }
 
-/** The row title: earlier-day groups say "yesterday", whatever the phone's date. */
-@Composable
-private fun groupTitle(group: DoseGroupUi): String = stringResource(
-    groupTitleRes(group),
-    group.patientName,
-    formatTime(group.time),
-)
+/** Where a person's line goes: their one open dose, or the list of several. */
+internal fun patientRoute(row: AttentionRow.Patient): String =
+    row.groups.singleOrNull()
+        ?.let { MedicationsRoutes.doseSlot(it.patientId.value, it.scheduledLocal) }
+        ?: MedicationsRoutes.openDoses(row.patientId.value)
 
-internal fun groupTitleRes(group: DoseGroupUi): Int =
+/** "08:00", or "yesterday 23:00" for a group of an earlier day. */
+@Composable
+private fun groupTime(group: DoseGroupUi): String =
     if (group.fromEarlierDay) {
-        R.string.meds_attention_group_title_yesterday
+        stringResource(R.string.meds_attention_yesterday_time, formatTime(group.time))
     } else {
-        R.string.meds_attention_group_title
+        formatTime(group.time)
     }
 
 /** "Metformin 850 mg": the name and its strength, never truncated. */
@@ -302,16 +254,6 @@ private fun lowStockSupporting(line: LowStockLine): String {
 @Composable
 private fun problemList(problems: List<ReminderProblem>): String =
     joinNames(problems.map { problemLabel(it) })
-
-/** "A", "A and B", "A, B and C" in the app's language. */
-@Composable
-private fun joinNames(labels: List<String>): String {
-    if (labels.size <= 1) return labels.joinToString("")
-    val separator = stringResource(R.string.meds_list_comma)
-    return labels.dropLast(1).joinToString(separator) +
-        stringResource(R.string.reminders_health_and) +
-        labels.last()
-}
 
 @Composable
 private fun problemLabel(problem: ReminderProblem): String = stringResource(

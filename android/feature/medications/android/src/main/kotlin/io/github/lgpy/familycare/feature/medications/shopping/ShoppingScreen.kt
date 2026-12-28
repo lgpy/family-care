@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -27,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +40,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.R
@@ -53,10 +49,9 @@ import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
-import io.github.lgpy.familycare.feature.medications.domain.MedicationField
-import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
+import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
 import io.github.lgpy.familycare.feature.medications.ui.localizedDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import java.time.Instant
@@ -167,9 +162,12 @@ fun ShoppingScreen(
     }
 
     uiState.buy?.let { item ->
-        BuyDialog(
-            uiState = uiState,
-            item = item,
+        RefillSheet(
+            medicine = listOfNotNull(item.medication.name, item.strength).joinToString(" "),
+            stockUnit = item.stockUnit,
+            current = item.displayStock,
+            saving = uiState.recording,
+            errors = uiState.buyErrors,
             onQuantityChanged = viewModel::onBuyQuantityChanged,
             onDismiss = viewModel::dismissBuy,
             onConfirm = viewModel::confirmBuy,
@@ -371,47 +369,6 @@ private fun prescriptionLine(item: ShoppingItem): String = when {
     )
 
     else -> stringResource(R.string.meds_detail_no_prescription)
-}
-
-/** "How many tablet did you buy?", one quantity — the same refill as the detail. */
-@Composable
-private fun BuyDialog(
-    uiState: ShoppingUiState,
-    item: ShoppingItem,
-    onQuantityChanged: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.shopping_buy_title, item.stockUnit)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = uiState.buyQuantity,
-                    onValueChange = onQuantityChanged,
-                    label = { Text(text = stringResource(R.string.meds_stock_quantity_label)) },
-                    isError = MedicationField.STOCK_QUANTITY in uiState.buyErrors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                )
-                FieldError(
-                    MedicationField.STOCK_QUANTITY in uiState.buyErrors,
-                    R.string.meds_error_stock_quantity_positive,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !uiState.recording) {
-                Text(text = stringResource(R.string.meds_stock_refill_action))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        },
-    )
 }
 
 /** The new prescription's last valid day, as a Material date picker. */

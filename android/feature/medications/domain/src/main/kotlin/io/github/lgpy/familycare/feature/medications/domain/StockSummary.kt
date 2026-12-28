@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.feature.medications.domain
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Instant
 import java.time.LocalDate
 
 /** Where a low-stock medication is on the shopping list (docs/ux/screens.md §5). */
@@ -53,7 +54,7 @@ data class StockSummary(
  * ### The ledger
  * - **Baseline:** the `count` with the latest `occurred_at`; ties go to the
  *   greater id. Without any count the baseline is 0 at the beginning of time.
- * - **Stock** = baseline + refills − discards whose `occurred_at` is **after**
+ * - **Stock** = in time order, baseline + refills − discards whose `occurred_at` is **after**
  *   the baseline − the effective `taken` dose quantities whose `actual_at` is
  *   after the baseline. Anything at or before the baseline is already reflected
  *   in the count.
@@ -63,7 +64,10 @@ data class StockSummary(
  * - A `taken` entry with no `actual_quantity` deducts the quantity of its
  *   regimen time (the `times[]` entry with the same wall-clock time), or 0 when
  *   the time is not found.
- * - Stock is **not clamped**; the UI shows `max(stock, 0)`.
+ * - A refill starts from at least 0: a box cannot hold less than nothing, so
+ *   doses recorded before anyone counted never eat into the box just bought.
+ *   30 bought when the screen shows 0 is 30.
+ * - Otherwise stock is **not clamped**; the UI shows `max(stock, 0)`.
  *
  * ### Days remaining
  * Consumption and days are computed with [BigDecimal] and **multiply before
@@ -132,27 +136,29 @@ object StockRules {
         regimens: List<Regimen>,
     ): BigDecimal {
         val baseline = baselineOf(movements)
-        val baselineAt = baseline?.occurredAt
-        var stock = baseline?.quantity ?: BigDecimal.ZERO
+        fun counts(at: Instant) = baseline == null || at.isAfter(baseline.occurredAt)
 
-        movements.forEach { movement ->
-            if (movement.kind == StockMovementKind.COUNT) return@forEach
-            if (baselineAt != null && !movement.occurredAt.isAfter(baselineAt)) return@forEach
-            stock = when (movement.kind) {
-                StockMovementKind.REFILL -> stock + movement.quantity
-                StockMovementKind.DISCARD -> stock - movement.quantity
-                StockMovementKind.COUNT -> stock
+        val changes = movements
+            .filter { it.kind != StockMovementKind.COUNT && counts(it.occurredAt) }
+            .map { StockChange(it.occurredAt, it.quantity, isRefill = it.kind == StockMovementKind.REFILL) } +
+            effectiveTaken(entries)
+                .filter { counts(it.actualAt) }
+                .map { StockChange(it.actualAt, it.actualQuantity ?: slotQuantity(it, regimens), isRefill = false) }
+
+        // At the same instant what went out comes before the refill.
+        return changes
+            .sortedWith(compareBy({ it.at }, { it.isRefill }))
+            .fold(baseline?.quantity ?: BigDecimal.ZERO) { stock, change ->
+                if (change.isRefill) {
+                    stock.max(BigDecimal.ZERO) + change.quantity
+                } else {
+                    stock - change.quantity
+                }
             }
-        }
-
-        val consumed = effectiveTaken(entries)
-            .filter { baselineAt == null || it.actualAt.isAfter(baselineAt) }
-            .fold(BigDecimal.ZERO) { total, entry ->
-                total + (entry.actualQuantity ?: slotQuantity(entry, regimens))
-            }
-
-        return stock - consumed
     }
+
+    /** One thing that moved stock after the baseline: a refill in, or a dose or discard out. */
+    private class StockChange(val at: Instant, val quantity: BigDecimal, val isRefill: Boolean)
 
     /** The count that resets the baseline: latest `occurred_at`, ties by greater id. */
     fun baselineOf(movements: List<StockMovement>): StockMovement? =

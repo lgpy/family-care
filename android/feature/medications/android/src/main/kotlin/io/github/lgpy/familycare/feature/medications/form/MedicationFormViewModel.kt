@@ -763,7 +763,7 @@ internal fun MedicationFormUiState.daysOfStock(timeZone: ZoneId = ZoneId.systemD
 
 /**
  * The look a form starts from: a tablet is a
- * white round tablet, a capsule a white two-tone capsule, drops a bottle; every
+ * white round tablet, a capsule a white two-tone capsule, drops a bottle, a patch a square patch; every
  * other form has no drawn pill until the caregiver picks one.
  */
 internal fun defaultPillLook(form: MedicationForm): PillLook? = when (form) {
@@ -775,6 +775,7 @@ internal fun defaultPillLook(form: MedicationForm): PillLook? = when (form) {
     )
 
     MedicationForm.DROPS -> PillLook(shape = PillShape.DROPS, color = PillColor.WHITE)
+    MedicationForm.PATCH -> PillLook(shape = PillShape.PATCH_SQUARE, color = PillColor.CREAM)
     else -> null
 }
 

@@ -432,6 +432,9 @@ Database — `migrations/20261220120000_pill_organizers.sql`
   `fill_groups` jsonb (D38), checked the same way by
   `meds.organizer_fill_groups_are_valid(jsonb)`. The existing RLS, audit,
   archive guard and `SELECT *` sync stream cover it.
+- `migrations/20261227120000_patches_and_cleared_doses.sql` adds the patch
+  shapes to `pill_shape` and the skip reason `not_recorded` (D40). Apply it
+  before phones get an app version that writes them.
 - `meds.check_pill_organizer()` (BEFORE INSERT/UPDATE): `created_by` is the
   caller on insert when authenticated (no spoofing); `patient_id` and `id`
   never change; `filled_by` must equal the caller when `filled_at` changes

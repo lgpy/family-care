@@ -40,7 +40,8 @@ Sorted by urgency, not by module. Each section is a card contributed by a module
 - Opening the slot allows exceptions (e.g. one pill refused → skipped, reason "refused").
 - Recording "given by someone else" is available.
 - **Notification actions:** "Given ✓" and "Snooze 15 min", usable without opening the app.
-- **Missed doses**: doses of the 7 days before today that are still missed appear as one row on Today's attention card ("4 missed doses"). It opens a list by day where each one is marked **It was given** (opens the slot, recorded at the scheduled time unless another time is picked, so a stock count made since is not double-counted) or **Not given** (recorded as skipped right away, no reason asked).
+- **Missed doses**: doses of the 7 days before today that are still missed appear as one row on Today's attention card ("4 missed doses"). It opens a list by day where each one is marked **It was given** (opens the slot, recorded at the scheduled time unless another time is picked, so a stock count made since is not double-counted) or **Not given** (recorded as skipped right away, no reason asked). **Clear all** empties the list for everyone without saying either; stock does not change and History says "not recorded" (D40).
+- **Late doses today** are one line per person on the attention card ("15 doses to confirm · 08:00, 13:00"), opening that person's doses. "Doses today" leaves out what the card already lists.
 
 ## 3. Patient profile
 
@@ -69,7 +70,7 @@ READY TO BUY
   ☐ Atorvastatin 20mg (Mom) · 9 days left · prescription valid until 03/2027
 ```
 
-Ticking an item asks "How many did you buy?" and records a refill in the stock ledger.
+Ticking an item asks "How many did you buy?" and records a refill in the stock ledger. The quantity is typed on a calculator keypad, so "2 × 60 + 14" works, and it shows the stock now and after. A medicine's "Record refill" opens the same one.
 
 ## 6. Agenda
 

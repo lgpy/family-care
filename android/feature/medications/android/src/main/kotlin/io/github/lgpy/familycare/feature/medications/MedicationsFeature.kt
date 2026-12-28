@@ -36,6 +36,9 @@ object MedicationsRoutes {
     /** The doses of the last days nobody confirmed, to catch up on. */
     const val MISSED_DOSES: String = "doses/missed"
 
+    /** One patient's doses to confirm, behind their line on the attention card. */
+    const val OPEN_DOSES: String = "patients/{patientId}/doses"
+
     /** Navigation argument holding the patient a medication belongs to. */
     const val PATIENT_ID_ARG: String = "patientId"
 
@@ -82,6 +85,9 @@ object MedicationsRoutes {
     /** The route of the "change dose or schedule" screen of one medication. */
     fun changeRegimen(patientId: String, medicationId: String): String =
         "patients/$patientId/medications/$medicationId/schedule"
+
+    /** The route of the doses to confirm of [patientId]. */
+    fun openDoses(patientId: String): String = "patients/$patientId/doses"
 
     /** The route of one dose slot of [patientId] at [scheduledLocal]. */
     fun doseSlot(patientId: String, scheduledLocal: java.time.LocalDateTime): String =

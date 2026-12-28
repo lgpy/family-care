@@ -23,9 +23,18 @@ enum class SkipReason(val serverValue: String) {
     NOT_NEEDED("not_needed"),
     UNAVAILABLE("unavailable"),
     OTHER("other"),
+
+    /**
+     * A missed dose someone cleared without saying whether it was given (D40).
+     * Shown as "not recorded", never as skipped, and never offered as a reason.
+     */
+    NOT_RECORDED("not_recorded"),
     ;
 
     companion object {
+        /** The reasons a caregiver can pick for a dose that was not given. */
+        val choices: List<SkipReason> = entries - NOT_RECORDED
+
         /** The reason with this database value, or null when it is not one we know. */
         fun fromServer(value: String?): SkipReason? =
             entries.firstOrNull { it.serverValue == value }

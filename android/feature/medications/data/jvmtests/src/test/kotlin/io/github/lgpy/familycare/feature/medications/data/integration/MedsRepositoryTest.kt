@@ -503,6 +503,24 @@ class MedsRepositoryTest {
     }
 
     @Test
+    fun `clearing missed doses records no giver, no quantity and the scheduled time`() = runBlocking {
+        seedCircleAndPatient()
+        val medications = medicationRepository()
+        medications.create(medication(MED_1), regimen(REGIMEN_1, MED_1))
+        local.database.drainUploadQueue()
+
+        val slot = group(slotsFor(REGIMEN_1 to MED_1)).slots.single()
+        doseLogRepository().clearMissed(listOf(slot))
+
+        val entry = local.database.nextTransaction().crud.single().values()
+        assertEquals(JsonPrimitive("skipped"), entry["outcome"])
+        assertEquals(JsonPrimitive("not_recorded"), entry["skip_reason"])
+        assertEquals(JsonPrimitive(slot.instant.toString()), entry["actual_at"])
+        assertNull(entry["actual_quantity"])
+        assertNull(entry["given_by_user_id"], "Clearing never says who gave it")
+    }
+
+    @Test
     fun `a dose given by someone outside the circle keeps only the name`() = runBlocking {
         seedCircleAndPatient()
         val medications = medicationRepository()

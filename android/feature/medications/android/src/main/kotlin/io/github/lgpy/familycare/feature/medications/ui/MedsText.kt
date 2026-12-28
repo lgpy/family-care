@@ -171,6 +171,21 @@ fun regimenAmountTimesSummary(regimen: Regimen, stockUnit: String): String {
     return parts.joinToString(separator)
 }
 
+/** "1 tablet", "2½ tablets": an amount never stands without its unit. */
+@Composable
+fun amountWithUnit(quantity: BigDecimal, stockUnit: String): String =
+    (formatQuantity(quantity) + " " + stockUnitLabel(stockUnit, unitCount(quantity))).trim()
+
+/** "A", "A and B", "A, B and C" in the app's language. */
+@Composable
+fun joinNames(labels: List<String>): String {
+    if (labels.size <= 1) return labels.joinToString("")
+    val separator = stringResource(R.string.meds_list_comma)
+    return labels.dropLast(1).joinToString(separator) +
+        stringResource(R.string.reminders_health_and) +
+        labels.last()
+}
+
 /** The plural form a whole number of units takes: one up to a whole unit. */
 private fun unitCount(quantity: BigDecimal): Int =
     if (quantity > BigDecimal.ONE) 2 else 1
@@ -243,6 +258,7 @@ fun SkipReason.labelRes(): Int = when (this) {
     SkipReason.NOT_NEEDED -> R.string.meds_skip_not_needed
     SkipReason.UNAVAILABLE -> R.string.meds_skip_unavailable
     SkipReason.OTHER -> R.string.meds_skip_other
+    SkipReason.NOT_RECORDED -> R.string.meds_skip_not_recorded
 }
 
 @StringRes

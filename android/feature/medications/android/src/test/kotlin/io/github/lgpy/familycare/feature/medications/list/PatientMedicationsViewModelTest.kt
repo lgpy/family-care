@@ -298,7 +298,7 @@ class PatientMedicationsViewModelTest {
     }
 
     @Test
-    fun `a medicine with several times appears in each group and says also at the others`() = runTest {
+    fun `a medicine with several times appears in each group`() = runTest {
         patients.setPatient(patient())
         meds.setPatientMedications(
             testPatientId,
@@ -311,14 +311,6 @@ class PatientMedicationsViewModelTest {
             val dinner = state.groups[1]
             assertEquals(PatientMedicationGroupTitle.Default(DefaultCompartmentName.BREAKFAST), breakfast.title)
             assertEquals(PatientMedicationGroupTitle.Default(DefaultCompartmentName.DINNER), dinner.title)
-            assertEquals(
-                listOf(PatientMedicationGroupTitle.Default(DefaultCompartmentName.DINNER)),
-                breakfast.entries.single().alsoAt,
-            )
-            assertEquals(
-                listOf(PatientMedicationGroupTitle.Default(DefaultCompartmentName.BREAKFAST)),
-                dinner.entries.single().alsoAt,
-            )
             assertEquals(listOf(LocalTime.of(8, 0)), breakfast.times)
             assertEquals(listOf(LocalTime.of(20, 0)), dinner.times)
             cancelAndIgnoreRemainingEvents()
@@ -338,7 +330,6 @@ class PatientMedicationsViewModelTest {
             val entry = state.groups.single().entries.single()
             assertEquals(listOf(LocalTime.of(7, 30), LocalTime.of(9, 0)), entry.doses.map { it.time })
             assertEquals(listOf(BigDecimal("1"), BigDecimal("0.5")), entry.doses.map { it.quantity })
-            assertTrue(entry.alsoAt.isEmpty())
             assertEquals(listOf(LocalTime.of(7, 30), LocalTime.of(9, 0)), state.groups.single().times)
             cancelAndIgnoreRemainingEvents()
         }

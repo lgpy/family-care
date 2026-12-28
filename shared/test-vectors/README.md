@@ -162,7 +162,7 @@ Compare numbers with a tolerance of `1e-9`.
   the dose log (D6 — the dose log already *is* an append-only ledger).
 - **Baseline:** the `count` with the latest `occurred_at` (ties by `id`, the
   greater wins). Without any count the baseline is `0` at the beginning of time.
-- **Stock** = baseline + Σ refills − Σ discards with `occurred_at` **after** the
+- **Stock** = in time order, baseline + Σ refills − Σ discards with `occurred_at` **after** the
   baseline − Σ taken quantities of the **effective** dose-log entries with
   `actual_at` **after** the baseline. Movements/doses at or before the baseline
   instant are already reflected in the count.
@@ -172,7 +172,10 @@ Compare numbers with a tolerance of `1e-9`.
   `skipped` never deducts. A `taken` entry with `actual_quantity = null`
   deducts its slot's quantity: the regimen's `times[]` entry whose `time`
   equals the time part of `scheduled_local` (0 if none).
-- Stock is **not** clamped; it can go negative (doses recorded without a
+- **A refill starts from at least 0:** before adding a refill, a negative running
+  stock becomes `0`, so doses recorded before anyone counted never eat into the
+  box just bought. At the same instant, doses and discards come before refills.
+- Stock is otherwise **not** clamped; it can go negative (doses recorded without a
   count). The UI shows `max(stock, 0)`.
 - **Active regimen:** the regimen with `start_date ≤ today ≤ end_date` (or no
   end date); if several, the latest `start_date`. None ⇒ consumption `0`.

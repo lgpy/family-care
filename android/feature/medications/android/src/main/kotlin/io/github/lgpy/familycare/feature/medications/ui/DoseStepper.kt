@@ -68,6 +68,7 @@ fun DoseStepper(
     modifier: Modifier = Modifier,
     time: String? = null,
     isError: Boolean = false,
+    supportingText: String? = null,
 ) {
     val amount = parseDoseQuantity(text)
     var typing by rememberSaveable { mutableStateOf(false) }
@@ -118,6 +119,14 @@ fun DoseStepper(
                         color = amountColor,
                         textAlign = TextAlign.Center,
                     )
+                    supportingText?.let {
+                        Text(
+                            text = it,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                        )
+                    }
                     if (amount != null) {
                         PillAmount(look = pillLook, quantity = amount, size = 28.dp)
                     }

@@ -55,6 +55,7 @@ object FcIcons {
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add)
     val AddCircle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add_circle)
     val Remove: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_remove)
+    val Backspace: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_backspace)
     val Check: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_check)
     val Cancel: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_cancel)
     val Search: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_search)

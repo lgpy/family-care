@@ -87,6 +87,8 @@ class StockVectorTest {
             "double-confirmation-deducts-twice",
             "dose-before-the-count-is-ignored",
             "no-count-goes-negative-and-is-low",
+            "first-refill-without-a-count-is-what-was-bought",
+            "refill-after-the-count-ran-below-zero-starts-from-zero",
             "no-regimen-active-today-is-never-low",
             "new-regimen-version-from-today-and-null-quantity",
             "zero-threshold-low-only-at-zero-days",
