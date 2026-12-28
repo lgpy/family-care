@@ -238,6 +238,13 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** prescriptions say "for 7 days", not an end date. Counting the end date by hand gives too many or too few doses when a course starts partway through a day.
 - **Trade-off accepted:** app versions from before this ignore both columns. They stop a course on the right day but may show extra doses after the last one, and they show no review. The server must have `20261228120000_course_length.sql` before phones get this version. A length-only change does not appear in Activity.
 
+### D42 - Phones say what they cannot read, and which version they run
+- **Decision:** a schedule or medicine this app version cannot read is kept and shown as "Times not known on this phone", never dropped or replaced by an older version of the schedule. If this phone would have reminded about it, Today says first of all that the app needs an update. Its schedule cannot be changed or stopped from that phone.
+- **App versions:** each phone writes its version and the day it was last opened to `core.app_installs`, at most once a day per version. There is one row per phone and person, so a second, older phone is not hidden. A person is judged by the phone furthest behind among those opened in the last 30 days, or by the last one opened. Family circle shows it to every member.
+- **Naming a phone:** Today names another person only when their phone would miss a reminder or a missed-dose alert for a schedule in use. Each `ScheduleType` states the oldest app version that can read it (`minAppVersion`); today's types are read by every version, so nobody is named yet.
+- **Why:** an app version from before this ignores a schedule type it does not know: no reminder, no alert, no error. This has to be on every caregiver's phone before a new schedule type is used.
+- **Trade-off accepted:** versions up to 0.12.0 can neither recognise an unknown schedule nor report a version, so they show as "Version not known". The server must have `20261229120000_app_versions.sql`, and then the updated sync rules, before phones get this version. Without the table the report is dropped silently. The report is not audited, stores the day only, and identifies the phone by a hash.
+
 ---
 
 ## Open questions

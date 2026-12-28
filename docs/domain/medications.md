@@ -29,6 +29,7 @@ Medication ──< Regimen (versioned) ──> dose slots (computed)
 - **Quantity per time slot**, which can differ (e.g. 1 at 08:00, ½ at 21:00). Fractions allowed.
 - Times stored as **local wall-clock time + time zone** (e.g. 08:00 Europe/Lisbon).
 - **Versioned:** a regimen is never edited in place, except to move the end of a course that is still running (D41). A dose change ends the current regimen and starts a new one. History stays accurate ("5 mg until 3 March, 10 mg since").
+- A version the app cannot read (a newer schedule type) is kept as unreadable, never skipped or replaced by an older version (D42). A new `ScheduleType` must set `minAppVersion`.
 - Deferred: "as needed" (PRN), tapering, every-N-hours.
 
 ## Dose slots — when each dose is due

@@ -603,6 +603,7 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
         parts += doseTexts.joinToString(comma)
     }
 
+    if (entry.item.item.scheduleUnreadable) parts += stringResource(R.string.meds_unreadable_body)
     entry.medication.instructions?.let { parts += it }
 
     when (entry.scheduleType) {
@@ -636,6 +637,7 @@ private fun groupTitleText(title: PatientMedicationGroupTitle): String = when (t
     is PatientMedicationGroupTitle.Custom -> title.label
     is PatientMedicationGroupTitle.Default -> stringResource(title.name.labelRes())
     PatientMedicationGroupTitle.NoSchedule -> stringResource(R.string.meds_by_time_no_schedule)
+    PatientMedicationGroupTitle.Unreadable -> stringResource(R.string.meds_unreadable_title)
 }
 
 private fun DefaultCompartmentName.labelRes(): Int = when (this) {
@@ -700,6 +702,10 @@ private fun MedicationRow(item: PatientMedicationUi, onClick: () -> Unit) {
                         icon = FcIcons.Schedule,
                         text = regimenAmountTimesSummary(regimen, item.medication.stockUnit),
                     )
+                }
+
+                if (item.item.scheduleUnreadable) {
+                    MedsMetaItem(icon = FcIcons.Schedule, text = stringResource(R.string.meds_unreadable_body))
                 }
 
                 item.medication.instructions?.let { note -> MedsInstructionsItem(note) }

@@ -134,6 +134,7 @@ fun MedicationDetailScreen(
             canWrite = uiState.canWrite,
             stopped = stopped,
             canDiscard = uiState.stock != null,
+            scheduleUnreadable = uiState.medication?.scheduleUnreadable == true,
             onBack = onBack,
             onEdit = onEdit,
             onChangeSchedule = onChangeSchedule,
@@ -202,6 +203,7 @@ fun MedicationDetailScreen(
 
                 WhenSection(
                     regimen = item.currentRegimen,
+                    unreadable = item.scheduleUnreadable,
                     foodNote = medication.instructions,
                     reviewOn = medication.reviewOn?.takeIf { !uiState.reviewDue && medication.stoppedAt == null },
                     canEdit = canAct && item.currentRegimen != null,
@@ -217,6 +219,7 @@ fun MedicationDetailScreen(
                             summary = overview.summary,
                             adding = uiState.extension?.added?.quantity ?: BigDecimal.ZERO,
                             tracked = overview.tracked,
+                            scheduleUnreadable = item.scheduleUnreadable,
                             stockUnit = medication.stockUnit,
                             canWrite = canAct,
                             onRefill = viewModel::requestRefill,
@@ -298,6 +301,8 @@ private fun DetailTopBar(
     canWrite: Boolean,
     stopped: Boolean,
     canDiscard: Boolean,
+    /** A schedule this app cannot read cannot be changed or stopped here (D42). */
+    scheduleUnreadable: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onChangeSchedule: () -> Unit,
@@ -305,7 +310,8 @@ private fun DetailTopBar(
     onStop: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = canWrite && (!stopped || canDiscard)
+    val canChangeSchedule = !stopped && !scheduleUnreadable
+    val hasMenu = canWrite && (canChangeSchedule || canDiscard)
 
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
@@ -332,7 +338,7 @@ private fun DetailTopBar(
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (!stopped) {
+                    if (canChangeSchedule) {
                         DropdownMenuItem(
                             text = { Text(text = stringResource(R.string.meds_detail_change)) },
                             leadingIcon = { Icon(imageVector = FcIcons.Schedule, contentDescription = null) },
@@ -352,7 +358,7 @@ private fun DetailTopBar(
                             },
                         )
                     }
-                    if (!stopped) {
+                    if (canChangeSchedule) {
                         DropdownMenuItem(
                             text = {
                                 Text(
@@ -483,6 +489,7 @@ private fun MedicationHero(
 @Composable
 private fun WhenSection(
     regimen: Regimen?,
+    unreadable: Boolean,
     foodNote: String?,
     reviewOn: LocalDate?,
     canEdit: Boolean,
@@ -504,7 +511,9 @@ private fun WhenSection(
             ) {
                 Text(
                     text = regimen?.let { regimenSummary(it) }
-                        ?: stringResource(R.string.meds_stock_no_schedule),
+                        ?: stringResource(
+                            if (unreadable) R.string.meds_unreadable_body else R.string.meds_stock_no_schedule,
+                        ),
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -561,6 +570,8 @@ private fun StockSection(
     summary: StockSummary,
     adding: BigDecimal,
     tracked: Boolean,
+    /** How long the stock lasts is then unknown: only the count is shown (D42). */
+    scheduleUnreadable: Boolean,
     stockUnit: String,
     canWrite: Boolean,
     onRefill: () -> Unit,
@@ -593,7 +604,7 @@ private fun StockSection(
                 )
             }
 
-            val needed = summary.neededToFinish?.plus(adding)
+            val needed = summary.neededToFinish?.plus(adding).takeUnless { scheduleUnreadable }
             val covered = needed != null && summary.displayStock >= needed
             // Nothing left to take and nothing left over needs no line.
             if (needed != null && (needed.signum() > 0 || summary.displayStock.signum() > 0)) {
@@ -603,7 +614,9 @@ private fun StockSection(
                     fontWeight = if (covered) null else FontWeight.Bold,
                 )
             }
-            if (days != null && !covered) {
+            if (scheduleUnreadable) {
+                Unit
+            } else if (days != null && !covered) {
                 StockMeter(
                     daysLeft = pluralStringResource(R.plurals.meds_stock_days_left, days, days),
                     fraction = stockMeterFraction(days),

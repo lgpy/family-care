@@ -50,6 +50,13 @@ interface MedicationRepository {
      */
     val activeMedications: Flow<List<MedicationWithRegimens>>
 
+    /**
+     * The medicines of the current circle, not stopped, with doses still to come
+     * that this app cannot work out: their schedule, or the medicine itself, was
+     * written by a newer version (D42). Nothing reminds about them on this phone.
+     */
+    val unreadableMedicines: Flow<List<UnreadableMedicine>>
+
     /** One medication of the current circle, or null when it is not local. */
     fun observeMedication(medicationId: MedicationId): Flow<MedicationWithRegimens?>
 

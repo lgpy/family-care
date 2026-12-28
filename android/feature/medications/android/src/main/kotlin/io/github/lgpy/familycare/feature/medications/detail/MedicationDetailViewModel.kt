@@ -88,7 +88,7 @@ class MedicationDetailViewModel(
             extension = state.extension?.previewed(current),
             reviewDue = loaded?.medication?.let {
                 ReviewRules.isDue(it, now().atZone(ZoneId.systemDefault()).toLocalDate())
-            } == true,
+            } == true && !loaded.scheduleUnreadable,
             recentEntries = entries
                 .sortedWith(compareByDescending<DoseLogEntry> { it.scheduledLocal }.thenByDescending { it.actualAt })
                 .take(MedicationDetailUiState.RECENT_ENTRIES),

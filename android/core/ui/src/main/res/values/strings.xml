@@ -1290,6 +1290,22 @@
     <string name="meds_review_open">Open</string>
     <string name="meds_review_later">Remind me tomorrow</string>
     <string name="meds_review_on">Review on %1$s</string>
+    <!-- App versions (D42) -->
+    <string name="meds_attention_update_title">Update Family Care on this phone</string>
+    <!-- %1$s: "Medicine E (Rosa)", or several joined with commas and "and" -->
+    <string name="meds_attention_update_body">It won’t remind you about %1$s until you do.</string>
+    <string name="meds_attention_phone_title">%1$s’s phone needs an update</string>
+    <string name="meds_attention_phone_body">It won’t remind %1$s about %2$s.</string>
+    <string name="meds_medicine_of">%1$s (%2$s)</string>
+    <string name="meds_unreadable_title">Times not known on this phone</string>
+    <string name="meds_unreadable_supporting">%1$s · this medicine needs a newer version of the app</string>
+    <string name="meds_unreadable_body">This medicine needs a newer version of the app</string>
+    <string name="export_schedule_unreadable">schedule not known, this app needs an update</string>
+    <string name="family_circle_version_current">Version %1$s · up to date</string>
+    <string name="family_circle_version_old">Version %1$s · needs an update</string>
+    <string name="family_circle_version_unknown">Version not known</string>
+    <string name="family_circle_version_ask">Ask %1$s to update and open Family Care.</string>
+    <string name="family_circle_last_opened">Last opened %1$s</string>
     <string name="meds_attention_review_title">Review %1$s</string>
     <string name="meds_attention_review_body">%1$s · keep going or stop?</string>
     <string name="meds_review_notification_title">Time to review %1$s</string>

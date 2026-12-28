@@ -25,6 +25,30 @@ data class PatientDoseSettings(
 )
 
 /**
+ * A regimen version this app cannot read: a schedule type newer than the app,
+ * or a malformed column (D42). Its days are kept as far as they can be read.
+ */
+data class UnreadableRegimen(val startDate: LocalDate?, val endDate: LocalDate?) {
+
+    /** Whether it may still have doses on or after [date]; unknown counts as yes. */
+    fun mayApplyFrom(date: LocalDate): Boolean = endDate?.isBefore(date) != true
+}
+
+/**
+ * A medicine of the circle with doses this phone cannot work out (D42).
+ *
+ * @param medication Null when the medicine's own row cannot be read either.
+ */
+data class UnreadableMedicine(
+    val id: MedicationId,
+    val patientId: PatientId,
+    val patientName: String,
+    val name: String,
+    val strength: String?,
+    val medication: Medication?,
+)
+
+/**
  * One medication with every version of its regimen, plus the patient settings
  * that decide dose status.
  *
@@ -36,13 +60,36 @@ data class MedicationWithRegimens(
     val medication: Medication,
     val regimens: List<Regimen>,
     val patient: PatientDoseSettings,
+    /** Versions this app cannot read, which [regimens] leaves out (D42). */
+    val unreadable: List<UnreadableRegimen> = emptyList(),
 ) {
 
     /** Shorthand for the medication's id. */
     val id: MedicationId get() = medication.id
 
-    /** The newest regimen version; null when the medication has no regimen yet. */
+    /**
+     * Whether the newest version is one this app cannot read. The schedule is
+     * then unknown: an older version must not be shown, or changed, as if it
+     * were the current one.
+     */
+    val scheduleUnreadable: Boolean
+        get() = unreadable.any { version ->
+            version.startDate == null || regimens.none { it.startDate.isAfter(version.startDate) }
+        }
+
+    /** The oldest app version that can read every schedule with doses from [today] on. */
+    fun minAppVersion(today: LocalDate): Int =
+        regimens.filterNot { it.endDate?.isBefore(today) == true }
+            .maxOfOrNull { it.scheduleType.minAppVersion } ?: 0
+
+    /**
+     * The newest regimen version; null when the medication has no regimen yet
+     * or the newest one cannot be read ([scheduleUnreadable]).
+     */
     val currentRegimen: Regimen?
+        get() = if (scheduleUnreadable) null else newestReadable
+
+    private val newestReadable: Regimen?
         get() = regimens.filter { it.isOpenEnded }.maxByOrNull { it.startDate }
             ?: regimens.maxByOrNull { it.startDate }
 

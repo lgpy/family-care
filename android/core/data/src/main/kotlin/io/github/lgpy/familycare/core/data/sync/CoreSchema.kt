@@ -130,6 +130,27 @@ internal object CoreSyncedTables : SyncedTables {
                 duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
             ),
         ),
+        SyncedTable(
+            schema = CORE_SCHEMA,
+            table = Table(
+                name = APP_INSTALLS_TABLE,
+                columns = listOf(
+                    Column.text("user_id"),
+                    Column.integer("version_code"),
+                    Column.text("version_name"),
+                    Column.text("last_opened_on"),
+                    Column.text("created_at"),
+                    Column.text("updated_at"),
+                ),
+            ),
+            // Each phone writes its own row (D42). After a reinstall the row is
+            // already on the server, so the insert falls back to an update.
+            upload = UploadPolicy(
+                insertColumns = setOf("user_id", "version_code", "version_name", "last_opened_on"),
+                updateColumns = setOf("user_id", "version_code", "version_name", "last_opened_on"),
+                duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
+            ),
+        ),
     )
 }
 
@@ -147,6 +168,7 @@ internal const val CARE_CIRCLES_TABLE: String = "care_circles"
 internal const val MEMBERSHIPS_TABLE: String = "memberships"
 internal const val PROFILES_TABLE: String = "profiles"
 internal const val PATIENTS_TABLE: String = "patients"
+internal const val APP_INSTALLS_TABLE: String = "app_installs"
 
 /** PostgREST schema of the core tables, from the `Accept-Profile`/`Content-Profile` headers. */
 internal const val CORE_SCHEMA: String = "core"

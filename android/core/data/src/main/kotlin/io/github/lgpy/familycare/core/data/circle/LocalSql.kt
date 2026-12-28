@@ -157,3 +157,24 @@ internal const val UPDATE_PROFILE_DISPLAY_NAME = """
 internal const val UPDATE_PROFILE_PREFERRED_LANGUAGE = """
     UPDATE profiles SET preferred_language = ? WHERE id = ?
 """
+
+/** Every phone of the circle: the sync stream already limits the rows to it. */
+internal const val SELECT_APP_INSTALLS = """
+    SELECT id, user_id, version_code, version_name, last_opened_on FROM app_installs
+"""
+
+/** One phone's row. */
+internal const val SELECT_APP_INSTALL = """
+    SELECT id, user_id, version_code, version_name, last_opened_on FROM app_installs WHERE id = ?
+"""
+
+/** This phone's first record for the signed-in user. */
+internal const val INSERT_APP_INSTALL = """
+    INSERT INTO app_installs (id, user_id, version_code, version_name, last_opened_on)
+    VALUES (?, ?, ?, ?, ?)
+"""
+
+/** This phone's new version or day; the last parameter is the id. */
+internal const val UPDATE_APP_INSTALL = """
+    UPDATE app_installs SET version_code = ?, version_name = ?, last_opened_on = ? WHERE id = ?
+"""

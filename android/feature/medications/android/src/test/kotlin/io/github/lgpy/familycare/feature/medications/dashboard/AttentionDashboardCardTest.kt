@@ -1,5 +1,7 @@
 package io.github.lgpy.familycare.feature.medications.dashboard
 
+import io.github.lgpy.familycare.feature.medications.domain.MedicationId
+import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.slot
@@ -62,6 +64,33 @@ class AttentionDashboardCardTest {
 
         assertEquals(
             listOf("Patient", "LowStock", "Reminders"),
+            rows.map { it::class.simpleName },
+        )
+    }
+
+    @Test
+    fun `this phone's update comes before the doses, someone else's after them`() {
+        val medicine = MedicineOf("Metformin", "Grandpa")
+        val rows = attentionRows(
+            doses = NeedsAttentionUiState(groups = listOf(doseGroup)),
+            stock = LowStockUiState(loaded = true, lines = listOf(lowStockLine)),
+            health = null,
+            versions = AppVersionsUiState(
+                unreadable = listOf(
+                    UnreadableLine(
+                        medicationId = MedicationId("med-9"),
+                        patientId = PatientId("patient-1"),
+                        medicine = medicine,
+                        canOpen = true,
+                        wouldRemindMe = true,
+                    ),
+                ),
+                outdatedPhones = listOf(OutdatedPhoneLine("Rui", listOf(medicine))),
+            ),
+        )
+
+        assertEquals(
+            listOf("UpdateThisPhone", "Patient", "OutdatedPhone", "LowStock"),
             rows.map { it::class.simpleName },
         )
     }

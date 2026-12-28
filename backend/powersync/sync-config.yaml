@@ -40,6 +40,11 @@ streams:
     auto_subscribe: true
     query: SELECT * FROM "core"."profiles" WHERE id IN (SELECT user_id FROM "core"."memberships" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
 
+  # The app version and last-opened day of every co-member's phone (D42).
+  app_installs:
+    auto_subscribe: true
+    query: SELECT * FROM "core"."app_installs" WHERE user_id IN (SELECT user_id FROM "core"."memberships" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
+
   # Every patient in the circle, for every role (viewers included).
   patients:
     auto_subscribe: true

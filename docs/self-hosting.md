@@ -151,6 +151,7 @@ grant select on table core.care_circles to powersync_role;
 grant select on table core.memberships to powersync_role;
 grant select on table core.profiles to powersync_role;
 grant select on table core.patients to powersync_role;
+grant select on table core.app_installs to powersync_role;
 grant select on table meds.medications to powersync_role;
 grant select on table meds.regimens to powersync_role;
 grant select on table meds.dose_log to powersync_role;

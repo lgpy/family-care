@@ -83,6 +83,9 @@ sealed interface PatientMedicationGroupTitle {
 
     /** Medicines with no current regimen. */
     data object NoSchedule : PatientMedicationGroupTitle
+
+    /** The schedule needs a newer version of the app (D42). */
+    data object Unreadable : PatientMedicationGroupTitle
 }
 
 /** One dose time in a By-time group, with the quantity the regimen gives then. */
@@ -387,12 +390,16 @@ internal fun buildByTimeGroups(
             entries = sorted,
         )
     }
-    if (unscheduled.isNotEmpty()) {
+    val (unreadable, none) = unscheduled.partition { it.item.item.scheduleUnreadable }
+    listOf(
+        PatientMedicationGroupTitle.Unreadable to unreadable,
+        PatientMedicationGroupTitle.NoSchedule to none,
+    ).filter { (_, entries) -> entries.isNotEmpty() }.forEach { (title, entries) ->
         groups += PatientMedicationGroup(
-            title = PatientMedicationGroupTitle.NoSchedule,
+            title = title,
             compartmentIndex = null,
             times = emptyList(),
-            entries = unscheduled.sortedWith(
+            entries = entries.sortedWith(
                 compareBy(
                     { it.medication.name.lowercase() },
                     { it.medication.id.value },

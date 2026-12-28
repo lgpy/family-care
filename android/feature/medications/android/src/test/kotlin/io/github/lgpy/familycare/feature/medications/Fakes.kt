@@ -1,6 +1,8 @@
 package io.github.lgpy.familycare.feature.medications
 
 import app.cash.turbine.TurbineTestContext
+import io.github.lgpy.familycare.core.domain.circle.AppInstall
+import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircle
 import io.github.lgpy.familycare.core.domain.circle.CareCircleId
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
@@ -28,6 +30,7 @@ import io.github.lgpy.familycare.feature.medications.data.PatientDoseSettings
 import io.github.lgpy.familycare.feature.medications.data.StockOverview
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
 import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
+import io.github.lgpy.familycare.feature.medications.data.UnreadableMedicine
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntryId
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
@@ -234,6 +237,9 @@ class FakeMedicationRepository : MedicationRepository {
     val activeFlow = MutableStateFlow<List<MedicationWithRegimens>>(emptyList())
 
     override val activeMedications: Flow<List<MedicationWithRegimens>> = activeFlow
+
+    val unreadableFlow = MutableStateFlow<List<UnreadableMedicine>>(emptyList())
+    override val unreadableMedicines: Flow<List<UnreadableMedicine>> = unreadableFlow
 
     val created = mutableListOf<CreateCall>()
     var createResult: MedsResult<MedicationId>? = null
@@ -618,4 +624,11 @@ class FakePatientRepository : PatientRepository {
         patientId: PatientId,
         format: io.github.lgpy.familycare.core.domain.circle.PatientExportFormat,
     ): CoreResult<Unit> = CoreResult.Success(Unit)
+}
+
+class FakeAppInstallRepository : AppInstallRepository {
+    val installsFlow = MutableStateFlow<List<AppInstall>>(emptyList())
+    override val installs: Flow<List<AppInstall>> = installsFlow
+
+    override suspend fun recordOpened() = Unit
 }

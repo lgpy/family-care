@@ -141,7 +141,13 @@ class MedicationsExportSource(
         val stock = overview?.summary?.displayStock ?: java.math.BigDecimal.ZERO
         return ExportBlock.Paragraph(
             "${item.medication.name}${strength(item.medication)} — " +
-                schedule(item.currentRegimen) + ". " +
+                (
+                    if (item.scheduleUnreadable) {
+                        resources.getString(R.string.export_schedule_unreadable)
+                    } else {
+                        schedule(item.currentRegimen)
+                    }
+                ) + ". " +
                 resources.getString(
                     R.string.export_stock,
                     stock.toPlainString(),

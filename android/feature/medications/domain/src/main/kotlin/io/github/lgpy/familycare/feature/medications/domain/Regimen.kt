@@ -13,7 +13,15 @@ import java.time.temporal.ChronoUnit
  * mapped onto [DAILY], because that would silently change when doses are due:
  * [fromServer] returns null.
  */
-enum class ScheduleType(val serverValue: String) {
+enum class ScheduleType(
+    val serverValue: String,
+    /**
+     * The oldest app `versionCode` that can read this schedule, 0 when every
+     * version can. A type added later sets the version it ships in, so Today can
+     * name the phones that would miss it (D42).
+     */
+    val minAppVersion: Int = 0,
+) {
     /** Every day at the regimen's times. */
     DAILY("daily"),
 

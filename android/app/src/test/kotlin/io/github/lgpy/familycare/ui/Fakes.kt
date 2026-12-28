@@ -5,6 +5,8 @@ import io.github.lgpy.familycare.core.data.auth.AuthRepository
 import io.github.lgpy.familycare.core.data.auth.EmailSignUpOutcome
 import io.github.lgpy.familycare.core.data.sync.SyncService
 import io.github.lgpy.familycare.core.domain.auth.AuthState
+import io.github.lgpy.familycare.core.domain.circle.AppInstall
+import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircle
 import io.github.lgpy.familycare.core.domain.circle.CareCircleId
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
@@ -330,4 +332,11 @@ internal suspend fun <T> TurbineTestContext<T>.awaitWhere(predicate: (T) -> Bool
         item = awaitItem()
     }
     return item
+}
+
+class FakeAppInstallRepository : AppInstallRepository {
+    val installsFlow = MutableStateFlow<List<AppInstall>>(emptyList())
+    override val installs: Flow<List<AppInstall>> = installsFlow
+
+    override suspend fun recordOpened() = Unit
 }

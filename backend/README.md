@@ -478,7 +478,7 @@ append-only against clients and the table owner).
 at a time, iterating `pg_class`: at least one table exists, RLS is enabled
 **and forced** on every `core` table, nothing is granted to `PUBLIC` or `anon`,
 `authenticated` may use the schema, the `powersync` publication contains
-exactly the eleven synced tables, and the M1 `sync_probe` table is gone while
+exactly the twelve synced tables, and the M1 `sync_probe` table is gone while
 `core.set_updated_at()` remains.
 
 `core_m2_fixes_test.sql` covers the follow-up migration: removed-member cleanup

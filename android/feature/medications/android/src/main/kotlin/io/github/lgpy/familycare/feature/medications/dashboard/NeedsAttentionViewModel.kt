@@ -115,7 +115,8 @@ class NeedsAttentionViewModel(
                     )
                 },
             reviews = if (role.canWrite) {
-                medications.filter { it.id !in others && ReviewRules.isDue(it.medication, today()) }
+                medications
+                    .filter { it.id !in others && !it.scheduleUnreadable && ReviewRules.isDue(it.medication, today()) }
                     .map {
                         ReviewLine(
                             patientId = it.patient.patientId,

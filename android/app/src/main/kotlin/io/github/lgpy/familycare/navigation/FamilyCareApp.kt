@@ -174,6 +174,7 @@ fun FamilyCareApp(
                     // The first-run card on Today starts the same Add patient
                     // flow as the Patients tab (D5: the shell wires the route).
                     onAddPatient = { navController.navigate(Destination.PatientNew.route) },
+                    onOpenFamilyCircle = { navController.navigate(Destination.FamilyCircle.route) },
                 )
             }
             composable(Destination.Patients.route) {

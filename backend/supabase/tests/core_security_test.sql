@@ -92,10 +92,10 @@ select is(
   (select string_agg(schemaname || '.' || tablename, ',' order by schemaname, tablename)
      from pg_publication_tables
     where pubname = 'powersync'),
-  'appointments.appointments,core.care_circles,core.memberships,core.patients,'
+  'appointments.appointments,core.app_installs,core.care_circles,core.memberships,core.patients,'
   'core.profiles,info.patient_info,meds.dose_log,meds.medications,'
   'meds.pill_organizers,meds.regimens,meds.stock_movements',
-  'publication powersync contains exactly the M2 core tables, the M3-M5 meds tables, the M6 appointments/info tables and the D35 pill organizer'
+  'publication powersync contains exactly the M2 core tables, the D42 app installs, the M3-M5 meds tables, the M6 appointments/info tables and the D35 pill organizer'
 );
 
 -- --- The M1 sync probe is gone ----------------------------------------------

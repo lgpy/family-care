@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -41,9 +42,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,6 +56,10 @@ import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
+import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
@@ -140,6 +147,7 @@ fun FamilyCircleScreen(
         uiState.members.forEach { member ->
             MemberRow(
                 member = member,
+                version = uiState.versions[member.userId],
                 canRemove = uiState.isOwner && !member.isMe,
                 onRemove = { viewModel.requestRemoveMember(member) },
             )
@@ -350,6 +358,7 @@ fun FamilyCircleScreen(
 @Composable
 private fun MemberRow(
     member: CircleMember,
+    version: MemberVersion?,
     canRemove: Boolean,
     onRemove: () -> Unit,
 ) {
@@ -373,12 +382,64 @@ private fun MemberRow(
                 text = stringResource(member.role.labelRes()),
                 style = MaterialTheme.typography.bodyMedium,
             )
+            VersionLines(name = rawName, version = version)
         }
         if (canRemove) {
             TextButton(onClick = onRemove) {
                 Text(text = stringResource(R.string.family_circle_remove))
             }
         }
+    }
+}
+
+/**
+ * "Version 0.13.0 · up to date", or in amber when the phone is behind, with the
+ * day it was last opened: that tells an old phone in use from one put away. A
+ * phone from before D42 cannot say its version, so the line says what to do.
+ */
+@Composable
+private fun VersionLines(name: String, version: MemberVersion?) {
+    if (version != null && !version.needsUpdate) {
+        Text(
+            text = stringResource(R.string.family_circle_version_current, version.versionName),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        return
+    }
+    val accent = FamilyCareTheme.colors.attentionAccent
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = FcIcons.ErrorFilled,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = version?.let { stringResource(R.string.family_circle_version_old, it.versionName) }
+                ?: stringResource(R.string.family_circle_version_unknown),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+        )
+    }
+    Text(
+        text = version?.let { stringResource(R.string.family_circle_last_opened, dayAndMonth(it.lastOpenedOn)) }
+            ?: stringResource(R.string.family_circle_version_ask, name),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** "26 Dec", in the locale's own order. */
+@Composable
+private fun dayAndMonth(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(date, locale) {
+        date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
     }
 }
 

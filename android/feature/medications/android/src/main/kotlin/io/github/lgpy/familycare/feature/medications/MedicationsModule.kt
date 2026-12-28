@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.feature.medications
 
 import android.util.Log
 import io.github.lgpy.familycare.core.data.DataLayer
+import io.github.lgpy.familycare.feature.medications.dashboard.AppVersionsViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.DosesTodayViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.LowStockViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.NeedsAttentionViewModel
@@ -76,6 +77,16 @@ val medicationsModule: Module = module {
     }
 
     viewModel { ReminderHealthViewModel(checker = get()) }
+
+    // D42: what an out-of-date phone would miss.
+    viewModel {
+        AppVersionsViewModel(
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+            appInstallRepository = get(),
+        )
+    }
 
     viewModel {
         MissedDosesViewModel(

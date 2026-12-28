@@ -76,12 +76,16 @@ internal suspend fun uploadTransaction(
         val failure = failureOf(cause)
         if (!failure.isPermanent) throw cause
 
-        rejections.record(
-            RejectedUpload(
-                change = rejectedChangeOf(failedWrite?.table),
-                reason = failure.rejectionReason(),
-            ),
-        )
+        // The phone writes its own version row, not the user: a server without
+        // the table must not tell them a change of theirs was refused.
+        if (failedWrite?.table != APP_INSTALLS_TABLE) {
+            rejections.record(
+                RejectedUpload(
+                    change = rejectedChangeOf(failedWrite?.table),
+                    reason = failure.rejectionReason(),
+                ),
+            )
+        }
         complete()
     }
 }

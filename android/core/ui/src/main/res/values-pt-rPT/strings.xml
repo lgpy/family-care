@@ -1296,6 +1296,22 @@
     <string name="meds_review_open">Abrir</string>
     <string name="meds_review_later">Lembrar amanhã</string>
     <string name="meds_review_on">Rever em %1$s</string>
+    <!-- App versions (D42) -->
+    <string name="meds_attention_update_title">Atualize a Family Care neste telemóvel</string>
+    <!-- %1$s: "Medicine E (Rosa)", or several joined with commas and "e" -->
+    <string name="meds_attention_update_body">Até lá, não avisa das tomas de %1$s.</string>
+    <string name="meds_attention_phone_title">O telemóvel de %1$s precisa de uma atualização</string>
+    <string name="meds_attention_phone_body">Não avisa %1$s das tomas de %2$s.</string>
+    <string name="meds_medicine_of">%1$s (%2$s)</string>
+    <string name="meds_unreadable_title">Horários desconhecidos neste telemóvel</string>
+    <string name="meds_unreadable_supporting">%1$s · este medicamento precisa de uma versão mais recente da app</string>
+    <string name="meds_unreadable_body">Este medicamento precisa de uma versão mais recente da app</string>
+    <string name="export_schedule_unreadable">horário desconhecido, esta app precisa de uma atualização</string>
+    <string name="family_circle_version_current">Versão %1$s · atualizada</string>
+    <string name="family_circle_version_old">Versão %1$s · precisa de uma atualização</string>
+    <string name="family_circle_version_unknown">Versão desconhecida</string>
+    <string name="family_circle_version_ask">Peça a %1$s para atualizar e abrir a Family Care.</string>
+    <string name="family_circle_last_opened">Aberta pela última vez: %1$s</string>
     <string name="meds_attention_review_title">Rever %1$s</string>
     <string name="meds_attention_review_body">%1$s · continuar ou suspender?</string>
     <string name="meds_review_notification_title">Está na altura de rever %1$s</string>

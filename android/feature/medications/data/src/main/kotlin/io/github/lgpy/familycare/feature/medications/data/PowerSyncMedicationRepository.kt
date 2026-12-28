@@ -95,6 +95,17 @@ internal class PowerSyncMedicationRepository(
             }
         }
 
+    override val unreadableMedicines: Flow<List<UnreadableMedicine>> =
+        signedInUserId.flatMapLatest { userId ->
+            if (userId == null) {
+                flowOf(emptyList())
+            } else {
+                database.watch(SELECT_CIRCLE_MEDICATIONS, listOf(userId)) { cursor ->
+                    cursor.toMedicationRow()
+                }.map { rows -> rows.toUnreadableMedicines(now(), ZoneId.systemDefault()) }
+            }
+        }
+
     override fun observeMedication(medicationId: MedicationId): Flow<MedicationWithRegimens?> =
         signedInUserId.flatMapLatest { userId ->
             if (userId == null) {

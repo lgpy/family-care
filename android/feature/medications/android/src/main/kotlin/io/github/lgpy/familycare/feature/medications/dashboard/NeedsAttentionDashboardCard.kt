@@ -31,6 +31,9 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * The card merges what used to be three separate cards, in this order:
  *
+ * 0. **Update this phone** ([AppVersionsViewModel]) — first of all, because this
+ *    phone will not ring for the medicines it names (D42). It opens Family
+ *    circle, where the versions are.
  * 1. **Unconfirmed doses** ([NeedsAttentionViewModel]) — overdue and missed
  *    groups, one line per person however many times are open ("15 doses to
  *    confirm · 08:00, 13:00"). It opens [OpenDosesScreen], or the dose slot
@@ -38,6 +41,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * 2. **Missed earlier** — one row while doses of the days before today are
  *    still missed ("4 missed doses · Last 7 days"); it opens the missed-doses
  *    list, where each can be marked given or not given, or all cleared.
+ *    Below it, one row per person whose phone is too old to remind them about a
+ *    medicine; it opens Family circle too.
  * 3. **Reviews** — one row per medicine whose review date has come, until someone
  *    keeps it going or stops it (D41); it opens the medicine.
  * 4. **Low stock** ([LowStockViewModel]) — one row naming the medication when
@@ -65,14 +70,15 @@ class NeedsAttentionDashboardCard : DashboardCard {
         val doses by dosesViewModel.uiState.collectAsState()
         val stock by stockViewModel.uiState.collectAsState()
         val health by reminderViewModel.state.collectAsState()
+        val versions by koinViewModel<AppVersionsViewModel>().uiState.collectAsState()
 
-        val rows = attentionRows(doses = doses, stock = stock, health = health)
+        val rows = attentionRows(doses = doses, stock = stock, health = health, versions = versions)
 
         if (rows.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 AttentionCard(
                     items = rows.map { row ->
-                        row.toItem(onNavigate = actions.onNavigate)
+                        row.toItem(actions)
                     },
                 )
             }
@@ -93,6 +99,12 @@ class NeedsAttentionDashboardCard : DashboardCard {
  * card's ordering and its "nothing to say" rule testable without a device.
  */
 internal sealed interface AttentionRow {
+
+    /** This phone cannot read these medicines, so it will not remind about them (D42). */
+    data class UpdateThisPhone(val medicines: List<MedicineOf>) : AttentionRow
+
+    /** Someone else's phone is too old to remind them (D42). */
+    data class OutdatedPhone(val line: OutdatedPhoneLine) : AttentionRow
 
     /** One person's doses to confirm, most urgent time first. */
     data class Patient(val groups: List<DoseGroupUi>) : AttentionRow {
@@ -120,8 +132,8 @@ internal sealed interface AttentionRow {
 }
 
 /**
- * The merged card's rows, in the mockup's order: doses first (most urgent),
- * then the earlier days' missed doses, then reviews, then low stock (one row, whatever the count), then the reminder health row.
+ * The merged card's rows, in the mockup's order: this phone's update first, then
+ * doses (most urgent), the earlier days' missed doses, other people's old phones, reviews, then low stock (one row, whatever the count), then the reminder health row.
  *
  * A healthy reminder setup and an empty stock digest contribute nothing, so an
  * empty result means the card is hidden.
@@ -130,11 +142,14 @@ internal fun attentionRows(
     doses: NeedsAttentionUiState,
     stock: LowStockUiState,
     health: ReminderHealth?,
+    versions: AppVersionsUiState = AppVersionsUiState(),
 ): List<AttentionRow> = buildList {
+    if (versions.notReminded.isNotEmpty()) add(AttentionRow.UpdateThisPhone(versions.notReminded))
     doses.groups.groupBy { it.patientId }.values.forEach { add(AttentionRow.Patient(it)) }
     if (doses.missedEarlier.isNotEmpty()) {
         add(AttentionRow.MissedEarlier(count = doses.missedEarlier.sumOf { it.doseCount }))
     }
+    versions.outdatedPhones.forEach { add(AttentionRow.OutdatedPhone(it)) }
     doses.reviews.forEach { add(AttentionRow.Review(it)) }
     when (stock.lines.size) {
         0 -> Unit
@@ -161,7 +176,24 @@ internal fun showsGiveAction(canWrite: Boolean, allConfirmed: Boolean): Boolean 
     canWrite && !allConfirmed
 
 @Composable
-private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = when (this) {
+private fun AttentionRow.toItem(actions: DashboardActions): AttentionItem = when (this) {
+    is AttentionRow.UpdateThisPhone -> AttentionItem(
+        icon = FcIcons.NotificationsOff,
+        title = stringResource(R.string.meds_attention_update_title),
+        supportingText = stringResource(R.string.meds_attention_update_body, medicineList(medicines)),
+        onClick = actions.onOpenFamilyCircle,
+    )
+
+    is AttentionRow.OutdatedPhone -> {
+        val name = line.name ?: stringResource(R.string.family_circle_member_unnamed)
+        AttentionItem(
+            icon = FcIcons.NotificationsOff,
+            title = stringResource(R.string.meds_attention_phone_title, name),
+            supportingText = stringResource(R.string.meds_attention_phone_body, name, medicineList(line.medicines)),
+            onClick = actions.onOpenFamilyCircle,
+        )
+    }
+
     is AttentionRow.Patient -> {
         val times = groups.map { groupTime(it) }.joinToString(stringResource(R.string.meds_list_comma))
         AttentionItem(
@@ -170,7 +202,7 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
             title = patientName,
             supportingText = pluralStringResource(R.plurals.meds_attention_to_confirm, doseCount, doseCount) +
                 stringResource(R.string.meds_list_separator) + times,
-            onClick = { onNavigate(patientRoute(this)) },
+            onClick = { actions.onNavigate(patientRoute(this)) },
         )
     }
 
@@ -178,7 +210,7 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
         icon = FcIcons.Schedule,
         title = pluralStringResource(R.plurals.meds_attention_missed_title, count, count),
         supportingText = stringResource(R.string.meds_attention_missed_body, RECENT_DOSE_DAYS),
-        onClick = { onNavigate(MedicationsRoutes.MISSED_DOSES) },
+        onClick = { actions.onNavigate(MedicationsRoutes.MISSED_DOSES) },
     )
 
     is AttentionRow.Review -> AttentionItem(
@@ -186,7 +218,7 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
         title = stringResource(R.string.meds_attention_review_title, line.medicine),
         supportingText = stringResource(R.string.meds_attention_review_body, line.patientName),
         onClick = {
-            onNavigate(MedicationsRoutes.medicationDetail(line.patientId.value, line.medicationId.value))
+            actions.onNavigate(MedicationsRoutes.medicationDetail(line.patientId.value, line.medicationId.value))
         },
     )
 
@@ -197,14 +229,14 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
             medicationLabel(line),
         ),
         supportingText = lowStockSupporting(line),
-        onClick = { onNavigate(MedicationsRoutes.SHOPPING) },
+        onClick = { actions.onNavigate(MedicationsRoutes.SHOPPING) },
     )
 
     is AttentionRow.LowStockSummary -> AttentionItem(
         icon = FcIcons.Inventory2,
         title = pluralStringResource(R.plurals.meds_attention_low_stock_summary, count, count),
         supportingText = joinNames(patientNames),
-        onClick = { onNavigate(MedicationsRoutes.SHOPPING) },
+        onClick = { actions.onNavigate(MedicationsRoutes.SHOPPING) },
     )
 
     is AttentionRow.Reminders -> AttentionItem(
@@ -214,9 +246,15 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
             R.string.reminders_health_card_body,
             problemList(problems),
         ),
-        onClick = { onNavigate(ReminderRoutes.SETUP) },
+        onClick = { actions.onNavigate(ReminderRoutes.SETUP) },
     )
 }
+
+/** "Medicine E (Rosa) and Medicine F (Rosa)". */
+@Composable
+private fun medicineList(medicines: List<MedicineOf>): String = joinNames(
+    medicines.map { stringResource(R.string.meds_medicine_of, it.medicine, it.patientName) },
+)
 
 /** Where a person's line goes: their one open dose, or the list of several. */
 internal fun patientRoute(row: AttentionRow.Patient): String =

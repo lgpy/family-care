@@ -2,6 +2,8 @@ package io.github.lgpy.familycare.ui.circle
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
+import io.github.lgpy.familycare.core.domain.circle.AppVersionRules
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.CircleMember
 import io.github.lgpy.familycare.core.domain.circle.CoreError
@@ -11,6 +13,7 @@ import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.InvitationRules
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
 import io.github.lgpy.familycare.core.domain.circle.canManage
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +40,13 @@ data class ShownInvite(
     val code: String,
 )
 
+/** The app version of one member's phone, the one furthest behind when they use several (D42). */
+data class MemberVersion(
+    val versionName: String,
+    val needsUpdate: Boolean,
+    val lastOpenedOn: LocalDate,
+)
+
 /**
  * State of the family circle screen.
  *
@@ -47,6 +57,8 @@ data class ShownInvite(
 data class FamilyCircleUiState(
     val circleName: String = "",
     val members: List<CircleMember> = emptyList(),
+    /** By user id; a member without one runs a version from before D42. */
+    val versions: Map<String, MemberVersion> = emptyMap(),
     val isOwner: Boolean = false,
     val loaded: Boolean = false,
     val invitations: List<Invitation> = emptyList(),
@@ -73,6 +85,8 @@ data class FamilyCircleUiState(
  */
 class FamilyCircleViewModel(
     private val careCircleRepository: CareCircleRepository,
+    appInstallRepository: AppInstallRepository,
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
     private val local = MutableStateFlow(FamilyCircleUiState())
@@ -81,11 +95,21 @@ class FamilyCircleViewModel(
         careCircleRepository.circle,
         careCircleRepository.members,
         careCircleRepository.myRole,
+        appInstallRepository.installs,
         local,
-    ) { circle, members, role, actions ->
+    ) { circle, members, role, installs, actions ->
         actions.copy(
             circleName = circle?.name.orEmpty(),
             members = members,
+            versions = members.mapNotNull { member ->
+                AppVersionRules.furthestBehind(installs, member.userId, today())?.let { phone ->
+                    member.userId to MemberVersion(
+                        versionName = phone.versionName,
+                        needsUpdate = AppVersionRules.needsUpdate(phone, installs),
+                        lastOpenedOn = phone.lastOpenedOn,
+                    )
+                }
+            }.toMap(),
             isOwner = role.canManage,
             loaded = true,
         )

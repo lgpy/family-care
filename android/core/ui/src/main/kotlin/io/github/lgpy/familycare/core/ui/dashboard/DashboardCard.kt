@@ -11,10 +11,13 @@ import androidx.compose.runtime.Composable
  *   appointment's detail, a setup screen).
  * @param onAddPatient Opens the shell's Add patient form. A card uses it only
  *   when its own empty state needs the one action that starts a new circle.
+ * @param onOpenFamilyCircle Opens the shell's Family circle screen, where each
+ *   person's app version is (D42).
  */
 class DashboardActions(
     val onNavigate: (String) -> Unit,
     val onAddPatient: () -> Unit,
+    val onOpenFamilyCircle: () -> Unit,
 )
 
 /**

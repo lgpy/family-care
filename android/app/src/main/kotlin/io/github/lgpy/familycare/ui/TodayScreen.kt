@@ -36,10 +36,15 @@ fun TodayScreen(
     modifier: Modifier = Modifier,
     onOpenRoute: (String) -> Unit = {},
     onAddPatient: () -> Unit = {},
+    onOpenFamilyCircle: () -> Unit = {},
 ) {
     val dashboard = koinInject<DashboardCards>()
-    val actions = remember(onOpenRoute, onAddPatient) {
-        DashboardActions(onNavigate = onOpenRoute, onAddPatient = onAddPatient)
+    val actions = remember(onOpenRoute, onAddPatient, onOpenFamilyCircle) {
+        DashboardActions(
+            onNavigate = onOpenRoute,
+            onAddPatient = onAddPatient,
+            onOpenFamilyCircle = onOpenFamilyCircle,
+        )
     }
 
     Column(

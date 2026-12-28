@@ -43,6 +43,7 @@ Sorted by urgency, not by module. Each section is a card contributed by a module
 - **Missed doses**: doses of the 7 days before today that are still missed appear as one row on Today's attention card ("4 missed doses"). It opens a list by day where each one is marked **It was given** (opens the slot, recorded at the scheduled time unless another time is picked, so a stock count made since is not double-counted) or **Not given** (recorded as skipped right away, no reason asked). **Clear all** empties the list for everyone without saying either; stock does not change and History says "not recorded" (D40).
 - **Late doses today** are one line per person on the attention card ("15 doses to confirm · 08:00, 13:00"), opening that person's doses. "Doses today" leaves out what the card already lists.
 - **Medicines to review** appear on the attention card from their review date until someone chooses, for people who can make changes (D41).
+- **Old app versions**: a medicine this phone cannot read appears under "Times not known on this phone", below today's doses. The attention card says first if this phone will not remind about it, and names other people whose phones would miss a reminder (D42). Both rows open Family circle.
 
 ## 3. Patient profile
 
@@ -83,7 +84,7 @@ Ticking an item asks "How many did you buy?" and records a refill in the stock l
 
 ## 7. More
 
-Circle members and invitations · reminder policy per patient · language · data export.
+Circle members, the app version each one's phone runs (D42), and invitations · reminder policy per patient · language · data export.
 
 ## Walkthrough: one morning
 
