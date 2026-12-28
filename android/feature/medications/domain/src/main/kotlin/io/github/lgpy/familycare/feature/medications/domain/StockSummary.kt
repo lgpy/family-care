@@ -23,6 +23,8 @@ enum class ShoppingStatus {
  * the screen shows `max(stock, 0)` ([displayStock]). [daysRemaining] is null
  * when no regimen is active today (nothing is being consumed), 0 when there is
  * no stock left, and otherwise the floored number of days the stock covers.
+ * [neededToFinish] is what the doses left take, or null for a treatment with no
+ * end.
  */
 data class StockSummary(
     val stock: BigDecimal,
@@ -30,6 +32,7 @@ data class StockSummary(
     val daysRemaining: Int?,
     val low: Boolean,
     val shoppingStatus: ShoppingStatus?,
+    val neededToFinish: BigDecimal? = null,
 ) {
 
     /** What the UI may show: stock never looks negative to a caregiver. */
@@ -73,6 +76,10 @@ data class StockSummary(
  * Consumption and days are computed with [BigDecimal] and **multiply before
  * dividing** (`18 * 7 / 3` is exactly 42, whereas `18 / (3/7)` in floating point
  * can floor to 41).
+ *
+ * ### Treatments that end
+ * What is left to take is counted dose by dose ([CourseRules.dosesLeft]). When
+ * the stock covers it, the medicine is never low, however few days that is.
  */
 object StockRules {
 
@@ -325,7 +332,9 @@ object StockRules {
         val regimen = activeRegimen(regimens, today)
         val consumption = dailyConsumption(regimen)
         val days = daysRemaining(stock, regimen)
-        val low = isLow(days, medication.lowStockThresholdDays)
+        val needed = CourseRules.dosesLeft(regimens, ownEntries, today)?.let(CourseRules::quantityOf)
+        val enoughToFinish = needed != null && stock >= needed
+        val low = !enoughToFinish && isLow(days, medication.lowStockThresholdDays)
 
         return StockSummary(
             stock = stock,
@@ -338,6 +347,7 @@ object StockRules {
                 prescriptionValidUntil = medication.prescriptionValidUntil,
                 today = today,
             ),
+            neededToFinish = needed,
         )
     }
 }

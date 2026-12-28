@@ -13,8 +13,10 @@ import io.github.lgpy.familycare.feature.medications.data.RECENT_DOSE_DAYS
 import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.domain.MedicationId
+import io.github.lgpy.familycare.feature.medications.domain.ReviewRules
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.uiError
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,6 +49,7 @@ class NeedsAttentionViewModel(
     medicationRepository: MedicationRepository,
     careCircleRepository: CareCircleRepository,
     patientRepository: PatientRepository,
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
     private val local = MutableStateFlow(NeedsAttentionUiState())
@@ -111,6 +114,19 @@ class NeedsAttentionViewModel(
                         },
                     )
                 },
+            reviews = if (role.canWrite) {
+                medications.filter { it.id !in others && ReviewRules.isDue(it.medication, today()) }
+                    .map {
+                        ReviewLine(
+                            patientId = it.patient.patientId,
+                            patientName = it.patient.displayName,
+                            medicationId = it.id,
+                            medicine = listOfNotNull(it.medication.name, it.medication.strength).joinToString(" "),
+                        )
+                    }
+            } else {
+                emptyList()
+            },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -183,6 +199,16 @@ data class NeedsAttentionUiState(
     val error: MedsUiError? = null,
     /** One entry per missed group of the days before today, newest day first. */
     val missedEarlier: List<MissedEarlier> = emptyList(),
+    /** Medicines whose review date has come (D41). */
+    val reviews: List<ReviewLine> = emptyList(),
+)
+
+/** A medicine to keep going with or stop, for someone who may choose. */
+data class ReviewLine(
+    val patientId: PatientId,
+    val patientName: String,
+    val medicationId: MedicationId,
+    val medicine: String,
 )
 
 /** A missed group of an earlier day, as far as the summary row needs it. */

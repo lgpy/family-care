@@ -79,6 +79,16 @@ fun localizedWeekdayDate(date: LocalDate): String {
     }
 }
 
+/** A weekday and short date, for a course's first and last dose (`Mon 4 Jan`). */
+@Composable
+fun localizedShortDate(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(date, locale) {
+        val pattern = android.text.format.DateFormat.getBestDateTimePattern(locale, "EEEdMMM")
+        date.format(DateTimeFormatter.ofPattern(pattern, locale))
+    }
+}
+
 /** The month and year of a prescription's last valid day (`nov 2026`). */
 @Composable
 fun localizedMonthYear(date: LocalDate): String {

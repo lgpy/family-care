@@ -23,6 +23,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
@@ -30,7 +31,9 @@ import io.github.lgpy.familycare.core.ui.components.HeadlineSmallTitleTopPadding
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.ui.DailyTotal
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
+import io.github.lgpy.familycare.feature.medications.ui.LengthSection
 import io.github.lgpy.familycare.feature.medications.ui.ScheduleFields
+import io.github.lgpy.familycare.feature.medications.ui.doseMoment
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import io.github.lgpy.familycare.feature.medications.ui.regimenSummary
 import org.koin.compose.viewmodel.koinViewModel
@@ -131,11 +134,36 @@ fun ChangeRegimenScreen(
                     onAddTime = viewModel::onAddTime,
                     onRemoveTime = viewModel::onRemoveTime,
                     onStartDateChanged = {},
-                    onEndDateChanged = {},
                     showDates = false,
                     stockUnit = uiState.stockUnit,
                 )
                 DailyTotal(uiState.schedule.times.map { it.quantity }, uiState.stockUnit)
+
+                LengthSection(
+                    state = uiState.length,
+                    enabled = uiState.canWrite,
+                    isError = MedicationField.REGIMEN_END_DATE in uiState.errors,
+                    onChange = viewModel::onLengthChanged,
+                ) {
+                    uiState.course?.let { course ->
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.meds_course_doses_left,
+                                course.dosesLeft,
+                                course.dosesLeft,
+                            ),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Text(
+                            text = stringResource(
+                                R.string.meds_course_last_dose,
+                                doseMoment(course.lastDose.scheduledLocal),
+                            ),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
 
                 uiState.error?.let { error ->
                     Text(

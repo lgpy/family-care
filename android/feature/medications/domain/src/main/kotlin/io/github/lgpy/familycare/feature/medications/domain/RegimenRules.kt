@@ -21,8 +21,11 @@ import java.time.temporal.ChronoUnit
  * - When the current version has an end date, a change may take effect at most
  *   on that last day. Later than that would leave the new version no days (or,
  *   further out, days with no regimen); that is a new regimen, not a change.
- * - The new version inherits the current version's `endDate`, so a treatment
- *   that was due to stop on 30 April still stops on 30 April after a dose change.
+ * - The new version inherits the current version's end, so a treatment that was
+ *   due to stop on 30 April still stops on 30 April after a dose change, unless
+ *   the change says how long it lasts from then on.
+ * - [changeLength] moves the end of the version in use, either way, as long as
+ *   neither the old nor the new end is already past (D41).
  * - [stop] may only move the end date earlier, never later, and never before the
  *   start date.
  */
@@ -73,6 +76,9 @@ object RegimenRules {
         if (endDate != null && endDate.isBefore(regimen.startDate)) {
             errors += MedicationField.REGIMEN_END_DATE
         }
+        if (endDate == null && regimen.lastDoseAt != null) {
+            errors += MedicationField.REGIMEN_END_DATE
+        }
 
         val times = regimen.times
         if (times.size !in 1..MAX_TIMES_PER_DAY) {
@@ -90,12 +96,15 @@ object RegimenRules {
 
     /**
      * [regimen] as a new medicine's first schedule added at [now]: when it starts
-     * today in its own zone, it begins at the next dose. The minute is kept, so a
+     * today in its own zone, it begins at the next dose. One that already has a
+     * first dose keeps it, because the length of a course was counted from there. The minute is kept, so a
      * dose due in the minute the medicine is added still counts. A past or future
      * start date was chosen on purpose and is left alone.
      */
     fun startingAtNextDose(regimen: Regimen, now: Instant): Regimen =
-        if (regimen.startDate == now.atZone(regimen.timeZone).toLocalDate()) {
+        if (regimen.firstDoseAt == null &&
+            regimen.startDate == now.atZone(regimen.timeZone).toLocalDate()
+        ) {
             regimen.copy(firstDoseAt = now.truncatedTo(ChronoUnit.MINUTES))
         } else {
             regimen
@@ -116,6 +125,8 @@ object RegimenRules {
      *
      * @param times The new times (quantity changes live here). Defaults to the
      *   current ones.
+     * @param length How long the treatment lasts from here. Null keeps the current
+     *   end.
      */
     fun changeRegimen(
         current: Regimen,
@@ -126,6 +137,7 @@ object RegimenRules {
         weekdays: Int? = current.weekdays,
         intervalDays: Int? = current.intervalDays,
         timeZone: ZoneId = current.timeZone,
+        length: TreatmentLength? = null,
     ): RegimenChange {
         require(newId != current.id) { "A regimen change needs a new id" }
 
@@ -154,9 +166,10 @@ object RegimenRules {
             startDate = effectiveFrom,
             timeZone = timeZone,
             times = times,
-            endDate = currentEnd,
+            endDate = if (length == null) currentEnd else length.endDate,
             weekdays = weekdays,
             intervalDays = intervalDays,
+            lastDoseAt = if (length == null) current.lastDoseAt else length.lastDoseAt,
         ).normalized()
 
         errors += validate(ended).errors
@@ -196,6 +209,26 @@ object RegimenRules {
             RegimenStop.Stopped(stopped)
         } else {
             RegimenStop.Rejected(errors)
+        }
+    }
+
+    /**
+     * [regimen] with its end moved to [length], for a treatment that is extended,
+     * shortened or no longer has an end.
+     *
+     * The past never changes: a version that has already ended before [today] is
+     * history ([CourseRules.startedAgain] is the way to take it again), and the
+     * new end may not be before [today] or the start date.
+     */
+    fun changeLength(regimen: Regimen, length: TreatmentLength, today: LocalDate): RegimenLengthChange {
+        val changed = regimen.copy(endDate = length.endDate, lastDoseAt = length.lastDoseAt).normalized()
+        val inThePast = regimen.endDate?.isBefore(today) == true || length.endDate?.isBefore(today) == true
+        val errors = validate(changed).errors +
+            if (inThePast) setOf(MedicationField.REGIMEN_END_DATE) else emptySet()
+        return if (errors.isEmpty()) {
+            RegimenLengthChange.Changed(changed)
+        } else {
+            RegimenLengthChange.Rejected(errors)
         }
     }
 
@@ -261,6 +294,16 @@ sealed interface RegimenChange {
 
     /** Nothing may be saved; [errors] says which fields to mark. */
     data class Rejected(val errors: Set<MedicationField>) : RegimenChange
+}
+
+/** The outcome of [RegimenRules.changeLength]. */
+sealed interface RegimenLengthChange {
+
+    /** The regimen with its new end. */
+    data class Changed(val regimen: Regimen) : RegimenLengthChange
+
+    /** Nothing may be saved; [errors] says which fields to mark. */
+    data class Rejected(val errors: Set<MedicationField>) : RegimenLengthChange
 }
 
 /** The outcome of [RegimenRules.stop]. */

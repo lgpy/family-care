@@ -77,7 +77,6 @@ data class ScheduleFormState(
     val intervalDays: String = RegimenRules.MIN_INTERVAL_DAYS.toString(),
     val times: List<DoseTimeEntry> = listOf(DoseTimeEntry()),
     val startDate: String = LocalDate.now().toString(),
-    val endDate: String = "",
 ) {
 
     /** The weekday mask for [ScheduleType.WEEKDAYS], or null when none is selected. */
@@ -103,12 +102,6 @@ data class ScheduleFormState(
 
         val start = runCatching { LocalDate.parse(startDate.trim()) }.getOrNull()
         if (start == null) fields += MedicationField.REGIMEN_START_DATE
-        val end = endDate.trim().takeIf { it.isNotEmpty() }?.let {
-            runCatching { LocalDate.parse(it) }.getOrNull() ?: run {
-                fields += MedicationField.REGIMEN_END_DATE
-                null
-            }
-        }
 
         val doseTimes = times.mapNotNull { it.toDoseTime() }
         if (doseTimes.isEmpty() || doseTimes.size != times.size) {
@@ -135,7 +128,6 @@ data class ScheduleFormState(
             startDate = start,
             timeZone = timeZone,
             times = doseTimes,
-            endDate = end,
             weekdays = if (scheduleType == ScheduleType.WEEKDAYS) mask else null,
             intervalDays = if (scheduleType == ScheduleType.EVERY_N_DAYS) interval else null,
         )
@@ -158,7 +150,6 @@ data class ScheduleFormState(
                     )
                 },
                 startDate = it.startDate.toString(),
-                endDate = it.endDate?.toString().orEmpty(),
             )
         } ?: ScheduleFormState()
     }

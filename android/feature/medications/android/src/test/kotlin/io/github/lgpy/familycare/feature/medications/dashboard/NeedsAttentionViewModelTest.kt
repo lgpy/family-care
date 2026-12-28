@@ -19,6 +19,7 @@ import io.github.lgpy.familycare.feature.medications.status
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.todayGroup
 import io.github.lgpy.familycare.feature.medications.withRegimens
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -365,6 +366,29 @@ class NeedsAttentionViewModelTest {
             val state = awaitWhere { it.loaded && it.groups.size == 2 }
             assertTrue(state.groups.single { it.scheduledLocal == yesterday }.fromEarlierDay)
             assertFalse(state.groups.single { it.scheduledLocal == scheduled }.fromEarlierDay)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a review stays on the card from its day until someone chooses`() = runTest {
+        val today = LocalDate.of(2026, 11, 16)
+        fun withReview(on: LocalDate?) = listOf(
+            withRegimens(medication(id = "med-1", name = "Metformin").copy(reviewOn = on), listOf(firstRegimen)),
+        )
+        meds.activeFlow.value = withReview(today.minusDays(2))
+
+        NeedsAttentionViewModel(doses, meds, circles, patients, today = { today }).uiState.test {
+            val state = awaitWhere { it.reviews.isNotEmpty() }
+            assertEquals("Metformin 500 mg", state.reviews.single().medicine)
+
+            meds.activeFlow.value = withReview(today.plusDays(1))
+            assertTrue(awaitWhere { it.reviews.isEmpty() }.reviews.isEmpty())
+
+            meds.activeFlow.value = withReview(today)
+            awaitWhere { it.reviews.isNotEmpty() }
+            circles.roleFlow.value = MemberRole.VIEWER
+            awaitWhere { it.reviews.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }

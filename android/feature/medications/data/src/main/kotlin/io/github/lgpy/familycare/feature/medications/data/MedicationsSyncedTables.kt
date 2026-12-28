@@ -39,7 +39,8 @@ import io.github.lgpy.familycare.core.data.sync.UploadPolicy
  * - `medications`: insert and update of the columns the app owns (the server
  *   stamps `created_by`, `created_at`, `updated_at`); delete (owner-only in
  *   RLS, which the server decides).
- * - `regimens`: insert only, plus an update of `end_date` alone. The database
+ * - `regimens`: insert only, plus an update of its end alone (`end_date`,
+ *   `last_dose_at`). The database
  *   trigger refuses every other change (a versioned regimen, D9), and there is
  *   no DELETE grant: a stopped treatment is an end date, not a missing row.
  * - `dose_log`: insert only. Append-only (D6): no UPDATE/DELETE grant, and a
@@ -81,7 +82,7 @@ internal object MedicationsSyncedTables : SyncedTables {
             table = REGIMENS,
             upload = UploadPolicy(
                 insertColumns = REGIMEN_UPLOAD_COLUMNS,
-                updateColumns = setOf("end_date"),
+                updateColumns = setOf("end_date", "last_dose_at"),
                 // `times` is `jsonb` on the server and JSON text locally; the
                 // uploader has to send it back as an array, not as a string.
                 jsonColumns = setOf("times"),
@@ -151,6 +152,7 @@ internal val MEDICATIONS: Table = Table(
         Column.text("reminder_policy"),
         Column.text("primary_caregiver_id"),
         Column.text("stopped_at"),
+        Column.text("review_on"),
         Column.text("created_at"),
         Column.text("updated_at"),
         Column.text("created_by"),
@@ -169,6 +171,7 @@ internal val REGIMENS: Table = Table(
         Column.text("time_zone"),
         Column.text("times"),
         Column.text("first_dose_at"),
+        Column.text("last_dose_at"),
         Column.text("created_at"),
         Column.text("created_by"),
     ),
@@ -261,6 +264,7 @@ private val MEDICATION_UPLOAD_COLUMNS: Set<String> = setOf(
     "reminder_policy",
     "primary_caregiver_id",
     "stopped_at",
+    "review_on",
 )
 
 /** Columns the app writes on a regimen version (`created_at` is the server's). */
@@ -274,6 +278,7 @@ private val REGIMEN_UPLOAD_COLUMNS: Set<String> = setOf(
     "time_zone",
     "times",
     "first_dose_at",
+    "last_dose_at",
 )
 
 /** Columns the app writes on a dose-log entry (`created_at` is the server's). */

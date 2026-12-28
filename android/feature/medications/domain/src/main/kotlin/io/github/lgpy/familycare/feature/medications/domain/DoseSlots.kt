@@ -90,7 +90,7 @@ object DoseSlotRules {
      *
      * Only dates the regimen occurs on are produced ([Regimen.occursOn]); a
      * version's [Regimen.endDate] is inclusive, and nothing is produced before
-     * [Regimen.firstDoseAt]. Returns an empty list when
+     * [Regimen.firstDoseAt] or after [Regimen.lastDoseAt]. Returns an empty list when
      * [to] is before [from]. Passing versions that overlap (a broken version
      * chain) produces duplicate slots; [RegimenRules.findOverlaps] is how a
      * caller checks first.
@@ -121,6 +121,7 @@ object DoseSlotRules {
                         // overlap resolution and keeps the local time.
                         val instant = local.atZone(regimen.timeZone).toInstant()
                         if (regimen.firstDoseAt?.isAfter(instant) == true) return@forEach
+                        if (regimen.lastDoseAt?.isBefore(instant) == true) return@forEach
                         slots += DoseSlot(
                             regimenId = regimen.id,
                             medicationId = regimen.medicationId,

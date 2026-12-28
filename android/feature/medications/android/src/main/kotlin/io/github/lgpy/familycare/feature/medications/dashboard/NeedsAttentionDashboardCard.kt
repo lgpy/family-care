@@ -38,11 +38,13 @@ import org.koin.compose.viewmodel.koinViewModel
  * 2. **Missed earlier** — one row while doses of the days before today are
  *    still missed ("4 missed doses · Last 7 days"); it opens the missed-doses
  *    list, where each can be marked given or not given, or all cleared.
- * 3. **Low stock** ([LowStockViewModel]) — one row naming the medication when
+ * 3. **Reviews** — one row per medicine whose review date has come, until someone
+ *    keeps it going or stops it (D41); it opens the medicine.
+ * 4. **Low stock** ([LowStockViewModel]) — one row naming the medication when
  *    a single one is low, otherwise one summary row ("21 medicines are running
  *    low", with whose they are). Either opens the Shopping tab, which holds
  *    the full list; the card stays a digest, not a second shopping list.
- * 4. **Reminder health** ([ReminderHealthViewModel]) — only while the phone's
+ * 5. **Reminder health** ([ReminderHealthViewModel]) — only while the phone's
  *    reminder setup is broken; the detail names what to turn on and the row
  *    opens More → Reminders.
  *
@@ -104,6 +106,9 @@ internal sealed interface AttentionRow {
     /** Doses missed on earlier days: how many medicines. */
     data class MissedEarlier(val count: Int) : AttentionRow
 
+    /** A medicine to keep going with or stop (D41). */
+    data class Review(val line: ReviewLine) : AttentionRow
+
     /** One medication of [LowStockViewModel] about to run out. */
     data class LowStock(val line: LowStockLine) : AttentionRow
 
@@ -116,7 +121,7 @@ internal sealed interface AttentionRow {
 
 /**
  * The merged card's rows, in the mockup's order: doses first (most urgent),
- * then the earlier days' missed doses, then low stock (one row, whatever the count), then the reminder health row.
+ * then the earlier days' missed doses, then reviews, then low stock (one row, whatever the count), then the reminder health row.
  *
  * A healthy reminder setup and an empty stock digest contribute nothing, so an
  * empty result means the card is hidden.
@@ -130,6 +135,7 @@ internal fun attentionRows(
     if (doses.missedEarlier.isNotEmpty()) {
         add(AttentionRow.MissedEarlier(count = doses.missedEarlier.sumOf { it.doseCount }))
     }
+    doses.reviews.forEach { add(AttentionRow.Review(it)) }
     when (stock.lines.size) {
         0 -> Unit
         1 -> add(AttentionRow.LowStock(stock.lines.single()))
@@ -173,6 +179,15 @@ private fun AttentionRow.toItem(onNavigate: (String) -> Unit): AttentionItem = w
         title = pluralStringResource(R.plurals.meds_attention_missed_title, count, count),
         supportingText = stringResource(R.string.meds_attention_missed_body, RECENT_DOSE_DAYS),
         onClick = { onNavigate(MedicationsRoutes.MISSED_DOSES) },
+    )
+
+    is AttentionRow.Review -> AttentionItem(
+        icon = FcIcons.Event,
+        title = stringResource(R.string.meds_attention_review_title, line.medicine),
+        supportingText = stringResource(R.string.meds_attention_review_body, line.patientName),
+        onClick = {
+            onNavigate(MedicationsRoutes.medicationDetail(line.patientId.value, line.medicationId.value))
+        },
     )
 
     is AttentionRow.LowStock -> AttentionItem(

@@ -7,6 +7,7 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.RegimenId
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
+import io.github.lgpy.familycare.feature.medications.domain.TreatmentLength
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -23,7 +24,8 @@ import kotlinx.coroutines.flow.Flow
  * checked first: a viewer gets [MedsError.NotAllowed] and nothing is written.
  *
  * ### Regimen versioning (D9)
- * A regimen is never edited. [changeRegimen] ends the current version and
+ * A regimen is never edited, apart from moving its end ([changeLength], D41).
+ * [changeRegimen] ends the current version and
  * inserts a new one in **one** write transaction; [stop] sets the last version's
  * end date and the medication's `stopped_at`. Both use [RegimenRules].
  *
@@ -93,6 +95,9 @@ interface MedicationRepository {
      * most on its last day; anything else is [MedsError.Invalid] with the
      * offending [io.github.lgpy.familycare.feature.medications.domain.MedicationField]s.
      *
+     * With a [length] the new version lasts that long and its review date is
+     * stored too; null keeps the current end and review date.
+     *
      * @return the new version's id.
      */
     suspend fun changeRegimen(
@@ -103,7 +108,28 @@ interface MedicationRepository {
         weekdays: Int? = current.weekdays,
         intervalDays: Int? = current.intervalDays,
         timeZone: ZoneId = current.timeZone,
+        length: TreatmentLength? = null,
     ): MedsResult<RegimenId>
+
+    /**
+     * Moves the end of [regimen], the version in use, to [length] and stores its
+     * review date, in one transaction, using [RegimenRules.changeLength].
+     */
+    suspend fun changeLength(
+        medicationId: MedicationId,
+        regimen: Regimen,
+        length: TreatmentLength,
+    ): MedsResult<Unit>
+
+    /**
+     * Takes a medication again after its [finished] schedule ended: stores
+     * [started] ([io.github.lgpy.familycare.feature.medications.domain.CourseRules.startedAgain])
+     * as a new version. The days in between stay without doses.
+     */
+    suspend fun startAgain(finished: Regimen, started: Regimen): MedsResult<RegimenId>
+
+    /** Sets the day to ask whether to keep going, or clears it with null. */
+    suspend fun setReview(medicationId: MedicationId, reviewOn: LocalDate?): MedsResult<Unit>
 
     /**
      * Stops taking [medication]: ends [regimen] on [lastDay] (inclusive) and

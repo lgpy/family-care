@@ -29,9 +29,10 @@ data class ActivityDay(
  * name the row no longer resolves ("Someone"/"Alguém").
  *
  * A regimen change writes two audit rows in one transaction: the insert of the
- * new version and the update that sets the previous version's end_date. Only
- * end_date ever changes on an update (meds.check_regimen), so the update row is
- * bookkeeping and returns null — the feed shows the change once, on the insert.
+ * new version and the update that sets the previous version's end_date. That
+ * update is bookkeeping and returns null — the feed shows the change once, on the
+ * insert. An end moved on its own (D41) looks the same from here, because the
+ * server sends no payload, so the feed does not show it.
  *
  * This is a pure function so the mapping is testable without Compose.
  */

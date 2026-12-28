@@ -231,6 +231,13 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** after a recount the stock is already right, so marking old doses as given would deduct them again, and marking them as not given would be false. A skipped entry reuses the log's sync, access rules, audit and corrections, so a cleared dose can still be corrected later.
 - **Trade-off accepted:** the database outcome is `skipped`, so an export must be read together with `skip_reason`. The server must have `20261227120000_patches_and_cleared_doses.sql` before phones get this version, because it refuses the new value until then. App versions from before this ignore the entry and still show the dose as missed.
 
+### D41 - Courses have a length, and a medicine can have a review date
+- **Decision:** a schedule can last a number of days, until a date, or have no end. `meds.regimens.last_dose_at` holds the last dose of a course that ends partway through a day; it is only set together with `end_date`. "N days" means every dose from the first one up to N x 24 hours later, so a course that starts partway through a day also ends partway through one. Low stock compares what is left with what the course still needs, so a course with enough to finish never warns.
+- **Changing the length:** a course still running has its end moved in place, so it stays one course. A course that already ended starts again as a new version, which keeps the gap in its history. This is the one exception to "a regimen is never edited in place".
+- **Review date:** `meds.medications.review_on` is for "not sure yet". From that day the phones that remind for that patient show one notification at 09:00, and Today shows a row until someone chooses to keep going, stop, or be reminded tomorrow. It never stops doses, and the choices look equally important because the app does not advise.
+- **Why:** prescriptions say "for 7 days", not an end date. Counting the end date by hand gives too many or too few doses when a course starts partway through a day.
+- **Trade-off accepted:** app versions from before this ignore both columns. They stop a course on the right day but may show extra doses after the last one, and they show no review. The server must have `20261228120000_course_length.sql` before phones get this version. A length-only change does not appear in Activity.
+
 ---
 
 ## Open questions

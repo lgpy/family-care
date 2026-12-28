@@ -62,6 +62,7 @@ A regimen object:
 | `time_zone` | IANA zone id, e.g. `Europe/Lisbon`. |
 | `times[]` | `{ "time": "HH:MM", "quantity": number }`, 1–12 entries, unique times, sorted. |
 | `first_dose_at` | Optional instant. No slot exists before it; a slot exactly at it counts. |
+| `last_dose_at` | Optional instant, only with an `end_date`. No slot exists after it; a slot exactly at it counts. |
 
 An expected slot: `regimen_id`, `scheduled_local`, `instant`, `quantity`.
 
@@ -151,7 +152,8 @@ A case has `name`, `today` (local date), `medication`
 `prescription_valid_until`), `regimens[]` (as above), `movements[]`
 (`meds.stock_movements` shape: `id`, `kind`, `quantity`, `occurred_at`),
 `dose_log[]` (the `meds.dose_log` shape above) and
-`expected { stock, daily_consumption, days_remaining, low, shopping_status }`.
+`expected { stock, daily_consumption, days_remaining, needed_to_finish, low, shopping_status }`
+(`needed_to_finish` may be left out when it is `null`).
 Compare numbers with a tolerance of `1e-9`.
 
 ### Rules
@@ -188,7 +190,12 @@ Compare numbers with a tolerance of `1e-9`.
   K=popcount; `every_n_days`: P=interval_days, K=1). **Multiply before
   dividing**: `18 × 7 / 3` is exactly 42, whereas `18 / (3/7)` in floating
   point can floor to 41.
-- **Low** when `days_remaining` is not `null` and `≤ low_stock_threshold_days`.
+- **Needed to finish:** `null` while any regimen has no end date. Otherwise the
+  sum of the quantities of the slots from `today` to the last end date that have
+  no effective dose-log entry, taken or skipped.
+- **Low** when `days_remaining` is not `null` and `≤ low_stock_threshold_days`,
+  except when the stock is at least `needed_to_finish`: a treatment that will end
+  before the stock does is never low.
 - **Shopping status** (only when low, else `null`): `needs_prescription` when
   `requires_prescription` and the validity date is `null` or **before** `today`
   (valid through the date itself); otherwise `ready_to_buy`.

@@ -67,6 +67,7 @@ internal data class MedicationRow(
     val reminderPolicy: String?,
     val primaryCaregiverId: String?,
     val stoppedAt: String?,
+    val reviewOn: String? = null,
     val patientName: String,
     val patientEscalationDelayMinutes: Long,
     val patientMissedWindowMinutes: Long,
@@ -120,6 +121,7 @@ internal data class MedicationRow(
                 stoppedAt.isNullOrBlank() -> null
                 else -> parseServerInstant(stoppedAt)?.toJavaInstant() ?: java.time.Instant.EPOCH
             },
+            reviewOn = parseDate(reviewOn),
         )
     }
 
@@ -148,6 +150,7 @@ internal data class RegimenRow(
     val timeZone: String,
     val times: String,
     val firstDoseAt: String? = null,
+    val lastDoseAt: String? = null,
 ) {
 
     fun toRegimen(): Regimen? {
@@ -171,6 +174,7 @@ internal data class RegimenRow(
             weekdays = weekdays?.toInt(),
             intervalDays = intervalDays?.toInt(),
             firstDoseAt = firstDoseAt?.let { parseServerInstant(it)?.toJavaInstant() },
+            lastDoseAt = lastDoseAt?.let { parseServerInstant(it)?.toJavaInstant() },
         )
     }
 }
@@ -199,6 +203,7 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
         reminderPolicy = getStringOptional("reminder_policy"),
         primaryCaregiverId = getStringOptional("primary_caregiver_id"),
         stoppedAt = getStringOptional("stopped_at"),
+        reviewOn = getStringOptional("review_on"),
         patientName = getString("patient_display_name"),
         patientEscalationDelayMinutes = getLong("escalation_delay_minutes"),
         patientMissedWindowMinutes = getLong("missed_window_minutes"),
@@ -216,6 +221,7 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
                 timeZone = getString("time_zone"),
                 times = getString("times"),
                 firstDoseAt = getStringOptional("first_dose_at"),
+                lastDoseAt = getStringOptional("last_dose_at"),
             )
         },
     )

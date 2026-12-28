@@ -475,7 +475,6 @@
     <string name="meds_add_time">Add time</string>
     <string name="meds_remove_time">Remove this time</string>
     <string name="meds_start_date_label">Start date</string>
-    <string name="meds_end_date_label">End date (optional)</string>
     <string name="meds_reminders_same">Same as the patient (%1$s)</string>
     <string name="meds_reminders_same_unknown">Same as the patient</string>
     <string name="meds_reminders_override">Different for this medicine</string>
@@ -1233,4 +1232,69 @@
     <string name="meds_log_not_recorded">not recorded</string>
     <string name="pill_shape_patch_square">square patch</string>
     <string name="pill_shape_patch_round">round patch</string>
+    <!-- "For how long?": how long a medicine is taken (docs/decisions.md D41). -->
+    <string name="meds_length_title">For how long?</string>
+    <string name="meds_length_no_end">No end</string>
+    <string name="meds_length_days">Number of days</string>
+    <string name="meds_length_until_date">Until a date</string>
+    <string name="meds_length_not_sure">Not sure yet</string>
+    <string name="meds_length_no_end_hint">Keeps going until someone stops it.</string>
+    <string name="meds_length_date_hint">Every dose on that day is included.</string>
+    <string name="meds_length_review_label">Remind me on</string>
+    <string name="meds_length_review_hint">You’ll be asked to keep going or stop. Doses continue until someone chooses.</string>
+    <plurals name="meds_length_day_unit">
+        <item quantity="one">day</item>
+        <item quantity="other">days</item>
+    </plurals>
+    <string name="meds_length_fewer_days">Fewer days</string>
+    <string name="meds_length_more_days">More days</string>
+    <string name="meds_length_fewer_doses">Fewer doses</string>
+    <string name="meds_length_more_doses">More doses</string>
+    <plurals name="meds_length_total">
+        <item quantity="one">%1$d dose in total</item>
+        <item quantity="other">%1$d doses in total</item>
+    </plurals>
+    <string name="meds_length_change">Change</string>
+    <string name="meds_length_done">Done</string>
+    <string name="meds_length_first">First: %1$s</string>
+    <string name="meds_length_last">Last: %1$s</string>
+    <string name="meds_length_today_at">today, %1$s</string>
+    <string name="meds_length_date_at">%1$s, %2$s</string>
+    <string name="meds_error_length">Choose a length that leaves at least one dose to take.</string>
+    <string name="meds_length_stock_enough">Enough to finish</string>
+    <string name="meds_length_stock_spare">Enough to finish, with %1$s left over</string>
+    <string name="meds_length_stock_short">You need %1$s more to finish</string>
+    <string name="meds_length_stock_left_over">Left over from this course</string>
+    <string name="meds_course_title">Course</string>
+    <plurals name="meds_course_doses_left">
+        <item quantity="one">%1$d dose left</item>
+        <item quantity="other">%1$d doses left</item>
+    </plurals>
+    <string name="meds_course_last_dose">Last dose: %1$s</string>
+    <string name="meds_course_finished">Finished</string>
+    <string name="meds_course_last_dose_was">Last dose was %1$s</string>
+    <string name="meds_course_add_days">Add more days</string>
+    <plurals name="meds_course_more_doses">
+        <item quantity="one">%1$d more dose. New last dose: %2$s</item>
+        <item quantity="other">%1$d more doses. New last dose: %2$s</item>
+    </plurals>
+    <plurals name="meds_course_add_action">
+        <item quantity="one">Add %1$d day</item>
+        <item quantity="other">Add %1$d days</item>
+    </plurals>
+    <string name="meds_course_add_none">No dose falls in those days.</string>
+    <string name="meds_review_title">Time to review this medicine</string>
+    <string name="meds_review_body">Should %1$s keep taking it? Doses continue until someone chooses.</string>
+    <string name="meds_review_keep">Keep going</string>
+    <string name="meds_review_stop">Stop it</string>
+    <string name="meds_review_open">Open</string>
+    <string name="meds_review_later">Remind me tomorrow</string>
+    <string name="meds_review_on">Review on %1$s</string>
+    <string name="meds_attention_review_title">Review %1$s</string>
+    <string name="meds_attention_review_body">%1$s · keep going or stop?</string>
+    <string name="meds_review_notification_title">Time to review %1$s</string>
+    <string name="meds_review_notification_text">%1$s is still due to take it. Keep going or stop?</string>
+    <string name="meds_review_notification_public_title">A medicine needs a review</string>
+    <string name="meds_review_channel_name">Medicine reviews</string>
+    <string name="meds_review_channel_description">Asks whether to keep going with a medicine on the day you chose. Nothing about it shows on the lock screen.</string>
 </resources>

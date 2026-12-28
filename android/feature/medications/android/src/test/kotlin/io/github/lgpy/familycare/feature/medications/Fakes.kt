@@ -3,10 +3,10 @@ package io.github.lgpy.familycare.feature.medications
 import app.cash.turbine.TurbineTestContext
 import io.github.lgpy.familycare.core.domain.circle.CareCircle
 import io.github.lgpy.familycare.core.domain.circle.CareCircleId
-import io.github.lgpy.familycare.core.domain.circle.CoreError
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.CircleMember
 import io.github.lgpy.familycare.core.domain.circle.CircleSetupState
+import io.github.lgpy.familycare.core.domain.circle.CoreError
 import io.github.lgpy.familycare.core.domain.circle.CoreResult
 import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.InvitationId
@@ -20,10 +20,10 @@ import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.core.domain.medication.PillLook
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
-import io.github.lgpy.familycare.feature.medications.data.MedsResult
-import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationCatalogRepository
+import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationWithRegimens
+import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PatientDoseSettings
 import io.github.lgpy.familycare.feature.medications.data.StockOverview
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
@@ -33,8 +33,8 @@ import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntryId
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
 import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
 import io.github.lgpy.familycare.feature.medications.domain.DoseSlotId
-import io.github.lgpy.familycare.feature.medications.domain.DoseStatus
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
+import io.github.lgpy.familycare.feature.medications.domain.DoseStatus
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
@@ -50,6 +50,7 @@ import io.github.lgpy.familycare.feature.medications.domain.StockMovementId
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementKind
 import io.github.lgpy.familycare.feature.medications.domain.StockSummary
 import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
+import io.github.lgpy.familycare.feature.medications.domain.TreatmentLength
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -282,9 +283,33 @@ class FakeMedicationRepository : MedicationRepository {
         weekdays: Int?,
         intervalDays: Int?,
         timeZone: ZoneId,
+        length: TreatmentLength?,
     ): MedsResult<RegimenId> {
-        changes += RegimenChangeCall(current, effectiveFrom, times, scheduleType, weekdays, intervalDays)
+        changes += RegimenChangeCall(current, effectiveFrom, times, scheduleType, weekdays, intervalDays, length)
         return changeResult ?: MedsResult.Success(RegimenId("reg-new"))
+    }
+
+    val lengths = mutableListOf<Pair<Regimen, TreatmentLength>>()
+    val restarts = mutableListOf<Regimen>()
+    val reviews = mutableListOf<LocalDate?>()
+
+    override suspend fun changeLength(
+        medicationId: MedicationId,
+        regimen: Regimen,
+        length: TreatmentLength,
+    ): MedsResult<Unit> {
+        lengths += regimen to length
+        return MedsResult.Success(Unit)
+    }
+
+    override suspend fun startAgain(finished: Regimen, started: Regimen): MedsResult<RegimenId> {
+        restarts += started
+        return MedsResult.Success(started.id)
+    }
+
+    override suspend fun setReview(medicationId: MedicationId, reviewOn: LocalDate?): MedsResult<Unit> {
+        reviews += reviewOn
+        return MedsResult.Success(Unit)
     }
 
     override suspend fun stop(
@@ -304,6 +329,7 @@ data class RegimenChangeCall(
     val scheduleType: ScheduleType,
     val weekdays: Int?,
     val intervalDays: Int?,
+    val length: TreatmentLength? = null,
 )
 
 data class StopCall(val medication: Medication, val regimen: Regimen, val lastDay: LocalDate)

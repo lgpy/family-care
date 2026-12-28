@@ -17,6 +17,7 @@ Medication ──< Regimen (versioned) ──> dose slots (computed)
 - Instructions/notes (e.g. "take with food").
 - `requires_prescription` flag; optional current prescription validity date.
 - Low-stock threshold **in days** (default 7).
+- Optional **review date**: from that day a caregiver is asked to keep going, stop, or be reminded tomorrow. It never stops doses (D41).
 - Optional reminder-policy override (see [care-circle](care-circle.md)).
 
 ## Regimen — when and how much
@@ -24,10 +25,10 @@ Medication ──< Regimen (versioned) ──> dose slots (computed)
   - fixed times every day
   - specific weekdays at fixed times
   - every N days at fixed times
-- Start date, optional end date (treatment duration).
+- Start date and optional length: a number of days, or a last day. `last_dose_at` marks a course that ends partway through a day (D41).
 - **Quantity per time slot**, which can differ (e.g. 1 at 08:00, ½ at 21:00). Fractions allowed.
 - Times stored as **local wall-clock time + time zone** (e.g. 08:00 Europe/Lisbon).
-- **Versioned:** a regimen is never edited in place. A dose change ends the current regimen and starts a new one. History stays accurate ("5 mg until 3 March, 10 mg since").
+- **Versioned:** a regimen is never edited in place, except to move the end of a course that is still running (D41). A dose change ends the current regimen and starts a new one. History stays accurate ("5 mg until 3 March, 10 mg since").
 - Deferred: "as needed" (PRN), tapering, every-N-hours.
 
 ## Dose slots — when each dose is due
@@ -71,7 +72,7 @@ Current stock = the latest stocktake + what came in − what went out since (D28
 
 - Never a single number overwritten by two phones.
 - **Days remaining** = current stock ÷ scheduled daily consumption from the active regimen (exact rules: `shared/test-vectors/README.md`).
-- **Low stock** when days remaining ≤ threshold → dashboard card + shopping list entry.
+- **Low stock** when days remaining ≤ threshold, unless there is enough to finish the course → dashboard card + shopping list entry.
 
 ## Refills and shopping list
 - A low-stock medication appears on the shopping list:
@@ -126,4 +127,4 @@ The organizer is a guide to what goes where (D39): there is no "filled" button, 
 - Dashboard: "Needs attention" items, "Doses today", "Low stock".
 - Tasks: request prescription, buy medication.
 - Timeline: regimen started/changed/stopped.
-- Notifications: dose reminder.
+- Notifications: dose reminder, medicine review.

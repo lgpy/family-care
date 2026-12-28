@@ -481,7 +481,6 @@
     <string name="meds_add_time">Adicionar hora</string>
     <string name="meds_remove_time">Remover esta hora</string>
     <string name="meds_start_date_label">Data de início</string>
-    <string name="meds_end_date_label">Data de fim (opcional)</string>
     <string name="meds_reminders_same">Igual à pessoa (%1$s)</string>
     <string name="meds_reminders_same_unknown">Igual à pessoa</string>
     <string name="meds_reminders_override">Diferente para este medicamento</string>
@@ -1238,4 +1237,70 @@
     <string name="meds_log_not_recorded">sem registo</string>
     <string name="pill_shape_patch_square">adesivo quadrado</string>
     <string name="pill_shape_patch_round">adesivo redondo</string>
+    <!-- "Durante quanto tempo?" (docs/decisions.md D41). -->
+    <string name="meds_length_title">Durante quanto tempo?</string>
+    <string name="meds_length_no_end">Sem fim</string>
+    <string name="meds_length_days">Número de dias</string>
+    <string name="meds_length_until_date">Até uma data</string>
+    <string name="meds_length_not_sure">Ainda não sei</string>
+    <string name="meds_length_no_end_hint">Continua até alguém o suspender.</string>
+    <string name="meds_length_date_hint">Inclui todas as tomas desse dia.</string>
+    <string name="meds_length_review_label">Lembrar-me em</string>
+    <string name="meds_length_review_hint">Vamos perguntar se é para continuar ou suspender. As tomas continuam até alguém escolher.</string>
+    <!-- The number is in the field beside this unit. -->
+    <plurals name="meds_length_day_unit" tools:ignore="MissingQuantity,ImpliedQuantity">
+        <item quantity="one">dia</item>
+        <item quantity="other">dias</item>
+    </plurals>
+    <string name="meds_length_fewer_days">Menos dias</string>
+    <string name="meds_length_more_days">Mais dias</string>
+    <string name="meds_length_fewer_doses">Menos tomas</string>
+    <string name="meds_length_more_doses">Mais tomas</string>
+    <plurals name="meds_length_total" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma no total</item>
+        <item quantity="other">%1$d tomas no total</item>
+    </plurals>
+    <string name="meds_length_change">Alterar</string>
+    <string name="meds_length_done">Concluir</string>
+    <string name="meds_length_first">Primeira: %1$s</string>
+    <string name="meds_length_last">Última: %1$s</string>
+    <string name="meds_length_today_at">hoje, %1$s</string>
+    <string name="meds_length_date_at">%1$s, %2$s</string>
+    <string name="meds_error_length">Escolha uma duração que deixe pelo menos uma toma.</string>
+    <string name="meds_length_stock_enough">Chega até ao fim</string>
+    <string name="meds_length_stock_spare">Chega até ao fim e sobram %1$s</string>
+    <string name="meds_length_stock_short">Faltam %1$s para chegar ao fim</string>
+    <string name="meds_length_stock_left_over">Sobra deste tratamento</string>
+    <string name="meds_course_title">Tratamento</string>
+    <plurals name="meds_course_doses_left" tools:ignore="MissingQuantity">
+        <item quantity="one">Falta %1$d toma</item>
+        <item quantity="other">Faltam %1$d tomas</item>
+    </plurals>
+    <string name="meds_course_last_dose">Última toma: %1$s</string>
+    <string name="meds_course_finished">Terminado</string>
+    <string name="meds_course_last_dose_was">A última toma foi %1$s</string>
+    <string name="meds_course_add_days">Acrescentar dias</string>
+    <plurals name="meds_course_more_doses" tools:ignore="MissingQuantity">
+        <item quantity="one">Mais %1$d toma. Nova última toma: %2$s</item>
+        <item quantity="other">Mais %1$d tomas. Nova última toma: %2$s</item>
+    </plurals>
+    <plurals name="meds_course_add_action" tools:ignore="MissingQuantity">
+        <item quantity="one">Acrescentar %1$d dia</item>
+        <item quantity="other">Acrescentar %1$d dias</item>
+    </plurals>
+    <string name="meds_course_add_none">Não há tomas nesses dias.</string>
+    <string name="meds_review_title">Está na altura de rever este medicamento</string>
+    <string name="meds_review_body">%1$s deve continuar a tomá-lo? As tomas continuam até alguém escolher.</string>
+    <string name="meds_review_keep">Continuar</string>
+    <string name="meds_review_stop">Suspender</string>
+    <string name="meds_review_open">Abrir</string>
+    <string name="meds_review_later">Lembrar amanhã</string>
+    <string name="meds_review_on">Rever em %1$s</string>
+    <string name="meds_attention_review_title">Rever %1$s</string>
+    <string name="meds_attention_review_body">%1$s · continuar ou suspender?</string>
+    <string name="meds_review_notification_title">Está na altura de rever %1$s</string>
+    <string name="meds_review_notification_text">%1$s continua com tomas marcadas. Continuar ou suspender?</string>
+    <string name="meds_review_notification_public_title">Há um medicamento para rever</string>
+    <string name="meds_review_channel_name">Revisão de medicamentos</string>
+    <string name="meds_review_channel_description">Pergunta se um medicamento continua, no dia que escolheu. Não mostra dados de saúde no ecrã bloqueado.</string>
 </resources>

@@ -55,7 +55,7 @@ public class SyncedTable(
  * what is possible:
  *
  * - `medications`: INSERT, UPDATE and (owner-only) DELETE.
- * - `regimens`: INSERT, and an UPDATE of `end_date` only — the database trigger
+ * - `regimens`: INSERT, and an UPDATE of its end only — the database trigger
  *   refuses any other change (a versioned regimen, D9). No DELETE: a stopped
  *   treatment is an end date, not a missing row.
  * - `dose_log`: INSERT only. The table is append-only (D6): no UPDATE or

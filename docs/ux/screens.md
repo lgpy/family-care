@@ -42,6 +42,7 @@ Sorted by urgency, not by module. Each section is a card contributed by a module
 - **Notification actions:** "Given ✓" and "Snooze 15 min", usable without opening the app.
 - **Missed doses**: doses of the 7 days before today that are still missed appear as one row on Today's attention card ("4 missed doses"). It opens a list by day where each one is marked **It was given** (opens the slot, recorded at the scheduled time unless another time is picked, so a stock count made since is not double-counted) or **Not given** (recorded as skipped right away, no reason asked). **Clear all** empties the list for everyone without saying either; stock does not change and History says "not recorded" (D40).
 - **Late doses today** are one line per person on the attention card ("15 doses to confirm · 08:00, 13:00"), opening that person's doses. "Doses today" leaves out what the card already lists.
+- **Medicines to review** appear on the attention card from their review date until someone chooses, for people who can make changes (D41).
 
 ## 3. Patient profile
 
@@ -52,6 +53,7 @@ Conditions: Hypertension, Type 2 diabetes
 [ Medications ] [ Appointments ] [ Info ] [ History ]
 ```
 
+- **A medicine's page** shows a course's doses left, its last dose and **Add more days**; a finished course says so. On the review date it asks **Keep going**, **Stop it** or **Remind me tomorrow** (D41).
 - **Info:** emergency contacts, SNS number, family doctor. Basis for a future emergency card.
 - **History:** timeline filled by all modules (regimen changes, appointments, later measurements and documents).
 
@@ -59,7 +61,9 @@ Conditions: Hypertension, Type 2 diabetes
 
 Pick the medicine from the catalogue (or type it), check the drawn pill look, tap the times of day, then **type** how much is taken each time and, optionally, how many there are now (D34). The amount is drawn in that same pill look — one pill per whole unit plus a partly filled pill, so 1¼ is a pill and a quarter — and the count shows how many days it lasts at those amounts, which is what the low-stock warning uses. Quick chips cover the usual answers: ½, 1 or 2 per dose, and a whole pack for the count.
 
-Dates, an amount per time, the low-stock threshold in days (default 7) and who is reminded (inherited from the patient) stay under **More options** with defaults.
+**For how long?** offers no end, a number of days, until a date, or not sure yet, which sets a review date. A number of days shows the total, the first dose and the last dose, and the count then says whether there is enough to finish. The same section is on the screen for changing a dose or schedule (D41).
+
+The start date, an amount per time, the low-stock threshold in days (default 7) and who is reminded (inherited from the patient) stay under **More options** with defaults.
 
 ## 5. Shopping
 

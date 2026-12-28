@@ -1,8 +1,8 @@
 # Treatment audit
 
-How treatments are prescribed, what the app can record today, and what to build. Written 2026-12-28 against app version 0.11.0. No app code was changed.
+How treatments are prescribed, what the app can record today, and what to build. Written 2026-12-28 against app version 0.11.0. The audit itself changed no app code.
 
-**Status:** the decisions and build order were agreed on 2026-12-28. Nothing has been built yet. The audit was widened to everyday treatments the same day, and the three questions that raised are settled too. One question is still [open](#open-question).
+**Status:** the decisions and build order were agreed on 2026-12-28. Step 1 of the [build order](#build-order) is built (D41); the rest is not. The audit was widened to everyday treatments the same day, and the three questions that raised are settled too. One question is still [open](#open-question).
 
 **The rule behind everything here:** the app records what was prescribed. It never suggests a dose, a time or what to do about a missed one. When an instruction is unclear, it asks a person.
 
@@ -299,7 +299,7 @@ Every step with a screen needs an approved mockup first (`AGENTS.md`). Each step
 
 | Step | What | Delivers |
 |---|---|---|
-| 1 | Courses by days: "for N days", extend, finished state, correct stock, end date on the change screen. Needs one new column, below. Also a review date that reminds a caregiver to keep going, stop, or be reminded later | **Case 1** |
+| 1 (built, D41) | Courses by days: "for N days", extend, finished state, correct stock, end date on the change screen. Needed two new columns: the last dose, below, and the review date. Also a review date that reminds a caregiver to keep going, stop, or be reminded later | **Case 1** |
 | 2 | Safe versions: recognise unknown schedules, report app versions | Protects every later step |
 | 3 | Session calendar: weekly pattern, move, missed, extra, shown in the Agenda | Sessions visible to everyone |
 | 4 | Doses linked to sessions, including non-session days | **Case 2** |

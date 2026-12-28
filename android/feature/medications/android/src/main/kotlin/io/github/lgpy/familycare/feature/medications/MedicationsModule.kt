@@ -168,6 +168,7 @@ val medicationsModule: Module = module {
             medicationId = medicationId,
             medicationRepository = get(),
             careCircleRepository = get(),
+            doseLogRepository = get(),
         )
     }
 

@@ -171,6 +171,7 @@ class SharedVectorTest {
         ) { "unknown schedule_type '${json.requiredText("schedule_type")}'" },
         startDate = LocalDate.parse(json.requiredText("start_date")),
         firstDoseAt = json.optionalText("first_dose_at")?.let(Instant::parse),
+        lastDoseAt = json.optionalText("last_dose_at")?.let(Instant::parse),
         timeZone = ZoneId.of(json.requiredText("time_zone")),
         times = json.getValue("times").jsonArray.map { element ->
             val time = element.jsonObject

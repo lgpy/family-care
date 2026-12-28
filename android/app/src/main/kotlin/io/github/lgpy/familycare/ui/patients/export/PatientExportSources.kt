@@ -71,6 +71,7 @@ class MedicationsExportSource(
                         put("reminder_policy", medication.reminderPolicy?.serverValue)
                         put("primary_caregiver_id", medication.primaryCaregiverId)
                         put("stopped_at", medication.stoppedAt?.toString())
+                        put("review_on", medication.reviewOn?.toString())
                         put(
                             "regimens",
                             buildJsonArray {
@@ -173,6 +174,7 @@ class MedicationsExportSource(
         put("schedule_type", regimen.scheduleType.serverValue)
         put("start_date", regimen.startDate.toString())
         put("end_date", regimen.endDate?.toString())
+        put("last_dose_at", regimen.lastDoseAt?.toString())
         put("time_zone", regimen.timeZone.id)
         put("weekdays", regimen.weekdays)
         put("interval_days", regimen.intervalDays)

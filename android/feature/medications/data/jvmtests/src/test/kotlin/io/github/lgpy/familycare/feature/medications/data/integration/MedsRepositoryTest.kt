@@ -16,6 +16,9 @@ import io.github.lgpy.familycare.feature.medications.data.MedsError
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PowerSyncDoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.PowerSyncMedicationRepository
+import io.github.lgpy.familycare.feature.medications.domain.CourseRules
+import io.github.lgpy.familycare.feature.medications.domain.MedicationField
+import io.github.lgpy.familycare.feature.medications.domain.TreatmentLength
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntryId
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
@@ -438,6 +441,75 @@ class MedsRepositoryTest {
         assertTrue(withTimeout(TIMEOUT_MS) { doseLogRepository().dosesToday.first() }.isEmpty())
     }
 
+    @Test
+    fun `a course is stored with its last dose, extended in place and kept by a dose change`() = runBlocking {
+        seedCircleAndPatient()
+        var ids = 0
+        val repository = medicationRepository(newId = { "generated-${ids++}" })
+        val course = checkNotNull(CourseRules.lastingDays(regimen(REGIMEN_1, MED_1), 30))
+        repository.create(medication(MED_1), course)
+        assertEquals(
+            JsonPrimitive(course.lastDoseAt.toString()),
+            local.database.nextTransaction().crud.last().values()["last_dose_at"],
+        )
+        local.database.drainUploadQueue()
+
+        val longer = checkNotNull(CourseRules.extendedBy(course, 2))
+        val result = repository.changeLength(
+            MedicationId(MED_1),
+            course,
+            TreatmentLength(longer.endDate, longer.lastDoseAt),
+        )
+
+        assertEquals(MedsResult.Success(Unit), result)
+        val change = local.database.nextTransaction().crud.first { it.table == "regimens" }
+        assertEquals(UpdateType.PATCH, change.op)
+        assertEquals(setOf("end_date", "last_dose_at"), change.values().keys)
+        val stored = checkNotNull(repository.observeMedication(MedicationId(MED_1)).first())
+        assertEquals(longer.lastDoseAt, stored.currentRegimen?.lastDoseAt)
+        assertEquals(longer.endDate, stored.currentRegimen?.endDate)
+
+        repository.changeRegimen(checkNotNull(stored.currentRegimen), TODAY.plusDays(1))
+        val changed = checkNotNull(repository.observeMedication(MedicationId(MED_1)).first())
+        assertEquals(longer.lastDoseAt, changed.currentRegimen?.lastDoseAt)
+    }
+
+    @Test
+    fun `a review date is stored, survives an edit and can be cleared`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        repository.create(medication(MED_1).copy(reviewOn = TODAY.plusDays(14)), regimen(REGIMEN_1, MED_1))
+        assertEquals(TODAY.plusDays(14), storedMedication(repository).reviewOn)
+
+        repository.update(storedMedication(repository).copy(name = "Other"))
+        assertEquals(TODAY.plusDays(14), storedMedication(repository).reviewOn)
+
+        assertEquals(MedsResult.Success(Unit), repository.setReview(MedicationId(MED_1), null))
+        assertNull(storedMedication(repository).reviewOn)
+    }
+
+    @Test
+    fun `an end that is already past is history and a finished course starts again as a new version`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = medicationRepository()
+        val finished = regimen(REGIMEN_1, MED_1).copy(endDate = TODAY.minusDays(3))
+        repository.create(medication(MED_1), finished)
+        local.database.drainUploadQueue()
+
+        val late = repository.changeLength(
+            MedicationId(MED_1),
+            finished,
+            TreatmentLength(endDate = TODAY.plusDays(2)),
+        )
+        assertEquals(MedsResult.Failure(MedsError.Invalid(setOf(MedicationField.REGIMEN_END_DATE))), late)
+        assertNull(local.database.getNextCrudTransaction())
+
+        val started = checkNotNull(CourseRules.startedAgain(finished, 2, clock, RegimenId("again")))
+        assertEquals(MedsResult.Success(RegimenId("again")), repository.startAgain(finished, started))
+        val stored = checkNotNull(repository.observeMedication(MedicationId(MED_1)).first())
+        assertEquals(TODAY.minusDays(3), stored.regimens.first().endDate)
+        assertEquals(started.lastDoseAt, stored.currentRegimen?.lastDoseAt)
+    }
     @Test
     fun `stopping before the start day is refused`() = runBlocking {
         seedCircleAndPatient()

@@ -52,10 +52,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
-import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.StockMeter
+import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.stockMeterFraction
 import io.github.lgpy.familycare.feature.medications.data.MedicationWithRegimens
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
@@ -65,19 +65,21 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.domain.StockSummary
-import io.github.lgpy.familycare.feature.medications.ui.PrescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.MedsInstructionsItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
 import io.github.lgpy.familycare.feature.medications.ui.MedsTimeChip
 import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
+import io.github.lgpy.familycare.feature.medications.ui.PrescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
+import io.github.lgpy.familycare.feature.medications.ui.enoughToFinishText
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
 import io.github.lgpy.familycare.feature.medications.ui.localizedDate
 import io.github.lgpy.familycare.feature.medications.ui.localizedMonthYear
+import io.github.lgpy.familycare.feature.medications.ui.localizedShortDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import io.github.lgpy.familycare.feature.medications.ui.prescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.regimenSummary
@@ -175,9 +177,33 @@ fun MedicationDetailScreen(
                     onOpenLook = viewModel::requestPillLook,
                 )
 
+                if (uiState.reviewDue && canAct) {
+                    ReviewCard(
+                        patientName = item.patient.displayName,
+                        saving = uiState.savingCourse,
+                        onKeepGoing = viewModel::keepGoing,
+                        onStop = viewModel::requestStop,
+                        onLater = viewModel::reviewTomorrow,
+                    )
+                }
+                uiState.course?.takeIf { !medication.isStoppedAt(now) }?.let { course ->
+                    CourseSection(
+                        course = course,
+                        extension = uiState.extension,
+                        canExtend = uiState.canExtend,
+                        saving = uiState.savingCourse,
+                        onExtend = viewModel::requestExtension,
+                        onDaysChanged = viewModel::onExtensionDaysChanged,
+                        onDaysStep = viewModel::onExtensionDaysStep,
+                        onConfirm = viewModel::confirmExtension,
+                        onCancel = viewModel::dismissExtension,
+                    )
+                }
+
                 WhenSection(
                     regimen = item.currentRegimen,
                     foodNote = medication.instructions,
+                    reviewOn = medication.reviewOn?.takeIf { !uiState.reviewDue && medication.stoppedAt == null },
                     canEdit = canAct && item.currentRegimen != null,
                     onChange = onChangeSchedule,
                 )
@@ -189,6 +215,7 @@ fun MedicationDetailScreen(
                     if (overview.tracked || canAct) {
                         StockSection(
                             summary = overview.summary,
+                            adding = uiState.extension?.added?.quantity ?: BigDecimal.ZERO,
                             tracked = overview.tracked,
                             stockUnit = medication.stockUnit,
                             canWrite = canAct,
@@ -457,6 +484,7 @@ private fun MedicationHero(
 private fun WhenSection(
     regimen: Regimen?,
     foodNote: String?,
+    reviewOn: LocalDate?,
     canEdit: Boolean,
     onChange: () -> Unit,
 ) {
@@ -495,6 +523,12 @@ private fun WhenSection(
                     }
                 }
                 foodNote?.let { note -> MedsInstructionsItem(note) }
+                reviewOn?.let {
+                    MedsMetaItem(
+                        icon = FcIcons.Event,
+                        text = stringResource(R.string.meds_review_on, localizedShortDate(it)),
+                    )
+                }
             }
             if (canEdit) {
                 Icon(
@@ -516,11 +550,16 @@ private fun WhenSection(
  * domain starts an uncounted ledger at 0, which would read as "0 tablets,
  * 0 days left", but the app was never told what is in the box. The buttons
  * stay, since they are how tracking starts.
+ *
+ * For a treatment that ends, the line says whether the stock covers the doses
+ * left, [adding] included while "Add more days" is open; the days left only
+ * matter when it does not.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StockSection(
     summary: StockSummary,
+    adding: BigDecimal,
     tracked: Boolean,
     stockUnit: String,
     canWrite: Boolean,
@@ -554,13 +593,23 @@ private fun StockSection(
                 )
             }
 
-            if (days != null) {
+            val needed = summary.neededToFinish?.plus(adding)
+            val covered = needed != null && summary.displayStock >= needed
+            // Nothing left to take and nothing left over needs no line.
+            if (needed != null && (needed.signum() > 0 || summary.displayStock.signum() > 0)) {
+                Text(
+                    text = enoughToFinishText(summary.displayStock, needed),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (covered) null else FontWeight.Bold,
+                )
+            }
+            if (days != null && !covered) {
                 StockMeter(
                     daysLeft = pluralStringResource(R.plurals.meds_stock_days_left, days, days),
                     fraction = stockMeterFraction(days),
                     low = summary.low,
                 )
-            } else {
+            } else if (needed == null) {
                 Text(
                     text = stringResource(R.string.meds_stock_no_schedule),
                     style = MaterialTheme.typography.bodyMedium,
@@ -737,7 +786,7 @@ private fun LogSection(entries: List<DoseLogEntry>) {
  * a plain container and its content owns any interaction.
  */
 @Composable
-private fun SectionCard(
+internal fun SectionCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {

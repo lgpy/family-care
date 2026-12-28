@@ -10,8 +10,11 @@ import io.github.lgpy.familycare.feature.medications.FakeDoseLogRepository
 import io.github.lgpy.familycare.feature.medications.FakeMedicationRepository
 import io.github.lgpy.familycare.feature.medications.FakeStockRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
+import io.github.lgpy.familycare.feature.medications.domain.CourseRules
+import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.MedicationId
+import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.ShoppingStatus
 import io.github.lgpy.familycare.feature.medications.entry
 import io.github.lgpy.familycare.feature.medications.medication
@@ -24,6 +27,7 @@ import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -34,6 +38,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -417,6 +422,96 @@ class MedicationDetailViewModelTest {
             assertEquals(0, stock.refills.size)
             assertEquals(0, stock.counts.size)
             assertEquals(0, stock.discards.size)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    /** Three times a day for seven days from 16:00 on [firstDay]: 21 doses, the last at 08:00. */
+    private fun course(firstDay: LocalDate): Regimen = checkNotNull(
+        CourseRules.lastingDays(
+            regimen(
+                id = "reg-c",
+                medicationId = "med-1",
+                startDate = firstDay,
+                times = listOf(0, 8, 16).map { DoseTime(LocalTime.of(it, 0), BigDecimal.ONE) },
+            ).copy(firstDoseAt = Instant.parse("${firstDay}T16:00:00Z")),
+            days = 7,
+        ),
+    )
+
+    @Test
+    fun `a running course shows what is left and is extended in place`() = runTest {
+        val course = course(LocalDate.of(2026, 11, 13))
+        meds.setMedication(withRegimens(medication(id = "med-1"), listOf(course)))
+        doses.setMedicationEntries(
+            MedicationId("med-1"),
+            listOf(0, 8).map { entry(slot(course, today.atTime(it, 0)), id = "e-$it") },
+        )
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            // 16:00 today, three tomorrow, two on the last day.
+            val state = awaitWhere { it.course != null }
+            assertEquals(6, state.course?.dosesLeft)
+            assertEquals(21, state.course?.totalDoses)
+
+            viewModel.requestExtension()
+            assertEquals(6, viewModel.uiState.value.extension?.added?.count)
+            viewModel.confirmExtension()
+
+            val (regimen, length) = meds.lengths.single()
+            assertEquals(course, regimen)
+            assertEquals(Instant.parse("2026-11-22T08:00:00Z"), length.lastDoseAt)
+            assertNull(viewModel.uiState.value.extension)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a finished course starts again from the next dose`() = runTest {
+        meds.setMedication(withRegimens(medication(id = "med-1"), listOf(course(LocalDate.of(2026, 11, 1)))))
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            assertEquals(true, awaitWhere { it.course != null }.course?.isFinished)
+            viewModel.requestExtension()
+            viewModel.confirmExtension()
+
+            val started = meds.restarts.single()
+            assertEquals(today, started.startDate)
+            assertEquals(LocalDateTime.of(2026, 11, 18, 16, 0), CourseRules.firstDose(started)?.scheduledLocal)
+            assertEquals(6, CourseRules.doses(started)?.size)
+            assertTrue(meds.lengths.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `days cannot be added to a medicine that is being stopped, or by a viewer`() = runTest {
+        val stopping = medication(id = "med-1", stoppedAt = Instant.parse("2026-11-20T00:00:00Z"))
+        meds.setMedication(withRegimens(stopping, listOf(course(LocalDate.of(2026, 11, 13)))))
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            assertFalse(awaitWhere { it.course != null }.canExtend)
+            viewModel.requestExtension()
+            assertNull(viewModel.uiState.value.extension)
+
+            meds.setMedication(withRegimens(medication(id = "med-1"), listOf(course(LocalDate.of(2026, 11, 13)))))
+            assertTrue(viewModel.uiState.value.canExtend)
+            circles.roleFlow.value = MemberRole.VIEWER
+            assertFalse(viewModel.uiState.value.canExtend)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `the review question can be answered or put off`() = runTest {
+        meds.setMedication(withRegimens(medication(id = "med-1").copy(reviewOn = today), listOf(secondVersion)))
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            assertTrue(awaitWhere { it.medication != null }.reviewDue)
+            viewModel.reviewTomorrow()
+            viewModel.keepGoing()
+
+            assertEquals(listOf(today.plusDays(1), null), meds.reviews)
             cancelAndIgnoreRemainingEvents()
         }
     }

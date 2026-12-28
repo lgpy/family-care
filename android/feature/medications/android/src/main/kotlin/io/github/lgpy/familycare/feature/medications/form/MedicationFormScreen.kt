@@ -1,7 +1,7 @@
 package io.github.lgpy.familycare.feature.medications.form
 
-import androidx.compose.foundation.clickable
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -63,13 +63,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.core.ui.R
+import io.github.lgpy.familycare.core.ui.components.DiscardChangesDialog
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.HeadlineSmallTitleTopPadding
-import io.github.lgpy.familycare.core.ui.components.DiscardChangesDialog
-import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PillAmount
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.ReflowRow
+import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.pillDescription
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
@@ -78,15 +78,19 @@ import io.github.lgpy.familycare.feature.medications.domain.QuantityRules
 import io.github.lgpy.familycare.feature.medications.reminders.FirstMedicineReminderPrompt
 import io.github.lgpy.familycare.feature.medications.reminders.SuppressShellReminderPrompt
 import io.github.lgpy.familycare.feature.medications.ui.DailyTotal
-import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
-import io.github.lgpy.familycare.feature.medications.ui.FieldError
-import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
 import io.github.lgpy.familycare.feature.medications.ui.DoseStepper
+import io.github.lgpy.familycare.feature.medications.ui.FieldError
+import io.github.lgpy.familycare.feature.medications.ui.LengthPreview
+import io.github.lgpy.familycare.feature.medications.ui.LengthSection
+import io.github.lgpy.familycare.feature.medications.ui.NewCourseSummary
+import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
 import io.github.lgpy.familycare.feature.medications.ui.QuantityField
 import io.github.lgpy.familycare.feature.medications.ui.ScheduleFields
+import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
+import io.github.lgpy.familycare.feature.medications.ui.enoughToFinishText
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
-import io.github.lgpy.familycare.feature.medications.ui.instructionsMentionFasting
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
+import io.github.lgpy.familycare.feature.medications.ui.instructionsMentionFasting
 import io.github.lgpy.familycare.feature.medications.ui.joinNames
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
 import io.github.lgpy.familycare.feature.medications.ui.localizedDate
@@ -211,7 +215,16 @@ fun MedicationFormScreen(
                             onCustomTimeRemoved = viewModel::onCustomTimeRemoved,
                         )
                         EachTimeSection(viewModel, uiState)
-                        HowManySection(viewModel, uiState)
+                        val course = remember(uiState) { uiState.course() }
+                        LengthSection(
+                            state = uiState.length,
+                            enabled = uiState.canWrite,
+                            isError = MedicationField.REGIMEN_END_DATE in uiState.errors,
+                            onChange = viewModel::onLengthChanged,
+                        ) {
+                            course?.let { NewCourseSummary(uiState.length, it, uiState.canWrite, viewModel::onLengthChanged) }
+                        }
+                        HowManySection(viewModel, uiState, course)
                     }
 
                     FastingChip(state = uiState, onToggle = viewModel::onFastingToggled)
@@ -709,7 +722,11 @@ private fun EachTimeSection(viewModel: MedicationFormViewModel, state: Medicatio
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun HowManySection(viewModel: MedicationFormViewModel, state: MedicationFormUiState) {
+private fun HowManySection(
+    viewModel: MedicationFormViewModel,
+    state: MedicationFormUiState,
+    course: LengthPreview?,
+) {
     // ReflowRow, not a plain Row: at large font sizes "optional" cannot share
     // the line with the question and would wrap letter by letter.
     ReflowRow(
@@ -730,6 +747,7 @@ private fun HowManySection(viewModel: MedicationFormViewModel, state: Medication
     val daysLeft = state.daysOfStock()
     val hint = when {
         state.stockQuantity.isBlank() -> stringResource(R.string.meds_stock_optional_hint)
+        course != null && counted != null -> enoughToFinishText(counted, course.quantity)
         daysLeft != null -> pluralStringResource(R.plurals.meds_stock_days_left, daysLeft, daysLeft)
         else -> null
     }
@@ -878,7 +896,6 @@ private fun MoreOptionsSection(viewModel: MedicationFormViewModel, state: Medica
             onAddTime = {},
             onRemoveTime = {},
             onStartDateChanged = viewModel::onStartDateChanged,
-            onEndDateChanged = viewModel::onEndDateChanged,
             showTimes = false,
         )
 

@@ -34,6 +34,12 @@ object ReminderContract {
     /** Fired by "Check again" on a "couldn't check" alert. */
     const val ACTION_CHECK_AGAIN = "io.github.lgpy.familycare.action.DOSE_CHECK_AGAIN"
 
+    /** Fired by the alarm of a review date (D41). */
+    const val ACTION_REVIEW = "io.github.lgpy.familycare.action.MEDICINE_REVIEW"
+
+    /** Fired by "Remind me tomorrow" on the review notification. */
+    const val ACTION_REVIEW_LATER = "io.github.lgpy.familycare.action.MEDICINE_REVIEW_LATER"
+
     /** Fired by "Given ✓" on the notification. */
     const val ACTION_GIVE = "io.github.lgpy.familycare.action.DOSE_GIVE"
 
