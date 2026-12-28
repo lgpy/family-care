@@ -2,7 +2,7 @@
 
 How treatments are prescribed, what the app can record today, and what to build. Written 2026-12-28 against app version 0.11.0. The audit itself changed no app code.
 
-**Status:** the decisions and build order were agreed on 2026-12-28. Step 1 of the [build order](#build-order) is built (D41); the rest is not. The audit was widened to everyday treatments the same day, and the three questions that raised are settled too. One question is still [open](#open-question).
+**Status:** the decisions and build order were agreed on 2026-12-28. Step 1 of the [build order](#build-order) is built (D41); the rest is not. The audit was widened to everyday treatments the same day, and the three questions that raised are settled too. The session pills are treated as taken [at the clinic](#session-pills).
 
 **The rule behind everything here:** the app records what was prescribed. It never suggests a dose, a time or what to do about a missed one. When an instruction is unclear, it asks a person.
 
@@ -214,7 +214,7 @@ Reviews of user feedback name inflexible schedules as a recurring complaint [25]
 | Where it goes | Left eye, new skin site, each nostril | Partly | A note | Medium | Note |
 | Continuous | Oxygen, tube feeding | No | A note | Low | Note |
 | Refused, then offered again | Try again in 30 minutes | Partly | Skipped as refused, then corrected | Medium | Note |
-| Given at a clinic | Injection given by a nurse | Partly | Recording it lowers home stock; leave stock untracked | Medium | 9 |
+| Given at a clinic | Injection given by a nurse | Partly | Recording it lowers home stock; leave stock untracked | Medium | 4 |
 
 ### Linked to dialysis
 
@@ -268,7 +268,7 @@ Keep versioned regimens, computed doses and the append-only log. Split a schedul
 
 **Missed doses.** A dose becomes due after the session, so escalation and the missed window count from the *moved* time. A missed session's dose is "waiting for an answer", not "missed". As-needed medicines have no due time and can never be missed.
 
-**Stock.** Replace the average with a walk through the actual upcoming doses. An ending course is low only when the stock does not cover what is left, which fixes the false warning. Session doses follow the calendar. As-needed medicines have no forecast, so they warn at a number of units. Clinic doses must not reduce home stock; if session pills are treated as given at the clinic, this part moves from step 9 to step 4.
+**Stock.** Replace the average with a walk through the actual upcoming doses. An ending course is low only when the stock does not cover what is left, which fixes the false warning. Session doses follow the calendar. As-needed medicines have no forecast, so they warn at a number of units. Clinic doses must not reduce home stock. Session pills are often taken at the clinic, so this is part of step 4.
 
 **Pill organizer.** Session doses go in the compartment of their due time. If a session moves or is missed after the box was filled, the app says which pill is in which compartment; it does not record filling (D39), so it can only say "if you already filled it". Counted courses only fill the doses that remain.
 
@@ -302,13 +302,13 @@ Every step with a screen needs an approved mockup first (`AGENTS.md`). Each step
 | 1 (built, D41) | Courses by days: "for N days", extend, finished state, correct stock, end date on the change screen. Needed two new columns: the last dose, below, and the review date. Also a review date that reminds a caregiver to keep going, stop, or be reminded later | **Case 1** |
 | 2 | Safe versions: recognise unknown schedules, report app versions | Protects every later step |
 | 3 | Session calendar: weekly pattern, move, missed, extra, shown in the Agenda | Sessions visible to everyone |
-| 4 | Doses linked to sessions, including non-session days | **Case 2** |
+| 4 | Doses linked to sessions, including non-session days, and doses taken at the clinic, which leave home stock alone | **Case 2** |
 | 5 | Courses counted in sessions or doses, and the missed-session question | **Case 3** |
 | 5b | Record the amount really given: "Given" stays one tap, with "Different amount" beside it. Both amounts are shown before saving, stock uses the real one, and the app never suggests an amount | Amounts that change from dose to dose |
 | 6 | Several plans per medicine: extra doses, one-off, alternating, different dose on session days | Table rows above |
 | 7 | Pause and resume; taper entered as a list of steps. The database already allows a gap between versions, but no screen can create one, planned steps are shown as current (problem 5), and stopping a medicine is permanent | |
 | 8 | As needed: log a dose that has no scheduled time, dose ranges, show the last one, warn at the prescribed gap or maximum (over any 24 hours, not a calendar day) | |
-| 9 | Food and meal times, calendar months, cycles, every N hours after the last dose, clinic doses | Only if needed |
+| 9 | Food and meal times, calendar months, cycles, every N hours after the last dose | Only if needed |
 
 **Ending partway through a day.** An end date includes the whole last day, so a course that ends at 08:00 needs a "no dose after" moment, the mirror of today's `first_dose_at`. The end date is still filled in, so an older app version also stops that day, but it would show the last day's remaining doses.
 
@@ -335,9 +335,9 @@ Every step with a screen needs an approved mockup first (`AGENTS.md`). Each step
 | Should a medicine have a "review or stop by" date that creates a reminder? | Yes, with step 1. The date never stops the medicine: doses keep ringing until a caregiver chooses to keep going or stop |
 | Should the app add up a daily maximum across two medicines? | No, that is too much. Step 8 warns only about each medicine's own limit, and the screen says it does not check other medicines |
 
-## Open question
+## Session pills
 
-- Should session pills count as taken at the clinic or once home? This sets the delay after the session, and whether home stock goes down.
+- Session pills are treated as taken **at the clinic**, not once home. The dose is due when the session ends, with no travel time added, and must be recordable without lowering home stock. That part moves from step 9 to step 4.
 
 ## Not verified
 
