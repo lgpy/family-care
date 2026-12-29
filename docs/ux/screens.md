@@ -81,6 +81,7 @@ Ticking an item asks "How many did you buy?" and records a refill in the stock l
 
 - Appointments across all patients as a list, filterable by patient. Month view in v2.
 - Each appointment: type (consultation, blood test, exam, checkup), place, doctor, preparation notes (e.g. fasting, bring previous results), reminders (evening before, 1 hour before), follow-up.
+- Regular sessions such as dialysis (D43) are listed between the appointments for the next 14 days. Tapping one opens a sheet: move it, "It's not happening", change the regular days or time, or stop them all from a date (the panel names the last session). Moving offers nearby days first and the full calendar under "Other…". Every change shows a message with Undo.
 
 ## 7. More
 

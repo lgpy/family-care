@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -726,13 +727,18 @@ private fun PickerField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppointmentDateDialog(
+internal fun AppointmentDateDialog(
     initial: LocalDate,
+    earliest: LocalDate? = null,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,
 ) {
     val pickerState = rememberDatePickerState(
         initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = earliest == null ||
+                !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isBefore(earliest)
+        },
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -759,7 +765,7 @@ private fun AppointmentDateDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppointmentTimeDialog(
+internal fun AppointmentTimeDialog(
     initial: LocalTime,
     onDismiss: () -> Unit,
     onConfirm: (LocalTime) -> Unit,

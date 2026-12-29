@@ -16,6 +16,12 @@ import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRules
 import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
+import io.github.lgpy.familycare.core.domain.session.Session
+import io.github.lgpy.familycare.core.domain.session.SessionChange
+import io.github.lgpy.familycare.core.domain.session.SessionPlan
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
+import io.github.lgpy.familycare.core.domain.session.SessionSeries
+import io.github.lgpy.familycare.core.domain.session.SessionTimetable
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentEntry
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentsError
@@ -23,9 +29,11 @@ import io.github.lgpy.familycare.feature.appointments.data.AppointmentsResult
 import io.github.lgpy.familycare.feature.appointments.domain.Appointment
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentId
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentKind
+import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -272,4 +280,75 @@ class FakePatientRepository : PatientRepository {
         patientId: PatientId,
         format: io.github.lgpy.familycare.core.domain.circle.PatientExportFormat,
     ): CoreResult<Unit> = CoreResult.Success(Unit)
+}
+
+/** Sessions on Monday, Wednesday and Friday at 13:00 for four hours, since 2 November 2026. */
+fun dialysis(patientId: PatientId = grandpaId): SessionSeries = SessionSeries(
+    id = "series-${patientId.value}",
+    patientId = patientId,
+    name = "Dialysis",
+    place = null,
+    zone = ZoneId.of("Europe/Lisbon"),
+    timetables = listOf(
+        SessionTimetable(
+            from = LocalDate.of(2026, 11, 2),
+            days = listOf(DayOfWeek.MONDAY, DayOfWeek.WEDNESDAY, DayOfWeek.FRIDAY)
+                .associateWith { LocalTime.of(13, 0) },
+            minutes = 240,
+        ),
+    ),
+)
+
+/** Keeps plans in memory and applies the same changes the real repository writes. */
+class FakeSessionRepository(vararg series: SessionSeries) : SessionRepository {
+
+    override val plans = MutableStateFlow(series.map { SessionPlan(it) })
+
+    var fail = false
+
+    fun on(day: LocalDate): List<Session> = plans.value.flatMap { it.sessions(day, day) }
+
+    /** The session planned for [day], wherever it is now. */
+    fun single(day: LocalDate): Session = plans.value
+        .flatMap { it.sessions(day.minusDays(30), day.plusDays(30)) }
+        .single { it.original.toLocalDate() == day && !it.extra }
+
+    override suspend fun save(series: SessionSeries): CoreResult<Unit> = write {
+        val old = plans.value.firstOrNull { it.series.id == series.id }
+        plans.value = plans.value.filterNot { it.series.id == series.id } +
+            SessionPlan(series, old?.changes.orEmpty())
+    }
+
+    override suspend fun move(session: Session, start: LocalDateTime): CoreResult<Unit> =
+        change(session, start.takeIf { it != session.original }, cancelled = false)
+
+    override suspend fun setCancelled(session: Session, cancelled: Boolean): CoreResult<Unit> =
+        change(session, session.start.takeIf { session.isMoved }, cancelled)
+
+    override suspend fun addExtra(series: SessionSeries, start: LocalDateTime): CoreResult<Session> {
+        val session = Session("extra-${start}", series, start, start, series.latest.minutes, extra = true)
+        return when (val result = change(session, null, cancelled = false)) {
+            is CoreResult.Success -> CoreResult.Success(session)
+            is CoreResult.Failure -> result
+        }
+    }
+
+    private fun change(session: Session, movedTo: LocalDateTime?, cancelled: Boolean) = write {
+        plans.value = plans.value.map { plan ->
+            if (plan.series.id != session.series.id) {
+                plan
+            } else {
+                plan.copy(
+                    changes = plan.changes.filterNot { it.id == session.id } +
+                        SessionChange(session.id, session.original, movedTo, cancelled, session.extra),
+                )
+            }
+        }
+    }
+
+    private fun write(block: () -> Unit): CoreResult<Unit> {
+        if (fail) return CoreResult.Failure(CoreError.Unknown)
+        block()
+        return CoreResult.Success(Unit)
+    }
 }

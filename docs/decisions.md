@@ -245,6 +245,14 @@ Details and reasoning in [security-and-privacy.md](security-and-privacy.md).
 - **Why:** an app version from before this ignores a schedule type it does not know: no reminder, no alert, no error. This has to be on every caregiver's phone before a new schedule type is used.
 - **Trade-off accepted:** versions up to 0.12.0 can neither recognise an unknown schedule nor report a version, so they show as "Version not known". The server must have `20261229120000_app_versions.sql`, and then the updated sync rules, before phones get this version. Without the table the report is dropped silently. The report is not audited, stores the day only, and identifies the phone by a hash.
 
+## D43 - Regular sessions have their own calendar in the core
+- **Decision:** sessions that repeat every week, such as dialysis, are stored as a series (`core.session_series`) with one row for each session that was changed (`core.session_changes`). The sessions themselves are computed on the phone and never stored. They live in the core because medicines will need them and may not depend on the appointments module (D5).
+- **Changing the regular days or times** adds a timetable from a chosen date. Sessions before that date stay as they were. **Stopping them** adds a timetable without days, so nothing is deleted; a planned stop can be given another date until its day comes. Extra or moved sessions after the stop stay, and the app says so.
+- **Changing one session:** it can be moved, marked as not happening, or added as an extra one. The row's id is derived from the series and the original date, so two offline phones write the same row and the last write wins. Moving a session back to its original start undoes the move. A session that is not happening stays in the Agenda, crossed out; a cancelled extra session disappears.
+- **Where they show:** the Agenda and the patient's Appointments tab list regular sessions for the next 14 days, and changed ones however far away. Today shows only today's session and changed ones, so three sessions a week do not push appointments off the card. History lists only changed sessions. "Show past" goes back 90 days for sessions.
+- **Why not repeating appointments:** an appointment row per session would fill the Agenda and need a job to create them, and two phones could create duplicates.
+- **Trade-off accepted:** sessions have no reminders of their own yet. The app decides nothing about medicines when a session changes; doses linked to sessions are the next step of the [treatment audit](treatment-audit.md). The server must have `20261230120000_sessions.sql`, and then the updated sync rules, before phones get this version.
+
 ---
 
 ## Open questions

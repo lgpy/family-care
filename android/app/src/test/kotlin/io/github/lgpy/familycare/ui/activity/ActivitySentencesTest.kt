@@ -152,6 +152,25 @@ class ActivitySentencesTest {
     }
 
     @Test
+    fun regularSessionsAndChangesToOneSessionReadDifferently() {
+        fun template(table: String, action: String) =
+            activitySentence(event(table = table, action = action, label = "Dialysis"), SOMEONE)!!.template
+
+        assertEquals(R.string.activity_added_sessions, template("core.session_series", "insert"))
+        assertEquals(R.string.activity_changed_sessions, template("session_series", "update"))
+        assertEquals(R.string.activity_removed_sessions, template("session_series", "delete"))
+        // Moving a session is an insert the first time and an update after that.
+        assertEquals(R.string.activity_changed_session, template("session_changes", "insert"))
+        assertEquals(R.string.activity_changed_session, template("session_changes", "update"))
+
+        val moved = activitySentence(
+            event(table = "session_changes", action = "insert", label = "Dialysis"),
+            SOMEONE,
+        )!!
+        assertEquals(listOf("Rita", "Dialysis", "Avó"), moved.args)
+    }
+
+    @Test
     fun anUnknownTableFallsBackToTheGenericSentence() {
         val sentence = activitySentence(event(table = "meds.escalations", action = "insert"), SOMEONE)!!
 

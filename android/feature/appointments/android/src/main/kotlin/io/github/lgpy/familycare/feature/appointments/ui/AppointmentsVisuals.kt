@@ -69,7 +69,11 @@ fun AppointmentKind.timelineKind(): TimelineKind = when (this) {
 
 /** The 40 dp rounded tile with the appointment type's icon. */
 @Composable
-fun AppointmentKindTile(kind: AppointmentKind, modifier: Modifier = Modifier) {
+fun AppointmentKindTile(kind: AppointmentKind, modifier: Modifier = Modifier) = RowIconTile(kind.icon(), modifier)
+
+/** The 40 dp rounded tile that starts every row of the Agenda. */
+@Composable
+fun RowIconTile(icon: ImageVector, modifier: Modifier = Modifier) {
     val scheme = MaterialTheme.colorScheme
     Box(
         modifier = modifier
@@ -79,7 +83,7 @@ fun AppointmentKindTile(kind: AppointmentKind, modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center,
     ) {
         Icon(
-            imageVector = kind.icon(),
+            imageVector = icon,
             contentDescription = null,
             tint = scheme.onPrimaryContainer,
             modifier = Modifier.size(24.dp),

@@ -430,7 +430,7 @@ one = (root / 'sql/01-replication-role.sql').read_text(encoding='utf-8')
 three = (root / 'sql/03-restore-post.sql').read_text(encoding='utf-8')
 expected = [
     'core.care_circles', 'core.memberships', 'core.profiles', 'core.patients',
-    'core.app_installs',
+    'core.app_installs', 'core.session_series', 'core.session_changes',
     'meds.medications', 'meds.regimens', 'meds.dose_log', 'meds.stock_movements',
     'meds.pill_organizers', 'appointments.appointments', 'info.patient_info',
 ]

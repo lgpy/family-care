@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.feature.appointments.profile
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,22 +14,29 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.core.domain.session.Session
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.patient.PatientTab
 import io.github.lgpy.familycare.core.ui.patient.PatientTabIcon
 import io.github.lgpy.familycare.feature.appointments.AppointmentsRoutes
 import io.github.lgpy.familycare.feature.appointments.agenda.AgendaDay
+import io.github.lgpy.familycare.feature.appointments.agenda.AgendaRowLine
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionActionsViewModel
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionSheets
 import io.github.lgpy.familycare.feature.appointments.ui.AppointmentDayHeader
-import io.github.lgpy.familycare.feature.appointments.ui.AppointmentLine
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -62,6 +70,7 @@ class AppointmentsPatientTab : PatientTab {
             onOpenAppointment = { appointmentId ->
                 onNavigate(AppointmentsRoutes.appointmentDetail(appointmentId))
             },
+            onChangeSessions = { seriesId -> onNavigate(AppointmentsRoutes.changeSessions(seriesId)) },
         )
     }
 
@@ -82,71 +91,86 @@ fun PatientAppointmentsSection(
     patientId: String,
     onAdd: () -> Unit,
     onOpenAppointment: (String) -> Unit,
+    onChangeSessions: (seriesId: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val viewModel = koinViewModel<PatientAppointmentsViewModel>(
         parameters = { parametersOf(patientId) },
     )
     val uiState by viewModel.uiState.collectAsState()
+    val sessionActions = koinViewModel<SessionActionsViewModel>()
+    val snackbar = remember { SnackbarHostState() }
+    val onOpenSession = if (uiState.canWrite) sessionActions::openMenu else null
 
-    LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        if (uiState.canWrite && !uiState.patientMissing) {
-            item {
-                FilledTonalButton(
-                    onClick = onAdd,
-                    modifier = Modifier.heightIn(min = 48.dp),
-                ) {
-                    Icon(imageVector = FcIcons.Add, contentDescription = null)
+    Box(modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            if (uiState.canWrite && !uiState.patientMissing) {
+                item {
+                    FilledTonalButton(
+                        onClick = onAdd,
+                        modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                        Icon(imageVector = FcIcons.Add, contentDescription = null)
+                        Text(
+                            text = stringResource(R.string.appointments_new),
+                            modifier = Modifier.padding(start = 8.dp),
+                        )
+                    }
+                }
+            }
+
+            when {
+                !uiState.loaded -> item { CircularProgressIndicator() }
+                uiState.patientMissing -> item {
                     Text(
-                        text = stringResource(R.string.appointments_new),
-                        modifier = Modifier.padding(start = 8.dp),
+                        text = stringResource(R.string.appointments_patient_not_available),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
                 }
-            }
-        }
 
-        when {
-            !uiState.loaded -> item { CircularProgressIndicator() }
-            uiState.patientMissing -> item {
-                Text(
-                    text = stringResource(R.string.appointments_patient_not_available),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-
-            else -> {
-                if (uiState.isEmpty) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.appointments_none_for_patient),
-                            style = MaterialTheme.typography.bodyLarge,
-                        )
+                else -> {
+                    if (uiState.isEmpty) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.appointments_none_for_patient),
+                                style = MaterialTheme.typography.bodyLarge,
+                            )
+                        }
                     }
-                }
-                patientDayGroups(uiState.upcomingDays, uiState.today, onOpenAppointment)
-                if (uiState.pastDays.isNotEmpty()) {
-                    item {
-                        Text(
-                            text = stringResource(R.string.appointments_past),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.padding(top = 16.dp),
-                        )
+                    patientDayGroups(uiState.upcomingDays, uiState.today, onOpenAppointment, onOpenSession)
+                    if (uiState.pastDays.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(R.string.appointments_past),
+                                style = MaterialTheme.typography.titleMedium,
+                                modifier = Modifier.padding(top = 16.dp),
+                            )
+                        }
+                        patientDayGroups(uiState.pastDays, uiState.today, onOpenAppointment, onOpenSession)
                     }
-                    patientDayGroups(uiState.pastDays, uiState.today, onOpenAppointment)
                 }
             }
         }
+        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
     }
+
+    SessionSheets(
+        viewModel = sessionActions,
+        snackbar = snackbar,
+        patientName = { uiState.patientName.orEmpty() },
+        onChangeRegular = onChangeSessions,
+    )
 }
 
 private fun androidx.compose.foundation.lazy.LazyListScope.patientDayGroups(
     days: List<AgendaDay>,
     today: java.time.LocalDate,
     onOpenAppointment: (String) -> Unit,
+    onOpenSession: ((Session) -> Unit)?,
 ) {
     days.forEach { day ->
         item(key = "day-${day.date}") {
@@ -154,11 +178,12 @@ private fun androidx.compose.foundation.lazy.LazyListScope.patientDayGroups(
                 AppointmentDayHeader(date = day.date, today = today)
             }
         }
-        items(day.entries, key = { "appointment-${it.appointment.id.value}" }) { entry ->
-            AppointmentLine(
-                entry = entry,
+        items(day.rows, key = { it.key }) { row ->
+            AgendaRowLine(
+                row = row,
                 showPatient = false,
-                onClick = { onOpenAppointment(entry.appointment.id.value) },
+                onOpenAppointment = onOpenAppointment,
+                onOpenSession = onOpenSession,
             )
         }
     }

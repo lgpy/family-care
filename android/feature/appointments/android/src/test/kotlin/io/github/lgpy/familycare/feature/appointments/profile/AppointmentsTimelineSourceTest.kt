@@ -4,10 +4,14 @@ import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.patient.TimelineKind
 import io.github.lgpy.familycare.core.ui.patient.TimelineText
 import io.github.lgpy.familycare.feature.appointments.FakeAppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.FakeSessionRepository
 import io.github.lgpy.familycare.feature.appointments.appointment
+import io.github.lgpy.familycare.feature.appointments.dialysis
 import io.github.lgpy.familycare.feature.appointments.grandpaId
+import io.github.lgpy.familycare.feature.appointments.testToday
 import java.time.Instant
 import java.time.LocalDateTime
+import java.util.Locale
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -18,7 +22,9 @@ import org.junit.Test
 class AppointmentsTimelineSourceTest {
 
     private val appointments = FakeAppointmentRepository()
-    private val source = AppointmentsTimelineSource(appointments, FakeAppointmentText)
+    private val sessions = FakeSessionRepository(dialysis())
+    private val source =
+        AppointmentsTimelineSource(appointments, sessions, FakeAppointmentText, { testToday }, { Locale.ENGLISH })
 
     @Test
     fun `an appointment is one entry at its start instant`() = runBlocking {
@@ -100,6 +106,19 @@ class AppointmentsTimelineSourceTest {
         assertEquals(entries.sortedByDescending { it.at }, entries)
     }
 
+    @Test
+    fun `sessions that changed are in the history, the usual ones are not`() = runBlocking {
+        val friday = sessions.single(testToday.plusDays(2))
+        sessions.move(friday, friday.start.minusDays(1).withHour(8))
+        sessions.setCancelled(sessions.single(testToday.minusDays(2)), true)
+
+        val entries = source.entries(grandpaId).first()
+
+        assertEquals(listOf("Dialysis", "Dialysis"), entries.map { it.title })
+        assertEquals(listOf("Moved from Friday, 13:00", "Not happening"), entries.map { it.detail })
+        assertEquals("agenda", entries.first().route)
+    }
+
     /** The English text the production `ResourcesTimelineText` would return. */
     private object FakeAppointmentText : TimelineText {
         override fun get(id: Int, vararg args: Any?): String = when (id) {
@@ -109,6 +128,9 @@ class AppointmentsTimelineSourceTest {
             R.string.appointments_kind_checkup -> "Check-up"
             R.string.appointments_kind_other -> "Other"
             R.string.appointments_cancelled -> "Cancelled"
+            R.string.sessions_moved_from_day -> "Moved from ${args[0]}, ${args[1]}"
+            R.string.sessions_not_happening -> "Not happening"
+            R.string.sessions_extra -> "Extra session"
             else -> "unknown"
         }
     }

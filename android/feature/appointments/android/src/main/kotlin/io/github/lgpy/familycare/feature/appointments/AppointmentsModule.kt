@@ -5,6 +5,8 @@ import io.github.lgpy.familycare.feature.appointments.dashboard.NextSevenDaysVie
 import io.github.lgpy.familycare.feature.appointments.detail.AppointmentDetailViewModel
 import io.github.lgpy.familycare.feature.appointments.form.AppointmentFormViewModel
 import io.github.lgpy.familycare.feature.appointments.profile.PatientAppointmentsViewModel
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionActionsViewModel
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionFormViewModel
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
@@ -22,11 +24,29 @@ val appointmentsModule: Module = module {
 
     // Today's "Next 7 days" card (dashboard order 200). Missing in 0.3.0/0.4.0,
     // which made Today crash on open; KoinViewModelRegistrationTest now guards it.
-    viewModel { NextSevenDaysViewModel(appointmentRepository = get()) }
+    viewModel {
+        NextSevenDaysViewModel(
+            appointmentRepository = get(),
+            sessionRepository = get(),
+            patientRepository = get(),
+        )
+    }
+
+    viewModel { SessionActionsViewModel(sessionRepository = get()) }
+
+    viewModel { (seriesId: String) ->
+        SessionFormViewModel(
+            seriesId = seriesId.ifBlank { null },
+            sessionRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+        )
+    }
 
     viewModel {
         AgendaViewModel(
             appointmentRepository = get(),
+            sessionRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
         )
@@ -36,6 +56,7 @@ val appointmentsModule: Module = module {
         PatientAppointmentsViewModel(
             patientId = patientId,
             appointmentRepository = get(),
+            sessionRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
         )

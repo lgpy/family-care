@@ -60,6 +60,8 @@ PUBLISHED_TABLES = (
     "core.profiles",
     "core.patients",
     "core.app_installs",
+    "core.session_series",
+    "core.session_changes",
     "meds.medications",
     "meds.regimens",
     "meds.dose_log",
@@ -406,7 +408,7 @@ def manual_steps_report(project_ref: Optional[str]) -> str:
             "  9. Replication-role effective privileges: run the read-only verification queries",
             "     printed at the bottom of the generated SQL; any WARNING from the enforcement",
             "     block (for example on the Supabase-owned auth schema) means a manual check.",
-            "     The generated assertions cover the exact 12 tables and sensitive non-published",
+            "     The generated assertions cover the exact 14 tables and sensitive non-published",
             "     tables, but PUBLIC/inherited grants still need the catalog queries.",
         ]
     )

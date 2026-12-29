@@ -91,7 +91,15 @@ class CrudWritesTest {
     @Test
     fun `the core's writable columns are declared per operation`() {
         assertEquals(
-            setOf("patients", "profiles", "care_circles", "memberships", "app_installs"),
+            setOf(
+                "patients",
+                "profiles",
+                "care_circles",
+                "memberships",
+                "app_installs",
+                "session_series",
+                "session_changes",
+            ),
             coreTables.schema.tables.map { it.name }.toSet(),
         )
         assertEquals(setOf("name"), coreTables.syncedTable(CARE_CIRCLES_TABLE)!!.upload.updateColumns)

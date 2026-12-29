@@ -91,6 +91,18 @@ fun activitySentence(event: ActivityEvent, someone: String): ActivitySentence? {
                 )
             }
 
+            TABLE_SESSION_SERIES -> ActivitySentence(
+                when (event.action) {
+                    ACTION_INSERT -> R.string.activity_added_sessions
+                    ACTION_UPDATE -> R.string.activity_changed_sessions
+                    else -> R.string.activity_removed_sessions
+                },
+                listOf(actor, label, patient),
+            )
+
+            TABLE_SESSION_CHANGES ->
+                ActivitySentence(R.string.activity_changed_session, listOf(actor, label, patient))
+
             TABLE_PATIENT_INFO -> ActivitySentence(
                 R.string.activity_updated_patient_info,
                 listOf(actor, patient),
@@ -178,6 +190,8 @@ private const val ACTION_PATIENT_EXPORTED = "patient.exported"
 private const val TABLE_MEDICATIONS = "medications"
 private const val TABLE_DOSE_LOG = "dose_log"
 private const val TABLE_APPOINTMENTS = "appointments"
+private const val TABLE_SESSION_SERIES = "session_series"
+private const val TABLE_SESSION_CHANGES = "session_changes"
 private const val TABLE_PATIENT_INFO = "patient_info"
 private const val TABLE_PATIENTS = "patients"
 private const val TABLE_MEMBERSHIPS = "memberships"

@@ -51,6 +51,7 @@ object FcIcons {
     val ExpandMore: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_expand_more)
     val MoreVert: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_more_vert)
     val MoreHoriz: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_more_horiz)
+    val Repeat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_repeat)
     val Close: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_close)
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add)
     val AddCircle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add_circle)

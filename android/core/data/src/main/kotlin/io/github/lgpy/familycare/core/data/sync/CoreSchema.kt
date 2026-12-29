@@ -151,6 +151,62 @@ internal object CoreSyncedTables : SyncedTables {
                 duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
             ),
         ),
+        SyncedTable(
+            schema = CORE_SCHEMA,
+            table = Table(
+                name = SESSION_SERIES_TABLE,
+                columns = listOf(
+                    Column.text("patient_id"),
+                    Column.text("name"),
+                    Column.text("place"),
+                    Column.text("time_zone"),
+                    Column.text("timetables"),
+                    Column.text("created_at"),
+                    Column.text("created_by"),
+                    Column.text("updated_at"),
+                    Column.text("updated_by"),
+                ),
+            ),
+            upload = UploadPolicy(
+                insertColumns = setOf("patient_id", "name", "place", "time_zone", "timetables"),
+                updateColumns = setOf("name", "place", "timetables"),
+                duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
+                jsonColumns = setOf("timetables"),
+            ),
+        ),
+        SyncedTable(
+            schema = CORE_SCHEMA,
+            table = Table(
+                name = SESSION_CHANGES_TABLE,
+                columns = listOf(
+                    Column.text("series_id"),
+                    Column.text("patient_id"),
+                    Column.text("original_local"),
+                    Column.text("moved_to_local"),
+                    Column.integer("cancelled"),
+                    Column.integer("extra"),
+                    Column.text("created_at"),
+                    Column.text("created_by"),
+                    Column.text("updated_at"),
+                    Column.text("updated_by"),
+                ),
+            ),
+            // Two offline phones changing one session insert the same id (D43),
+            // so the second insert becomes an update: the last write wins.
+            upload = UploadPolicy(
+                insertColumns = setOf(
+                    "series_id",
+                    "patient_id",
+                    "original_local",
+                    "moved_to_local",
+                    "cancelled",
+                    "extra",
+                ),
+                updateColumns = setOf("moved_to_local", "cancelled"),
+                duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
+                booleanColumns = setOf("cancelled", "extra"),
+            ),
+        ),
     )
 }
 
@@ -169,6 +225,8 @@ internal const val MEMBERSHIPS_TABLE: String = "memberships"
 internal const val PROFILES_TABLE: String = "profiles"
 internal const val PATIENTS_TABLE: String = "patients"
 internal const val APP_INSTALLS_TABLE: String = "app_installs"
+internal const val SESSION_SERIES_TABLE: String = "session_series"
+internal const val SESSION_CHANGES_TABLE: String = "session_changes"
 
 /** PostgREST schema of the core tables, from the `Accept-Profile`/`Content-Profile` headers. */
 internal const val CORE_SCHEMA: String = "core"

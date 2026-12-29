@@ -6,10 +6,13 @@ import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.canWrite
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.feature.appointments.agenda.AgendaDay
 import io.github.lgpy.familycare.feature.appointments.agenda.groupByDay
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentEntry
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.sessions.pastEntries
+import io.github.lgpy.familycare.feature.appointments.sessions.upcomingEntries
 import java.time.Instant
 import java.time.ZoneId
 import kotlinx.coroutines.flow.SharingStarted
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.stateIn
 class PatientAppointmentsViewModel(
     patientId: String,
     appointmentRepository: AppointmentRepository,
+    sessionRepository: SessionRepository,
     patientRepository: PatientRepository,
     careCircleRepository: CareCircleRepository,
     private val clock: () -> Instant = { Instant.now() },
@@ -34,11 +38,14 @@ class PatientAppointmentsViewModel(
         appointmentRepository.observeForPatient(PatientId(patientId)),
         patientRepository.observe(PatientId(patientId)),
         careCircleRepository.myRole,
-    ) { appointments, patient, role ->
+        sessionRepository.plans,
+    ) { appointments, patient, role, allPlans ->
         val now = clock()
         val entries = appointments.map { AppointmentEntry(it, patient?.displayName.orEmpty()) }
         val upcoming = entries.filter { !it.appointment.startInstant().isBefore(now) }
         val past = entries.filter { it.appointment.startInstant().isBefore(now) }
+
+        val names = mapOf(PatientId(patientId) to patient?.displayName.orEmpty())
 
         PatientAppointmentsUiState(
             loaded = true,
@@ -46,8 +53,8 @@ class PatientAppointmentsViewModel(
             patientMissing = patient == null,
             canWrite = patient != null && role.canWrite(patient),
             today = now.atZone(zone).toLocalDate(),
-            upcomingDays = upcoming.groupByDay(ascending = true),
-            pastDays = past.groupByDay(ascending = false),
+            upcomingDays = upcoming.groupByDay(ascending = true, allPlans.upcomingEntries(now, names)),
+            pastDays = past.groupByDay(ascending = false, allPlans.pastEntries(now, names)),
         )
     }.stateIn(
         scope = viewModelScope,

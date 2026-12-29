@@ -15,6 +15,7 @@ import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCards
 import io.github.lgpy.familycare.core.ui.export.PatientExportFiles
@@ -86,6 +87,7 @@ import io.github.lgpy.familycare.ui.patients.export.AppointmentsExportSource
 import io.github.lgpy.familycare.ui.patients.export.DoseLogExportSource
 import io.github.lgpy.familycare.ui.patients.export.MedicationsExportSource
 import io.github.lgpy.familycare.ui.patients.export.PatientInfoExportSource
+import io.github.lgpy.familycare.ui.patients.export.SessionsExportSource
 import io.github.lgpy.familycare.ui.profile.YourNameViewModel
 import io.github.lgpy.familycare.ui.sync.UploadRejectionViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -161,6 +163,7 @@ val appModule: Module = module {
     single<PatientRepository> { get<DataLayer>().patientRepository }
     single<ProfileRepository> { get<DataLayer>().profileRepository }
     single<AppInstallRepository> { get<DataLayer>().appInstallRepository }
+    single<SessionRepository> { get<DataLayer>().sessionRepository }
     // D30: the owner-only activity feed; online, because the audit log is not synced.
     single<ActivityRepository> { get<DataLayer>().activityRepository }
 
@@ -226,7 +229,7 @@ val appModule: Module = module {
         MedicationsTimelineSource(medicationRepository = get(), text = get())
     }
     single<TimelineSource>(named("AppointmentsTimelineSource")) {
-        AppointmentsTimelineSource(appointmentRepository = get(), text = get())
+        AppointmentsTimelineSource(appointmentRepository = get(), sessionRepository = get(), text = get())
     }
     single { PatientHeaders(getAll<PatientHeader>()) }
     single { PatientTabs(getAll<PatientTab>()) }
@@ -265,6 +268,12 @@ val appModule: Module = module {
     single<PatientExportSource>(named("AppointmentsExportSource")) {
         AppointmentsExportSource(
             appointmentRepository = get(),
+            resources = androidContext().resources,
+        )
+    }
+    single<PatientExportSource>(named("SessionsExportSource")) {
+        SessionsExportSource(
+            sessionRepository = get(),
             resources = androidContext().resources,
         )
     }

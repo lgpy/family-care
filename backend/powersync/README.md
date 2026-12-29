@@ -20,10 +20,11 @@ format the PowerSync documentation recommends for new projects
 legacy ([Sync Rules (Legacy)](https://docs.powersync.com/sync/rules/overview)),
 so nothing here uses it.
 
-[`sync-config.yaml`](sync-config.yaml) defines twelve streams: `care_circles`,
+[`sync-config.yaml`](sync-config.yaml) defines fourteen streams: `care_circles`,
 `memberships`, `profiles`, `patients`, `medications`, `regimens`, `dose_log`,
 `stock_movements`, `appointments`, `patient_info`, `pill_organizers` and
-`app_installs`. How they work:
+`app_installs`,
+`session_series` and `session_changes`. How they work:
 
 - `auth.user_id()` is the `sub` claim of the Supabase JWT — the signed-in
   `auth.users.id`, which is what the `user_id` columns store. It is a *signed*
@@ -89,7 +90,7 @@ Self-hosted PowerSync instead reads the same file through its instance config:
 Client-side use (Android): auto-subscribed streams need no explicit subscribe;
 read the local tables `care_circles`, `memberships`, `profiles`, `patients`,
 `medications`, `regimens`, `dose_log`, `stock_movements`, `appointments`,
-`patient_info`, `pill_organizers` and `app_installs`. Every synced table has a primary key named `id` (uuid) because
+`patient_info`, `pill_organizers`, `app_installs`, `session_series` and `session_changes`. Every synced table has a primary key named `id` (uuid) because
 PowerSync requires that name.
 
 ## Manual setup: replication role (a secret, so not a migration)
@@ -121,6 +122,8 @@ grant select on table core.memberships to powersync_role;
 grant select on table core.profiles to powersync_role;
 grant select on table core.patients to powersync_role;
 grant select on table core.app_installs to powersync_role;
+grant select on table core.session_series to powersync_role;
+grant select on table core.session_changes to powersync_role;
 grant select on table meds.medications to powersync_role;
 grant select on table meds.regimens to powersync_role;
 grant select on table meds.dose_log to powersync_role;

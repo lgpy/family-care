@@ -41,6 +41,7 @@ import io.github.lgpy.familycare.feature.appointments.AppointmentsRoutes
 import io.github.lgpy.familycare.feature.appointments.agenda.AgendaScreen
 import io.github.lgpy.familycare.feature.appointments.detail.AppointmentDetailScreen
 import io.github.lgpy.familycare.feature.appointments.form.AppointmentFormScreen
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionFormScreen
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.dashboard.OpenDosesScreen
 import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailScreen
@@ -201,6 +202,10 @@ fun FamilyCareApp(
                     },
                     onNewAppointment = {
                         navController.navigate(AppointmentsRoutes.newAppointment())
+                    },
+                    onNewSessions = { navController.navigate(AppointmentsRoutes.SESSIONS_NEW) },
+                    onChangeSessions = { seriesId ->
+                        navController.navigate(AppointmentsRoutes.changeSessions(seriesId))
                     },
                 )
             }
@@ -457,6 +462,23 @@ fun FamilyCareApp(
                         onBack = { navController.popBackStack() },
                     )
                 }
+            }
+            composable(AppointmentsRoutes.SESSIONS_NEW) {
+                SessionFormScreen(
+                    seriesId = null,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = AppointmentsRoutes.SESSIONS_CHANGE,
+                arguments = listOf(navArgument(AppointmentsRoutes.SERIES_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                SessionFormScreen(
+                    seriesId = entry.arguments?.getString(AppointmentsRoutes.SERIES_ID_ARG),
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
             }
             composable(
                 route = AppointmentsRoutes.APPOINTMENT_NEW,

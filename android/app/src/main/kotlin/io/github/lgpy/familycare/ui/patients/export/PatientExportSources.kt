@@ -3,6 +3,11 @@ package io.github.lgpy.familycare.ui.patients.export
 import android.content.res.Resources
 import io.github.lgpy.familycare.core.domain.circle.Patient
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.core.domain.session.SESSION_ORDER
+import io.github.lgpy.familycare.core.domain.session.Session
+import io.github.lgpy.familycare.core.domain.session.SessionPlan
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
+import io.github.lgpy.familycare.core.domain.session.SessionSeries
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.export.ExportBlock
 import io.github.lgpy.familycare.core.ui.export.ExportSection
@@ -22,6 +27,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.format.TextStyle
 import kotlinx.coroutines.flow.first
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -438,6 +444,120 @@ class PatientInfoExportSource(
                 title = resources.getString(R.string.export_patient_info),
                 blocks = blocks,
             ),
+        )
+    }
+}
+
+/** Regular sessions such as dialysis, with every change to them (D43). */
+class SessionsExportSource(
+    private val sessionRepository: SessionRepository,
+    private val resources: Resources,
+    private val today: () -> LocalDate = { LocalDate.now() },
+) : PatientExportSource {
+
+    override val key: String = "sessions"
+
+    override suspend fun json(patientId: PatientId): JsonElement {
+        val plans = plans(patientId)
+        return buildJsonArray { plans.forEach { add(planJson(it)) } }
+    }
+
+    override suspend fun pdfSections(patient: Patient): List<ExportSection> {
+        val plans = plans(patient.id)
+        if (plans.isEmpty()) return emptyList()
+        val changed = plans
+            .flatMap { it.sessions(today().minusMonths(12), today().plusMonths(12)) }
+            .filter { it.isChanged }
+            .sortedWith(SESSION_ORDER)
+        return listOf(
+            ExportSection(
+                order = 22,
+                title = resources.getString(R.string.export_sessions),
+                blocks = plans.map { ExportBlock.Paragraph(describe(it.series)) },
+            ),
+            ExportSection(
+                order = 23,
+                title = resources.getString(R.string.export_session_changes),
+                blocks = changed.map { ExportBlock.Paragraph(describe(it)) }
+                    .ifEmpty { listOf(ExportBlock.Paragraph(resources.getString(R.string.export_none))) },
+            ),
+        )
+    }
+
+    private suspend fun plans(patientId: PatientId): List<SessionPlan> =
+        sessionRepository.plans.first().filter { it.series.patientId == patientId }
+
+    /** "Dialysis, Clinic: 2026-12-30: Mon 13:00, Fri 08:00 (4 h)", one timetable after another. */
+    private fun describe(series: SessionSeries): String {
+        val locale = resources.configuration.locales[0]
+        val timetables = series.timetables.joinToString("; ") { timetable ->
+            val days = timetable.days.entries.sortedBy { it.key }
+                .joinToString(", ") { (day, time) -> "${day.getDisplayName(TextStyle.SHORT, locale)} $time" }
+            if (days.isEmpty()) {
+                "${timetable.from}: ${resources.getString(R.string.export_sessions_stopped)}"
+            } else {
+                "${timetable.from}: $days (${timetable.minutes} min)"
+            }
+        }
+        return listOfNotNull(series.name, series.place).joinToString(", ") + " — " + timetables
+    }
+
+    private fun describe(session: Session): String {
+        val start = session.start.toString().replace('T', ' ')
+        val original = session.original.toLocalDate().toString()
+        val what = listOfNotNull(
+            resources.getString(R.string.sessions_extra).takeIf { session.extra },
+            resources.getString(
+                R.string.sessions_moved_from_day,
+                original,
+                session.original.toLocalTime().toString(),
+            ).takeIf { session.isMoved },
+            resources.getString(R.string.sessions_not_happening).takeIf { session.cancelled },
+        )
+        return "$start — ${session.series.name}: ${what.joinToString(", ")}"
+    }
+
+    private fun planJson(plan: SessionPlan): JsonElement = buildJsonObject {
+        put("id", plan.series.id)
+        put("patient_id", plan.series.patientId.value)
+        put("name", plan.series.name)
+        put("place", plan.series.place)
+        put("time_zone", plan.series.zone.id)
+        put(
+            "timetables",
+            buildJsonArray {
+                plan.series.timetables.forEach { timetable ->
+                    add(
+                        buildJsonObject {
+                            put("from", timetable.from.toString())
+                            put(
+                                "days",
+                                buildJsonObject {
+                                    timetable.days.entries.sortedBy { it.key }
+                                        .forEach { (day, time) -> put(day.value.toString(), time.toString()) }
+                                },
+                            )
+                            put("minutes", timetable.minutes)
+                        },
+                    )
+                }
+            },
+        )
+        put(
+            "changes",
+            buildJsonArray {
+                plan.changes.sortedBy { it.originalLocal }.forEach { change ->
+                    add(
+                        buildJsonObject {
+                            put("id", change.id)
+                            put("original_local", change.originalLocal.toString())
+                            put("moved_to_local", change.movedTo?.toString())
+                            put("cancelled", change.cancelled)
+                            put("extra", change.extra)
+                        },
+                    )
+                }
+            },
         )
     }
 }

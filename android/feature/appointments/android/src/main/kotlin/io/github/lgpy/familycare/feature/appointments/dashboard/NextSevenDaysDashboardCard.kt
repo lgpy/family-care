@@ -28,19 +28,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
-import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.ReflowRow
 import io.github.lgpy.familycare.core.ui.components.SectionHeader
+import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardActions
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.appointments.AppointmentsRoutes
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionStatusChip
+import io.github.lgpy.familycare.feature.appointments.sessions.sessionStatus
 import io.github.lgpy.familycare.feature.appointments.ui.AppointmentKindTile
 import io.github.lgpy.familycare.feature.appointments.ui.PreparationTagChip
+import io.github.lgpy.familycare.feature.appointments.ui.RowIconTile
 import io.github.lgpy.familycare.feature.appointments.ui.formatAppointmentTime
 import io.github.lgpy.familycare.feature.appointments.ui.labelRes
 import io.github.lgpy.familycare.feature.appointments.ui.preparationChips
@@ -103,7 +107,11 @@ class NextSevenDaysDashboardCard : DashboardCard {
                         line = line,
                         onClick = {
                             actions.onNavigate(
-                                AppointmentsRoutes.appointmentDetail(line.appointmentId),
+                                if (line.session == null) {
+                                    AppointmentsRoutes.appointmentDetail(line.appointmentId)
+                                } else {
+                                    AppointmentsRoutes.AGENDA
+                                },
                             )
                         },
                     )
@@ -148,7 +156,7 @@ private fun UpcomingRow(
                     verticalAlignment = Alignment.Top,
                 ) {
                     DayBlock(line.date)
-                    AppointmentKindTile(kind = line.kind)
+                    if (line.session == null) AppointmentKindTile(kind = line.kind) else RowIconTile(FcIcons.Repeat)
                     Column(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -157,8 +165,10 @@ private fun UpcomingRow(
                             text = line.title ?: stringResource(line.kind.labelRes()),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
+                            textDecoration = TextDecoration.LineThrough.takeIf { line.session?.cancelled == true },
                         )
                         MetaLine(line)
+                        line.session?.let { session -> sessionStatus(session)?.let { SessionStatusChip(it) } }
                     }
                 }
             },

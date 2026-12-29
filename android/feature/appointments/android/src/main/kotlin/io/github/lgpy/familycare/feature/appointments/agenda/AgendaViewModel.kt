@@ -5,10 +5,16 @@ import androidx.lifecycle.viewModelScope
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.canWrite
+import io.github.lgpy.familycare.core.domain.session.SessionPlan
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentEntry
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionEntry
+import io.github.lgpy.familycare.feature.appointments.sessions.pastEntries
+import io.github.lgpy.familycare.feature.appointments.sessions.upcomingEntries
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -31,6 +37,7 @@ import kotlinx.coroutines.flow.update
  */
 class AgendaViewModel(
     appointmentRepository: AppointmentRepository,
+    sessionRepository: SessionRepository,
     patientRepository: PatientRepository,
     careCircleRepository: CareCircleRepository,
     private val clock: () -> Instant = { Instant.now() },
@@ -43,14 +50,22 @@ class AgendaViewModel(
         appointmentRepository.observeAgenda(includeCancelled = true),
         patientRepository.patients,
         careCircleRepository.myRole,
+        sessionRepository.plans,
         local,
-    ) { entries, patients, role, state ->
+    ) { entries, patients, role, allPlans, state ->
         val now = clock()
         val visible = entries.filter { entry ->
             state.patientId == null || entry.appointment.patientId.value == state.patientId
         }
         val upcoming = visible.filter { !it.appointment.startInstant().isBefore(now) }
         val past = visible.filter { it.appointment.startInstant().isBefore(now) }
+
+        // Archived people have no name here, so their sessions are left out.
+        val names = patients.associate { it.id to it.displayName }
+        val plans = allPlans.filter { plan ->
+            plan.series.patientId in names &&
+                (state.patientId == null || plan.series.patientId.value == state.patientId)
+        }
 
         AgendaUiState(
             loaded = true,
@@ -59,8 +74,14 @@ class AgendaViewModel(
             patients = patients.map { PatientFilter(id = it.id.value, name = it.displayName) },
             selectedPatientId = state.patientId,
             showPast = state.showPast,
-            upcomingDays = upcoming.groupByDay(ascending = true),
-            pastDays = if (state.showPast) past.groupByDay(ascending = false) else emptyList(),
+            upcomingDays = upcoming.groupByDay(ascending = true, plans.upcomingEntries(now, names)),
+            pastDays = if (state.showPast) {
+                past.groupByDay(ascending = false, plans.pastEntries(now, names))
+            } else {
+                emptyList()
+            },
+            extraFor = plans.filter { it.series.runsAfter(now.atZone(it.series.zone).toLocalDate()) },
+            names = names.mapKeys { it.key.value },
         )
     }.stateIn(
         scope = viewModelScope,
@@ -84,11 +105,35 @@ class AgendaViewModel(
     )
 }
 
-/** One day of the agenda: its local date and that day's appointments. */
+/** One day of the agenda: its local date, that day's appointments and its regular sessions. */
 data class AgendaDay(
     val date: LocalDate,
     val entries: List<AppointmentEntry>,
-)
+    val sessions: List<SessionEntry> = emptyList(),
+) {
+    /** Both together, in the order they start. */
+    val rows: List<AgendaRow>
+        get() = (entries.map { AgendaRow.Visit(it) } + sessions.map { AgendaRow.Regular(it) })
+            .sortedWith(compareBy({ it.time }, { it.key }))
+}
+
+/** One row of a day. */
+sealed interface AgendaRow {
+    val time: LocalTime
+
+    /** Unique in the whole list. */
+    val key: String
+
+    data class Visit(val entry: AppointmentEntry) : AgendaRow {
+        override val time: LocalTime get() = entry.appointment.localTime
+        override val key: String get() = "appointment-${entry.appointment.id.value}"
+    }
+
+    data class Regular(val entry: SessionEntry) : AgendaRow {
+        override val time: LocalTime get() = entry.session.start.toLocalTime()
+        override val key: String get() = "session-${entry.session.id}"
+    }
+}
 
 /** One chip of the patient filter. */
 data class PatientFilter(val id: String, val name: String)
@@ -105,21 +150,30 @@ data class AgendaUiState(
     val showPast: Boolean = false,
     val upcomingDays: List<AgendaDay> = emptyList(),
     val pastDays: List<AgendaDay> = emptyList(),
+    /** The regular sessions an extra one can be added to. */
+    val extraFor: List<SessionPlan> = emptyList(),
+    /** Names by patient id. */
+    val names: Map<String, String> = emptyMap(),
 ) {
     /** Whether there is nothing to show at all. */
     val isEmpty: Boolean get() = loaded && upcomingDays.isEmpty() && pastDays.isEmpty()
 }
 
 /** Groups entries by their local date, earliest day first (or latest, for past). */
-internal fun List<AppointmentEntry>.groupByDay(ascending: Boolean): List<AgendaDay> {
-    val days = groupBy { it.appointment.localDate }
-        .map { (date, entries) ->
-            AgendaDay(
-                date = date,
-                entries = entries.sortedWith(
-                    compareBy({ it.appointment.localTime }, { it.appointment.id.value }),
-                ),
-            )
-        }
+internal fun List<AppointmentEntry>.groupByDay(
+    ascending: Boolean,
+    sessions: List<SessionEntry> = emptyList(),
+): List<AgendaDay> {
+    val byDate = groupBy { it.appointment.localDate }
+    val sessionsByDate = sessions.groupBy { it.session.date }
+    val days = (byDate.keys + sessionsByDate.keys).map { date ->
+        AgendaDay(
+            date = date,
+            entries = byDate[date].orEmpty().sortedWith(
+                compareBy({ it.appointment.localTime }, { it.appointment.id.value }),
+            ),
+            sessions = sessionsByDate[date].orEmpty(),
+        )
+    }
     return if (ascending) days.sortedBy { it.date } else days.sortedByDescending { it.date }
 }

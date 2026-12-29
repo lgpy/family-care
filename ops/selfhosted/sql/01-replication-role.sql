@@ -114,6 +114,8 @@ grant select on table core.memberships to powersync_role;
 grant select on table core.profiles to powersync_role;
 grant select on table core.patients to powersync_role;
 grant select on table core.app_installs to powersync_role;
+grant select on table core.session_series to powersync_role;
+grant select on table core.session_changes to powersync_role;
 grant select on table meds.medications to powersync_role;
 grant select on table meds.regimens to powersync_role;
 grant select on table meds.dose_log to powersync_role;
@@ -135,7 +137,7 @@ declare
   forbidden text[] := array[]::text[];
   synced text[] := array[
     'core.care_circles', 'core.memberships', 'core.profiles', 'core.patients',
-    'core.app_installs',
+    'core.app_installs', 'core.session_series', 'core.session_changes',
     'meds.medications', 'meds.regimens', 'meds.dose_log', 'meds.stock_movements',
     'meds.pill_organizers', 'appointments.appointments', 'info.patient_info'
   ];

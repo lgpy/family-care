@@ -41,6 +41,7 @@ Access: read = any member (`core.can(patient_id,'read')`); insert/update = `writ
 
 ## Screens
 - **Agenda** tab: upcoming appointments across all patients (grouped by day), filter by patient, "Show past" toggle. Month view is v2.
+- **Regular sessions** (D43), such as dialysis, are listed here between the appointments. They belong to the core (`core.session_series`, `core.session_changes`), not to this module's schema: the module only shows and edits them. Tapping one opens a sheet to move it, mark it as not happening, change the regular days, or stop them all. "New" asks whether to add an appointment, regular sessions, or an extra session.
 - **Patient profile → Appointments** tab: that patient's upcoming + past.
 - Appointment detail/edit, "Cancel appointment", "Schedule follow-up".
 - **Today:** "Next 7 days" card (dashboard order 200).

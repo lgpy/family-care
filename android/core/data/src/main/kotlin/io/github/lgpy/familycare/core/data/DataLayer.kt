@@ -23,6 +23,7 @@ import io.github.lgpy.familycare.core.data.circle.PowerSyncProfileRepository
 import io.github.lgpy.familycare.core.data.circle.SupabaseCareCircleRpc
 import io.github.lgpy.familycare.core.data.circle.SupabasePatientRpc
 import io.github.lgpy.familycare.core.data.circle.ThisPhone
+import io.github.lgpy.familycare.core.data.session.PowerSyncSessionRepository
 import io.github.lgpy.familycare.core.data.sync.AndroidKeystoreCipher
 import io.github.lgpy.familycare.core.data.sync.CoreSyncedTables
 import io.github.lgpy.familycare.core.data.sync.FileKeyBlobStore
@@ -40,6 +41,7 @@ import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
@@ -69,6 +71,8 @@ class DataLayer internal constructor(
     val profileRepository: ProfileRepository,
     /** The app version of every phone in the circle (D42). */
     val appInstallRepository: AppInstallRepository,
+    /** Regular sessions such as dialysis (D43). */
+    val sessionRepository: SessionRepository,
     /**
      * The owner-only activity feed (D30). Online only: the audit log is not
      * synced, so this read goes straight to the server's RPC.
@@ -203,6 +207,10 @@ class DataLayer internal constructor(
                     database = database,
                     authState = authRepository.state,
                     phone = ThisPhone(phoneId(context), appVersionCode, appVersionName),
+                ),
+                sessionRepository = PowerSyncSessionRepository(
+                    database = database,
+                    authState = authRepository.state,
                 ),
                 activityRepository = SupabaseActivityRepository(supabase.postgrest),
                 database = database,
