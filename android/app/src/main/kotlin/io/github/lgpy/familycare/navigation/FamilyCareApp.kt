@@ -66,8 +66,10 @@ import io.github.lgpy.familycare.ui.circle.FamilyCircleScreen
 import io.github.lgpy.familycare.ui.patients.PatientFormScreen
 import io.github.lgpy.familycare.ui.patients.PatientProfileScreen
 import io.github.lgpy.familycare.ui.patients.PatientsScreen
+import io.github.lgpy.familycare.ui.patients.PersonRemindersScreen
 import io.github.lgpy.familycare.ui.patients.WhoGetsRemindedScreen
 import io.github.lgpy.familycare.ui.profile.YourNameScreen
+import io.github.lgpy.familycare.ui.reminders.ReminderStepsScreen
 import io.github.lgpy.familycare.ui.reminders.RemindersScreen
 import io.github.lgpy.familycare.ui.sync.UploadRejectionBanner
 
@@ -289,15 +291,30 @@ fun FamilyCareApp(
                 WhoGetsRemindedScreen(
                     onBack = { navController.popBackStack() },
                     onOpenPatient = { patientId ->
-                        navController.navigate(Destination.patientEditRoute(patientId))
+                        navController.navigate(Destination.personRemindersRoute(patientId))
                     },
+                )
+            }
+            composable(
+                route = Destination.PersonReminders.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                PersonRemindersScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Destination.Activity.route) {
                 ActivityScreen(onBack = { navController.popBackStack() })
             }
             composable(Destination.Reminders.route) {
-                RemindersScreen(onBack = { navController.popBackStack() })
+                RemindersScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSteps = { navController.navigate(Destination.ReminderSteps.route) },
+                )
+            }
+            composable(Destination.ReminderSteps.route) {
+                ReminderStepsScreen(onBack = { navController.popBackStack() })
             }
             composable(Destination.YourName.route) {
                 YourNameScreen(onBack = { navController.popBackStack() })

@@ -33,7 +33,7 @@ Decision: D30. Core feature (patients, audit) — no feature module owns it, but
 - `core.circle_activity(p_circle_id uuid, p_before timestamptz default null, p_limit int default 50)` returns rows `(id, occurred_at, event_kind, action, table_name, record_id, actor_id, actor_name, patient_id, patient_name, label)`, newest first, `occurred_at < p_before` for paging, `p_limit` capped at 200. Owner of the circle only (`core.can_circle(p_circle_id, 'manage')`), else error `42501`.
   - Includes the circle's audit rows **and** the security events (`auth.sign_in`, `auth.session_ended`) of the circle's current members (those rows have no `circle_id`).
   - `label` is a short, non-clinical identifier derived server-side: medication name, appointment title or kind, patient display name, member name — never doses, notes, allergies or other field values. `old_data`/`new_data` are never returned.
-- The app maps `(table_name, action)` to localized sentences: "Rita added medication Metformin for Avó", "Mãe signed in", "Rita exported Avó's data (PDF)", "Rita erased a patient".
+- The app maps `(table_name, action)` to a short localized title, with the person and who did it on a second line: "Added Metformin" / "Avó · by Rita", "Signed in" / "Mãe". An appointment without a title is named by its type in words. The schedule and stock rows written while adding a medicine are left out, so it is one line.
 
 ## Account
 - More → Account gets **"Sign out of all devices"** (Supabase global sign-out: revokes every refresh token of the user). Account deletion stays out of the MVP (an owner removes a member instead).

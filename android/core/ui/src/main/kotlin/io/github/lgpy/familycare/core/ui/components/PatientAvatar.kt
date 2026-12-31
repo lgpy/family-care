@@ -16,6 +16,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
@@ -50,7 +51,25 @@ fun PatientAvatar(
     modifier: Modifier = Modifier,
     size: Dp = FamilyCareDimens.AvatarSize,
 ) {
-    val color = LocalPatientColors.current(patientId)
+    InitialAvatar(
+        name = name,
+        color = LocalPatientColors.current(patientId),
+        modifier = modifier,
+        size = size,
+    )
+}
+
+/**
+ * The same circle for somebody who is not a patient, such as a member of the
+ * circle: the caller picks the [color], so it is not read as a patient's.
+ */
+@Composable
+fun InitialAvatar(
+    name: String,
+    color: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = FamilyCareDimens.AvatarSize,
+) {
     val initial = name.firstOrNull { it.isLetter() }?.uppercase() ?: "?"
     val density = LocalDensity.current
     // Dp.toSp() divides by the system font scale and Text multiplies the sp

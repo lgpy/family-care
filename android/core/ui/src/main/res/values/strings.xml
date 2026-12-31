@@ -71,8 +71,8 @@
     <string name="patients_policy_primary_with_escalation">One person first; everyone after %1$d min</string>
     <string name="patients_policy_primary_with_escalation_short">One person first, then everyone</string>
     <string name="patients_policy_all_caregivers">Everyone is reminded</string>
-    <string name="patients_policy_primary_only">Only the primary caregiver</string>
-    <string name="patients_policy_unavailable">Reminder policy not available</string>
+    <string name="patients_policy_primary_only">Only one person</string>
+    <string name="patients_policy_unavailable">Reminders not available</string>
     <string name="patients_reminder_primary_first">%1$s first; everyone after %2$d min</string>
     <string name="patients_reminder_you_first">You first; everyone after %1$d min</string>
     <string name="patients_reminder_everyone">Everyone is reminded</string>
@@ -97,13 +97,9 @@
     <string name="patient_linked_user_label">This patient is also an app user</string>
     <string name="patient_linked_user_none">Not an app user</string>
     <string name="patient_linked_user_self_primary">Reminders go to %1$s first, because they also use the app.</string>
-    <string name="patient_policy_label">Reminder policy</string>
-    <string name="patient_policy_helper">Who is reminded when a dose is due.</string>
-    <string name="patient_primary_label">Primary caregiver</string>
-    <string name="patient_primary_helper">Reminded first. Must be an owner or caregiver of the circle.</string>
-    <string name="patient_escalation_label">Alert the others after (minutes)</string>
+    <string name="patient_policy_label">When a dose is due</string>
+    <string name="patient_primary_label">Who is that person?</string>
     <string name="patient_escalation_helper">If the dose isn’t confirmed by then, the other caregivers’ phones alert them.</string>
-    <string name="patient_missed_label">Missed window (minutes)</string>
     <string name="patient_missed_helper">After this long, an unconfirmed dose is shown as missed.</string>
     <string name="patient_note_label">Agreement note (optional)</string>
     <string name="patient_note_helper">Optional. How the person agreed to their information being kept here, for example “Told Grandma about the app, she agreed — 16 Nov 2026”. It never blocks anything.</string>
@@ -113,7 +109,7 @@
     <string name="patient_error_name">Enter a name of up to 100 characters.</string>
     <string name="patient_error_primary">Choose who is reminded first.</string>
     <string name="patient_error_linked_user">Choose a member of this circle.</string>
-    <string name="patient_error_policy">This reminder policy is not available.</string>
+    <string name="patient_error_policy">Choose who is reminded.</string>
     <string name="patient_error_escalation">Enter a whole number of minutes between 0 and 1440.</string>
     <string name="patient_error_missed">Enter a whole number of minutes between 1 and 1440.</string>
     <string name="patient_error_note">Keep the note to 2000 characters or fewer.</string>
@@ -123,13 +119,11 @@
     <string name="patient_allergies_label">Allergies (optional)</string>
     <string name="patient_allergies_helper">Separate allergies with commas.</string>
     <string name="patient_allergies_none">None known</string>
-    <string name="patient_more_options">More options</string>
-    <string name="patient_more_summary">Others alerted after %1$s min · missed after %2$s min</string>
     <plurals name="patient_age_years">
         <item quantity="one">%1$d year</item>
         <item quantity="other">%1$d years</item>
     </plurals>
-    <string name="patient_needs_primary">Needs a primary caregiver — choose who gets the reminders.</string>
+    <string name="patient_needs_primary">Nobody gets the reminders. Choose who does.</string>
 
     <!-- M6/D29: the patient profile with its contributed tabs and History. -->
     <string name="patient_profile_edit">Edit patient</string>
@@ -208,7 +202,6 @@
     <string name="patient_info_edit_for">%1$s’s info</string>
     <string name="patient_info_save">Save</string>
     <string name="patient_info_add">Add</string>
-    <string name="patient_info_remove">Remove %1$s</string>
     <string name="patient_info_add_allergy">Add allergy</string>
     <string name="patient_info_add_condition">Add condition</string>
     <string name="patient_info_add_contact">Add contact</string>
@@ -246,7 +239,6 @@
     <string name="more_reminders_all_set">All set</string>
     <string name="more_who_reminded">Who gets reminded</string>
     <string name="more_who_reminded_status">Per patient</string>
-    <string name="who_reminded_intro">Tap a person to change who is reminded about their doses.</string>
     <string name="who_reminded_empty">No patients yet.</string>
     <string name="more_about_status">Version %1$s</string>
     <string name="more_export_patient">Export a patient</string>
@@ -276,7 +268,6 @@
     <string name="language_english">English</string>
 
     <!-- M2: family circle screen. -->
-    <string name="family_circle_title">Family circle</string>
     <string name="family_circle_members_title">Members</string>
     <string name="family_circle_member_you">%1$s (you)</string>
     <string name="family_circle_member_unnamed">Member</string>
@@ -298,10 +289,9 @@
     <string name="family_circle_invite_share">Share</string>
     <string name="family_circle_invite_share_chooser">Share invite code</string>
     <string name="family_circle_invite_share_message">Join my family circle on Family Care.\n\n1. I will send you the Family Care app separately.\n2. Sign in with the Google account %1$s.\n3. After signing in, the app’s first screen offers “Join with an invite code”.\n4. Paste this code: %2$s</string>
-    <string name="family_circle_pending_title">Pending invitations</string>
-    <string name="family_circle_pending_empty">No pending invitations.</string>
+    <string name="family_circle_pending_title">Waiting to join</string>
+    <string name="family_circle_pending_empty">Nobody right now.</string>
     <string name="family_circle_pending_expires">Expires %1$s</string>
-    <string name="family_circle_pending_refresh">Refresh</string>
     <string name="family_circle_revoke">Cancel invite</string>
     <string name="family_circle_revoke_title">Cancel the invite for %1$s?</string>
     <string name="family_circle_revoke_body">The code stops working.</string>
@@ -631,6 +621,61 @@
     <string name="meds_stock_discard_body">Remove stock that can no longer be used. It stays in the history.</string>
     <string name="meds_stock_recount_body">The app says %1$s. How many are there now?</string>
     <string name="meds_stock_recount_uncounted">How many are there now?</string>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d hour</item>
+        <item quantity="other">%1$d hours</item>
+    </plurals>
+    <string name="reminded_one_first">One person first</string>
+    <string name="reminded_everyone">Everyone at once</string>
+    <string name="reminded_everyone_after">Everyone else after %1$s</string>
+    <string name="reminded_change_delay">Change</string>
+    <string name="reminded_delay_title">When are the others alerted?</string>
+    <string name="reminded_nobody_records">If nobody records it</string>
+    <string name="reminded_missed_after">Missed after %1$s</string>
+    <string name="reminded_missed_title">When does a dose count as missed?</string>
+    <string name="family_circle_role_up_to_date">%1$s · app up to date</string>
+    <string name="family_circle_pending_error">Couldn’t load the invitations.</string>
+    <string name="family_circle_pending_retry">Try again</string>
+    <string name="reminders_problem_notifications">Notifications are off</string>
+    <string name="reminders_problem_notifications_body">You won’t see any reminder.</string>
+    <string name="reminders_problem_channel">Dose reminders are off</string>
+    <string name="reminders_problem_channel_body">You won’t be told when a dose is due.</string>
+    <string name="reminders_problem_exact">Reminders can’t ring at the exact time</string>
+    <string name="reminders_problem_exact_body">They can come late.</string>
+    <string name="reminders_problem_battery">The phone may put the app to sleep</string>
+    <string name="reminders_problem_battery_body">Reminders can come late or not at all.</string>
+    <string name="reminders_problem_alarms">Only %1$d of %2$d reminders are set</string>
+    <string name="reminders_problem_alarms_body">Some doses may have no reminder.</string>
+    <string name="reminders_problem_missed">Missed-dose alerts are off</string>
+    <string name="reminders_problem_missed_body">Nobody is told when a dose is forgotten.</string>
+    <string name="reminders_working">Working</string>
+    <string name="reminders_ok_notifications">Notifications are on</string>
+    <string name="reminders_ok_missed">Missed-dose alerts are on</string>
+    <string name="reminders_ok_exact">Reminders can ring at the exact time</string>
+    <string name="reminders_ok_battery">The phone lets the app stay awake</string>
+    <plurals name="reminders_ok_alarms">
+        <item quantity="one">The only reminder is set</item>
+        <item quantity="other">All %1$d reminders are set</item>
+    </plurals>
+    <string name="reminders_none_planned">No doses need a reminder right now</string>
+    <string name="reminders_next_today">Next one: today at %1$s</string>
+    <string name="reminders_next_tomorrow">Next one: tomorrow at %1$s</string>
+    <string name="reminders_next_day">Next one: %1$s at %2$s</string>
+    <string name="reminders_steps_title">More steps for this phone</string>
+    <string name="reminders_steps_body">Things to set by hand, and app settings</string>
+    <string name="activity_for_by">%1$s · by %2$s</string>
+    <string name="activity_added">Added %1$s</string>
+    <string name="activity_removed">Removed %1$s</string>
+    <string name="activity_a_consultation">a consultation</string>
+    <string name="activity_a_blood_test">a blood test</string>
+    <string name="activity_an_exam">an exam</string>
+    <string name="activity_a_checkup">a check-up</string>
+    <string name="activity_an_appointment">an appointment</string>
+    <string name="activity_changed_organizer">Changed the pill organizer</string>
     <string name="meds_stock_quantity_label">Quantity</string>
     <string name="meds_stock_reason_label">Why is it being thrown away?</string>
     <string name="meds_stock_refill_action">Add</string>
@@ -690,54 +735,23 @@
     <string name="missed_alert_unsure_public_title">Couldn’t check a dose</string>
     <string name="missed_alert_check_again">Check again</string>
 
-    <string name="reminders_needs_attention_title">Needs attention</string>
-    <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · not confirmed</string>
     <string name="reminders_health_card_action">Fix reminders</string>
     <string name="reminders_health_and">" and "</string>
 
     <string name="more_reminders">Reminders</string>
     <string name="more_reminders_body">Check that this phone can remind you on time.</string>
     <string name="reminders_title">Make reminders reliable</string>
-    <string name="reminders_intro">Dose reminders are alarms on this phone. Phone makers sometimes stop apps in the background, so these steps keep them reliable.</string>
-    <string name="reminders_checks_title">Checks</string>
     <!-- Each check is a status that is true either way (finding 14 of the UX audit). -->
-    <string name="reminders_check_notifications_on">Notifications: allowed</string>
-    <string name="reminders_check_notifications_off">Notifications: not allowed</string>
-    <string name="reminders_check_channel_on">Reminder channel: on</string>
-    <string name="reminders_check_channel_off">Reminder channel: off</string>
-    <string name="reminders_check_exact_alarms_on">Exact alarms: allowed</string>
-    <string name="reminders_check_exact_alarms_off">Exact alarms: not allowed</string>
-    <string name="reminders_check_battery_on">Battery optimisation: off</string>
-    <string name="reminders_check_battery_off">Battery optimisation: on</string>
-    <string name="reminders_check_alarms_on">Scheduled reminders: all %1$d</string>
-    <string name="reminders_check_alarms_off">Scheduled reminders: %1$d of %2$d</string>
-    <string name="reminders_check_missed_on">Missed-dose alerts: on</string>
-    <string name="reminders_check_missed_off">Missed-dose alerts: off</string>
-    <string name="reminders_next_alarm">Next reminder: %1$s</string>
-    <string name="reminders_no_next_alarm">No reminder is scheduled yet.</string>
-    <string name="reminders_all_good">Reminders look reliable on this phone.</string>
-    <string name="reminders_open_notification_settings">Open notification settings</string>
-    <string name="reminders_request_battery">Allow background battery use</string>
     <string name="reminders_open_app_details">Open app settings</string>
-    <string name="reminders_honor_title">Honor / MagicOS</string>
-    <string name="reminders_honor_steps">App launch → Manage manually: auto-launch, secondary launch and run in background on. Battery → don’t optimise. Allow notifications and lock-screen notifications.</string>
-    <string name="reminders_samsung_title">Samsung / One UI</string>
-    <string name="reminders_samsung_steps">Battery → Unrestricted. Add Family Care to Never sleeping apps. Turn off Put unused apps to sleep. Allow notifications.</string>
-    <string name="reminders_other_title">This phone</string>
-    <string name="reminders_other_steps">Allow notifications, turn off battery optimisation for Family Care, and keep the app running in the background.</string>
     <string name="reminders_open_startup_settings">Open app launch settings</string>
     <string name="reminders_open_battery_settings">Open battery settings</string>
-    <string name="reminders_manual_title">Done by hand</string>
-    <string name="reminders_manual_hint">Tick the steps you completed. They are stored on this phone only.</string>
+    <string name="reminders_manual_hint">The app can’t check these. Do each one in the phone’s settings, then tick it.</string>
     <string name="reminders_manual_launch">Set app launch to Manage manually</string>
     <string name="reminders_manual_background">Turn on auto-launch, secondary launch and run in background</string>
-    <string name="reminders_manual_battery">Set battery use to Unrestricted / don’t optimise</string>
     <string name="reminders_manual_never_sleeping">Add Family Care to Never sleeping apps</string>
     <string name="reminders_manual_unused_apps">Turn off Put unused apps to sleep</string>
     <string name="reminders_manual_lockscreen">Allow lock-screen notifications</string>
-    <string name="reminders_refresh">Check again</string>
     <string name="reminders_fix">Fix</string>
-    <string name="reminders_settings_unavailable">This phone does not offer that settings screen. Opening app settings instead.</string>
 
     <!-- The first-medicine setup prompt (first-use audit, finding 4). -->
     <string name="reminders_permission_title">Turn on dose reminders</string>
@@ -881,7 +895,6 @@
     <string name="more_activity">Activity</string>
     <string name="more_activity_body">See who changed what in the circle.</string>
     <string name="activity_title">Activity</string>
-    <string name="activity_refresh">Refresh</string>
     <string name="activity_load_more">Load more</string>
     <string name="activity_empty">No activity yet.</string>
     <string name="activity_offline">You are offline. Activity needs a connection.</string>
@@ -889,26 +902,25 @@
     <string name="activity_error">Something went wrong. Try again.</string>
     <string name="activity_someone">Someone</string>
     <string name="activity_added_medication">%1$s added medicine %2$s for %3$s</string>
-    <string name="activity_updated_medication">%1$s updated medicine %2$s for %3$s</string>
     <string name="activity_removed_medication">%1$s removed medicine %2$s for %3$s</string>
-    <string name="activity_recorded_dose">%1$s recorded a dose of %2$s for %3$s</string>
+    <string name="activity_recorded_dose">Recorded a dose of %1$s</string>
     <string name="activity_added_appointment">%1$s added appointment %2$s for %3$s</string>
     <string name="activity_updated_appointment">%1$s changed appointment %2$s for %3$s</string>
     <string name="activity_removed_appointment">%1$s removed appointment %2$s for %3$s</string>
-    <string name="activity_updated_patient_info">%1$s updated %2$s\'s info</string>
-    <string name="activity_added_patient">%1$s added patient %2$s</string>
-    <string name="activity_updated_patient">%1$s updated %2$s</string>
-    <string name="activity_removed_patient">%1$s removed %2$s</string>
-    <string name="activity_changed_circle">%1$s changed the family circle</string>
-    <string name="activity_changed_invitations">%1$s changed the invitations</string>
-    <string name="activity_updated_profile">%1$s updated their profile</string>
-    <string name="activity_changed_schedule">%1$s changed the schedule of %2$s for %3$s</string>
-    <string name="activity_updated_stock">%1$s updated the stock of %2$s for %3$s</string>
-    <string name="activity_signed_in">%1$s signed in</string>
-    <string name="activity_signed_out">%1$s signed out</string>
-    <string name="activity_erased_patient">%1$s erased a patient</string>
-    <string name="activity_exported_patient_data">%1$s exported %2$s\'s data</string>
-    <string name="activity_changed">%1$s changed %2$s</string>
+    <string name="activity_updated_patient_info">Updated their health info</string>
+    <string name="activity_added_patient">Added this person</string>
+    <string name="activity_updated_patient">Changed this person’s details</string>
+    <string name="activity_removed_patient">Removed this person</string>
+    <string name="activity_changed_circle">Changed the circle members</string>
+    <string name="activity_changed_invitations">Changed the invitations</string>
+    <string name="activity_updated_profile">Changed their own profile</string>
+    <string name="activity_changed_schedule">Changed the schedule of %1$s</string>
+    <string name="activity_updated_stock">Updated the stock of %1$s</string>
+    <string name="activity_signed_in">Signed in</string>
+    <string name="activity_signed_out">Signed out</string>
+    <string name="activity_erased_patient">Erased a person</string>
+    <string name="activity_exported_patient_data">Exported this person’s data</string>
+    <string name="activity_changed">Changed %1$s</string>
 
     <!-- D33: the pill picture's accessibility description (docs/ux/design-system.md §5).
          There are no plurals: one pill is always described in the singular. The
@@ -1286,7 +1298,6 @@
     <string name="meds_unreadable_supporting">%1$s · this medicine needs a newer version of the app</string>
     <string name="meds_unreadable_body">This medicine needs a newer version of the app</string>
     <string name="export_schedule_unreadable">schedule not known, this app needs an update</string>
-    <string name="family_circle_version_current">Version %1$s · up to date</string>
     <string name="family_circle_version_old">Version %1$s · needs an update</string>
     <string name="family_circle_version_unknown">Version not known</string>
     <string name="family_circle_version_ask">Ask %1$s to update and open Family Care.</string>
@@ -1383,10 +1394,10 @@
     <string name="sessions_stop_confirm">Stop sessions</string>
     <string name="sessions_stop_keep">Keep them</string>
     <string name="sessions_done_stopped">No more sessions from %1$s</string>
-    <string name="activity_added_sessions">%1$s added regular sessions %2$s for %3$s</string>
-    <string name="activity_changed_sessions">%1$s changed regular sessions %2$s for %3$s</string>
-    <string name="activity_removed_sessions">%1$s removed regular sessions %2$s for %3$s</string>
-    <string name="activity_changed_session">%1$s changed a session of %2$s for %3$s</string>
+    <string name="activity_added_sessions">Added regular sessions of %1$s</string>
+    <string name="activity_changed_sessions">Changed the regular sessions of %1$s</string>
+    <string name="activity_removed_sessions">Removed the regular sessions of %1$s</string>
+    <string name="activity_changed_session">Changed one session of %1$s</string>
     <string name="export_sessions">Regular sessions</string>
     <string name="export_session_changes">Changed sessions (last 12 months and upcoming)</string>
     <string name="export_sessions_stopped">no sessions</string>

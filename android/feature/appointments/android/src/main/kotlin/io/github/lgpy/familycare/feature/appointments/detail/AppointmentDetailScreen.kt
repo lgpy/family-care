@@ -40,6 +40,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.HeadlineSmallTitleTopPadding
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.SectionHeader
 import io.github.lgpy.familycare.feature.appointments.domain.Appointment
@@ -85,15 +86,7 @@ fun AppointmentDetailScreen(
     }
 
     Scaffold(modifier = modifier.fillMaxSize()) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp)
-                .padding(top = 8.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
             DetailTopBar(
                 title = uiState.appointment?.let { it.title ?: stringResource(it.kind.labelRes()) }
                     ?: stringResource(R.string.appointments_agenda_title),
@@ -104,39 +97,47 @@ fun AppointmentDetailScreen(
                 onDelete = { confirmingDelete = true },
             )
 
-            when {
-                !uiState.loaded -> CircularProgressIndicator()
-                uiState.missing -> Text(
-                    text = stringResource(R.string.appointments_not_found),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-
-                uiState.appointment != null -> {
-                    val appointment = uiState.appointment!!
-                    AppointmentDetails(
-                        appointment = appointment,
-                        today = uiState.today,
-                        patientName = uiState.patientName,
-                        companionName = uiState.companionName,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                when {
+                    !uiState.loaded -> CircularProgressIndicator()
+                    uiState.missing -> Text(
+                        text = stringResource(R.string.appointments_not_found),
+                        style = MaterialTheme.typography.bodyLarge,
                     )
 
-                    uiState.actionError?.let { error ->
-                        Text(
-                            text = stringResource(error.messageRes()),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
+                    uiState.appointment != null -> {
+                        val appointment = uiState.appointment!!
+                        AppointmentDetails(
+                            appointment = appointment,
+                            today = uiState.today,
+                            patientName = uiState.patientName,
+                            companionName = uiState.companionName,
                         )
-                    }
 
-                    if (uiState.canEdit) {
-                        OutlinedButton(
-                            onClick = { onFollowUp(appointmentId) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 16.dp)
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text(text = stringResource(R.string.appointments_schedule_follow_up))
+                        uiState.actionError?.let { error ->
+                            Text(
+                                text = stringResource(error.messageRes()),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+
+                        if (uiState.canEdit) {
+                            OutlinedButton(
+                                onClick = { onFollowUp(appointmentId) },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 16.dp)
+                                    .heightIn(min = 48.dp),
+                            ) {
+                                Text(text = stringResource(R.string.appointments_schedule_follow_up))
+                            }
                         }
                     }
                 }
@@ -182,7 +183,11 @@ private fun DetailTopBar(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
 
-    Row(verticalAlignment = Alignment.CenterVertically) {
+    // The same place and size as PushedScreenHeader, with actions at the end.
+    Row(
+        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
         IconButton(onClick = onBack) {
             Icon(imageVector = FcIcons.ArrowBack, contentDescription = stringResource(R.string.back))
         }
@@ -190,7 +195,9 @@ private fun DetailTopBar(
             text = title,
             style = MaterialTheme.typography.headlineSmall,
             fontWeight = FontWeight.Bold,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+                .weight(1f)
+                .padding(top = HeadlineSmallTitleTopPadding, start = 4.dp),
         )
         if (state.canEdit) {
             IconButton(onClick = onEdit) {

@@ -95,7 +95,12 @@ Ticking an item asks "How many did you buy?" and records a refill in the stock l
 
 ## 7. More
 
-Circle members, the app version each one's phone runs (D42), and invitations · reminder policy per patient · language · data export.
+Circle members, the app version each one's phone runs (D42), and invitations · who gets reminded, per patient · language · data export · activity (owners).
+
+- **Make reminders reliable**: what is wrong on this phone first, one card each with what it means and **Fix**; then what works. More shows the same count. Steps the app cannot check are under **More steps for this phone**.
+- **Who gets reminded**: one screen per person with only that: who when a dose is due, who that person is, and when a dose counts as missed. Edit patient keeps the name, year of birth, app user and agreement note; it asks about reminders only for a new patient, or when nobody would be reminded.
+- **Circle members**: a failed read of the invitations says so and offers **Try again**. It never also says nobody is waiting.
+- **Activity**: what happened in bold, then for whom and by whom, by day, in 24-hour time. Adding a medicine is one line. Pull down to refresh.
 
 ## Walkthrough: one morning
 

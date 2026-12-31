@@ -14,7 +14,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,9 +28,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
-import io.github.lgpy.familycare.core.ui.components.HeadlineMediumTitleTopPadding
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
-import io.github.lgpy.familycare.core.ui.components.ScreenHeader
+import io.github.lgpy.familycare.core.ui.components.PushedScreenHeader
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
@@ -40,8 +38,7 @@ import org.koin.compose.viewmodel.koinViewModel
  *
  * It is a plain list, not the reliability checklist: the checklist answers
  * "can this phone remind me?", while this answers "who is reminded for whom?".
- * Tapping a person opens their existing edit form, which owns the policy and
- * primary caregiver controls.
+ * Tapping a person opens [PersonRemindersScreen], which changes only that.
  */
 @Composable
 fun WhoGetsRemindedScreen(
@@ -53,29 +50,10 @@ fun WhoGetsRemindedScreen(
     val uiState by viewModel.uiState.collectAsState()
 
     Column(modifier = modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = FcIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(top = HeadlineMediumTitleTopPadding),
-            ) {
-                ScreenHeader(
-                    title = stringResource(R.string.more_who_reminded),
-                    subtitle = stringResource(R.string.who_reminded_intro),
-                )
-            }
-        }
+        PushedScreenHeader(
+            title = stringResource(R.string.more_who_reminded),
+            onBack = onBack,
+        )
 
         when {
             !uiState.loaded -> CircularProgressIndicator(modifier = Modifier.padding(24.dp))

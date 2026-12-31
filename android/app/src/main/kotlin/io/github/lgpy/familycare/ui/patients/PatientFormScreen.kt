@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -27,10 +25,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,18 +36,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import io.github.lgpy.familycare.core.domain.circle.CircleMember
 import io.github.lgpy.familycare.core.domain.circle.CoreField
-import io.github.lgpy.familycare.core.domain.circle.PatientRules
-import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.DiscardChangesDialog
@@ -63,9 +54,10 @@ import org.koin.core.parameter.parametersOf
 
 /**
  * The patient screen (docs/ux/screens.md §3, screens v2): name, year of birth,
- * allergies on Add patient, linked app user, reminder policy, primary caregiver,
- * and — under a collapsed "More options" — the escalation and missed-window
- * minutes and the optional agreement note. One screen for adding and editing.
+ * allergies on Add patient, linked app user and the optional agreement note. One
+ * screen for adding and editing. Who gets reminded is asked when adding; after
+ * that it is changed in More → Who gets reminded, unless nobody would be
+ * reminded, because then the form cannot be saved without choosing.
  *
  * Screens v2 restyle: a close button and title in the top bar, labelled sections
  * with icons, and the save action as a full-width bar at the bottom. Viewers see
@@ -117,7 +109,8 @@ fun PatientFormScreen(
                 text = stringResource(
                     if (uiState.isNew) R.string.patient_new_title else R.string.patient_edit_title,
                 ),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
                 modifier = Modifier.padding(start = 4.dp),
             )
         }
@@ -267,164 +260,18 @@ private fun PatientFormFields(
         ErrorText(stringResource(R.string.patient_error_linked_user))
     }
 
-    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-    SectionHeader(
-        title = stringResource(R.string.patient_policy_label),
-        icon = FcIcons.NotificationsActive,
-    )
-    Text(
-        text = stringResource(R.string.patient_policy_helper),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    ReminderPolicy.offered.forEach { policy ->
-        ChoiceRow(
-            selected = uiState.reminderPolicy == policy,
-            enabled = canWrite,
-            label = reminderPolicyOption(
-                policy = policy,
-                escalationDelayMinutes = uiState.escalationDelay.trim().toIntOrNull()
-                    ?: PatientRules.DEFAULT_ESCALATION_DELAY_MINUTES,
-            ),
-            onSelect = { viewModel.onReminderPolicyChanged(policy) },
-        )
-    }
-    if (CoreField.PATIENT_REMINDER_POLICY in uiState.errors) {
-        ErrorText(stringResource(R.string.patient_error_policy))
-    }
-
-    if (uiState.reminderPolicy == ReminderPolicy.PRIMARY_WITH_ESCALATION ||
-        uiState.reminderPolicy == ReminderPolicy.PRIMARY_ONLY
-    ) {
-        Spacer(modifier = Modifier.height(8.dp))
-        SectionHeader(
-            title = stringResource(R.string.patient_primary_label),
-            icon = FcIcons.Person,
-        )
-        Text(
-            text = stringResource(R.string.patient_primary_helper),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        if (uiState.isSelfManaged) {
-            // PatientRules: a patient who uses the app is their own first contact.
-            val linkedName = uiState.members
-                .firstOrNull { it.userId == uiState.linkedUserId }
-                ?.let { memberName(it) }
-                ?: stringResource(R.string.patient_linked_user_none)
-            Text(
-                text = stringResource(R.string.patient_linked_user_self_primary, linkedName),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-        } else {
-            uiState.members.filter { it.role.canWrite }.forEach { member ->
-                ChoiceRow(
-                    selected = uiState.primaryCaregiverId == member.userId,
-                    enabled = canWrite,
-                    label = memberName(member),
-                    onSelect = { viewModel.onPrimaryCaregiverChanged(member.userId) },
-                )
-            }
-        }
-        if (CoreField.PATIENT_PRIMARY_CAREGIVER in uiState.errors) {
-            ErrorText(stringResource(R.string.patient_error_primary))
-        }
+    if (uiState.asksForReminders) {
+        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+        ReminderChoices(viewModel = viewModel, uiState = uiState)
     }
 
     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-    PatientMoreOptions(viewModel = viewModel, uiState = uiState)
-
-    uiState.error?.let { error ->
-        ErrorText(stringResource(error.messageRes()))
-    }
-}
-
-/**
- * The escalation delay, missed window and agreement note, collapsed behind
- * "More options" with their current values in the summary — the same expander
- * the New medicine form uses (screens v2 §4). Their defaults stay visible.
- */
-@Composable
-private fun PatientMoreOptions(
-    viewModel: PatientFormViewModel,
-    uiState: PatientFormUiState,
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Surface(
-        onClick = { expanded = !expanded },
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Icon(
-                imageVector = FcIcons.Tune,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.patient_more_options),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text(
-                    text = stringResource(
-                        R.string.patient_more_summary,
-                        uiState.escalationDelay,
-                        uiState.missedWindow,
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Icon(
-                imageVector = FcIcons.ExpandMore,
-                contentDescription = null,
-                modifier = Modifier.rotate(if (expanded) 180f else 0f),
-            )
-        }
-    }
-
-    if (!expanded) return
-
-    // The delay only means something when the reminder escalates.
-    if (uiState.reminderPolicy == ReminderPolicy.PRIMARY_WITH_ESCALATION) {
-        MinuteField(
-            label = R.string.patient_escalation_label,
-            icon = FcIcons.Schedule,
-            helper = R.string.patient_escalation_helper,
-            value = uiState.escalationDelay,
-            enabled = uiState.canWrite,
-            hasError = CoreField.PATIENT_ESCALATION_DELAY in uiState.errors,
-            errorMessage = R.string.patient_error_escalation,
-            presets = listOf(15, 30, 60),
-            onValueChange = viewModel::onEscalationDelayChanged,
-        )
-    }
-
-    MinuteField(
-        label = R.string.patient_missed_label,
-        icon = FcIcons.Alarm,
-        helper = R.string.patient_missed_helper,
-        value = uiState.missedWindow,
-        enabled = uiState.canWrite,
-        hasError = CoreField.PATIENT_MISSED_WINDOW in uiState.errors,
-        errorMessage = R.string.patient_error_missed,
-        presets = listOf(60, 120, 180),
-        onValueChange = viewModel::onMissedWindowChanged,
-    )
 
     OutlinedTextField(
         value = uiState.agreementNote,
         onValueChange = viewModel::onAgreementNoteChanged,
         modifier = Modifier.fillMaxWidth(),
-        enabled = uiState.canWrite,
+        enabled = canWrite,
         minLines = 3,
         label = { FieldLabel(R.string.patient_note_label, FcIcons.StickyNote2) },
         isError = CoreField.PATIENT_AGREEMENT_NOTE in uiState.errors,
@@ -437,11 +284,15 @@ private fun PatientMoreOptions(
         },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
+
+    uiState.error?.let { error ->
+        ErrorText(stringResource(error.messageRes()))
+    }
 }
 
 /** The save action as a full-width bar, pinned below the scrolling fields. */
 @Composable
-private fun PatientFormSaveBar(
+internal fun PatientFormSaveBar(
     saving: Boolean,
     onSave: () -> Unit,
 ) {
@@ -485,72 +336,6 @@ private fun FieldLabel(@StringRes text: Int, icon: ImageVector) {
 }
 
 @Composable
-private fun MinuteField(
-    @StringRes label: Int,
-    icon: ImageVector,
-    @StringRes helper: Int,
-    value: String,
-    enabled: Boolean,
-    hasError: Boolean,
-    @StringRes errorMessage: Int,
-    presets: List<Int>,
-    onValueChange: (String) -> Unit,
-) {
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = Modifier.fillMaxWidth(),
-        enabled = enabled,
-        singleLine = true,
-        label = { FieldLabel(label, icon) },
-        isError = hasError,
-        supportingText = {
-            if (hasError) {
-                ErrorText(stringResource(errorMessage))
-            } else {
-                Text(text = stringResource(helper))
-            }
-        },
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-    )
-    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        presets.forEach { minutes ->
-            TextButton(
-                onClick = { onValueChange(minutes.toString()) },
-                enabled = enabled,
-            ) {
-                Text(text = minutes.toString())
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChoiceRow(
-    selected: Boolean,
-    enabled: Boolean,
-    label: String,
-    onSelect: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onSelect,
-            )
-            .padding(vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null, enabled = enabled)
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(text = label, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
 private fun ErrorText(text: String) {
     Text(
         text = text,
@@ -568,10 +353,6 @@ private fun errorSupport(
 } else {
     null
 }
-
-@Composable
-private fun memberName(member: CircleMember): String =
-    member.displayName ?: stringResource(R.string.family_circle_member_unnamed)
 
 @StringRes
 internal fun PatientFormError.messageRes(): Int = when (this) {

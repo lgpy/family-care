@@ -39,6 +39,8 @@ class DestinationTest {
         assertEquals("more/family-circle", Destination.FamilyCircle.route)
         assertEquals("more/family-circle/invite", Destination.FamilyCircleInvite.route)
         assertEquals("more/who-reminded", Destination.WhoGetsReminded.route)
+        assertEquals("more/who-reminded/{patientId}", Destination.PersonReminders.route)
+        assertEquals("more/who-reminded/patient-1", Destination.personRemindersRoute("patient-1"))
         assertEquals("more/your-name", Destination.YourName.route)
         assertEquals("about", Destination.About.route)
     }

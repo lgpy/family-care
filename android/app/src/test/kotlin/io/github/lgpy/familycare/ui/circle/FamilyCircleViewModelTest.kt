@@ -221,10 +221,10 @@ class FamilyCircleViewModelTest {
 
             viewModel.refreshInvitations()
 
-            assertEquals(
-                FamilyCircleError.Offline,
-                awaitWhere { it.invitationsError != null }.invitationsError,
-            )
+            val failed = awaitWhere { it.invitationsError != null }
+            assertEquals(FamilyCircleError.Offline, failed.invitationsError)
+            // Not knowing who is waiting is not the same as nobody waiting.
+            assertFalse(failed.invitationsLoaded)
         }
     }
 

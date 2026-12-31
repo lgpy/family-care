@@ -5,11 +5,18 @@ import io.github.lgpy.familycare.core.data.activity.ActivityEvent
 import io.github.lgpy.familycare.core.ui.R
 import java.time.LocalDate
 import java.time.ZoneId
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
-/** One localized sentence: a string resource and the arguments it formats. */
-data class ActivitySentence(
+/**
+ * What happened, as one short title: a string resource and what fills it. The
+ * filling is a name as written ([args]) or, for an appointment that has only a
+ * type, that type in words ([thing]).
+ */
+data class ActivityTitle(
     @StringRes val template: Int,
-    val args: List<String>,
+    val args: List<String> = emptyList(),
+    @StringRes val thing: Int? = null,
 )
 
 /** One day of the feed, newest day first; [events] stay newest first. */
@@ -19,14 +26,15 @@ data class ActivityDay(
 )
 
 /**
- * Turns one audit row into the sentence the feed shows (D30), or null when the
- * row is bookkeeping the feed should not show.
+ * Turns one audit row into the title the feed shows (D30), or null when the row
+ * is bookkeeping the feed should not show. Who did it, and for whom, is the
+ * row's second line.
  *
  * The mapping is `(table_name, action)` to a template, exactly as
  * docs/domain/patient-lifecycle.md §Activity describes it: the server sends a
  * short label and the names, never the audit payloads, so nothing clinical can
- * leak into the sentence. [someone] is the already-localized fallback for a
- * name the row no longer resolves ("Someone"/"Alguém").
+ * leak into the title. [someone] is the already-localized fallback for a name
+ * the row no longer resolves ("Someone"/"Alguém").
  *
  * A regimen change writes two audit rows in one transaction: the insert of the
  * new version and the update that sets the previous version's end_date. That
@@ -36,129 +44,120 @@ data class ActivityDay(
  *
  * This is a pure function so the mapping is testable without Compose.
  */
-fun activitySentence(event: ActivityEvent, someone: String): ActivitySentence? {
-    val actor = event.actorName.orPlaceholder(someone)
-    val patient = event.patientName.orPlaceholder(someone)
-    val label = event.label.orPlaceholder(someone)
-    // Never the raw table name: an unmapped table falls back to a name
-    // placeholder, so a table name can never leak into the feed.
-    val thing = event.label ?: event.patientName ?: someone
+fun activityTitle(event: ActivityEvent, someone: String): ActivityTitle? {
+    val name = listOf(event.label.orPlaceholder(someone))
+    fun byAction(@StringRes added: Int, @StringRes changed: Int, @StringRes removed: Int) =
+        when (event.action) {
+            ACTION_INSERT -> added
+            ACTION_UPDATE -> changed
+            else -> removed
+        }
 
     return when (event.action) {
-        ACTION_SIGN_IN -> ActivitySentence(R.string.activity_signed_in, listOf(actor))
-        ACTION_SESSION_ENDED -> ActivitySentence(R.string.activity_signed_out, listOf(actor))
-        ACTION_PATIENT_ERASED -> ActivitySentence(R.string.activity_erased_patient, listOf(actor))
-        ACTION_PATIENT_EXPORTED ->
-            ActivitySentence(R.string.activity_exported_patient_data, listOf(actor, patient))
+        ACTION_SIGN_IN -> ActivityTitle(R.string.activity_signed_in)
+        ACTION_SESSION_ENDED -> ActivityTitle(R.string.activity_signed_out)
+        ACTION_PATIENT_ERASED -> ActivityTitle(R.string.activity_erased_patient)
+        ACTION_PATIENT_EXPORTED -> ActivityTitle(R.string.activity_exported_patient_data)
 
         ACTION_INSERT, ACTION_UPDATE, ACTION_DELETE -> when (event.table()) {
-            TABLE_MEDICATIONS -> when (event.action) {
-                ACTION_INSERT -> ActivitySentence(
-                    R.string.activity_added_medication,
-                    listOf(actor, label, patient),
-                )
-
-                ACTION_UPDATE -> ActivitySentence(
-                    R.string.activity_updated_medication,
-                    listOf(actor, label, patient),
-                )
-
-                else -> ActivitySentence(
-                    R.string.activity_removed_medication,
-                    listOf(actor, label, patient),
-                )
-            }
-
-            TABLE_DOSE_LOG -> ActivitySentence(
-                R.string.activity_recorded_dose,
-                listOf(actor, label, patient),
+            TABLE_MEDICATIONS -> ActivityTitle(
+                byAction(R.string.activity_added, R.string.activity_changed, R.string.activity_removed),
+                name,
             )
 
-            TABLE_APPOINTMENTS -> when (event.action) {
-                ACTION_INSERT -> ActivitySentence(
-                    R.string.activity_added_appointment,
-                    listOf(actor, label, patient),
+            TABLE_DOSE_LOG -> ActivityTitle(R.string.activity_recorded_dose, name)
+
+            TABLE_APPOINTMENTS -> {
+                val template = byAction(
+                    R.string.activity_added,
+                    R.string.activity_changed,
+                    R.string.activity_removed,
                 )
-
-                ACTION_UPDATE -> ActivitySentence(
-                    R.string.activity_updated_appointment,
-                    listOf(actor, label, patient),
-                )
-
-                else -> ActivitySentence(
-                    R.string.activity_removed_appointment,
-                    listOf(actor, label, patient),
-                )
-            }
-
-            TABLE_SESSION_SERIES -> ActivitySentence(
-                when (event.action) {
-                    ACTION_INSERT -> R.string.activity_added_sessions
-                    ACTION_UPDATE -> R.string.activity_changed_sessions
-                    else -> R.string.activity_removed_sessions
-                },
-                listOf(actor, label, patient),
-            )
-
-            TABLE_SESSION_CHANGES ->
-                ActivitySentence(R.string.activity_changed_session, listOf(actor, label, patient))
-
-            TABLE_PATIENT_INFO -> ActivitySentence(
-                R.string.activity_updated_patient_info,
-                listOf(actor, patient),
-            )
-
-            TABLE_PATIENTS -> {
-                val patientThing = event.patientName ?: event.label ?: event.tableName
-                when (event.action) {
-                    ACTION_INSERT -> ActivitySentence(
-                        R.string.activity_added_patient,
-                        listOf(actor, patientThing),
-                    )
-
-                    ACTION_UPDATE -> ActivitySentence(
-                        R.string.activity_updated_patient,
-                        listOf(actor, patientThing),
-                    )
-
-                    else -> ActivitySentence(
-                        R.string.activity_removed_patient,
-                        listOf(actor, patientThing),
-                    )
+                // The server sends the title, or the type's code without one.
+                when (val kind = appointmentKind(event.label)) {
+                    null -> ActivityTitle(template, name)
+                    else -> ActivityTitle(template, thing = kind)
                 }
             }
 
-            TABLE_MEMBERSHIPS -> ActivitySentence(R.string.activity_changed_circle, listOf(actor))
+            TABLE_SESSION_SERIES -> ActivityTitle(
+                byAction(
+                    R.string.activity_added_sessions,
+                    R.string.activity_changed_sessions,
+                    R.string.activity_removed_sessions,
+                ),
+                name,
+            )
 
-            TABLE_INVITATIONS ->
-                ActivitySentence(R.string.activity_changed_invitations, listOf(actor))
+            TABLE_SESSION_CHANGES -> ActivityTitle(R.string.activity_changed_session, name)
+            TABLE_PATIENT_INFO -> ActivityTitle(R.string.activity_updated_patient_info)
+            TABLE_PATIENTS -> ActivityTitle(
+                byAction(
+                    R.string.activity_added_patient,
+                    R.string.activity_updated_patient,
+                    R.string.activity_removed_patient,
+                ),
+            )
 
-            TABLE_CARE_CIRCLES ->
-                ActivitySentence(R.string.activity_changed_circle, listOf(actor))
-
-            TABLE_PROFILES ->
-                ActivitySentence(R.string.activity_updated_profile, listOf(actor))
+            TABLE_MEMBERSHIPS, TABLE_CARE_CIRCLES -> ActivityTitle(R.string.activity_changed_circle)
+            TABLE_INVITATIONS -> ActivityTitle(R.string.activity_changed_invitations)
+            TABLE_PROFILES -> ActivityTitle(R.string.activity_updated_profile)
+            TABLE_PILL_ORGANIZERS -> ActivityTitle(R.string.activity_changed_organizer)
 
             TABLE_REGIMENS -> when (event.action) {
-                ACTION_INSERT -> ActivitySentence(
-                    R.string.activity_changed_schedule,
-                    listOf(actor, label, patient),
-                )
-
+                ACTION_INSERT -> ActivityTitle(R.string.activity_changed_schedule, name)
                 // The update that closes the previous version's end_date is
                 // bookkeeping of the same change; the feed shows it once.
                 else -> null
             }
 
-            TABLE_STOCK_MOVEMENTS -> ActivitySentence(
-                R.string.activity_updated_stock,
-                listOf(actor, label, patient),
-            )
-
-            else -> ActivitySentence(R.string.activity_changed, listOf(actor, thing))
+            TABLE_STOCK_MOVEMENTS -> ActivityTitle(R.string.activity_updated_stock, name)
+            else -> otherChange(event, someone)
         }
 
-        else -> ActivitySentence(R.string.activity_changed, listOf(actor, thing))
+        else -> otherChange(event, someone)
+    }
+}
+
+/**
+ * An unmapped table: named by its label, never by the raw table name, so a table
+ * name can never leak into the feed.
+ */
+private fun otherChange(event: ActivityEvent, someone: String) = ActivityTitle(
+    R.string.activity_changed,
+    listOf(event.label.orPlaceholder(event.patientName.orPlaceholder(someone))),
+)
+
+/** The words for an appointment type's code, or null when [label] is a title. */
+@StringRes
+private fun appointmentKind(label: String?): Int? = when (label) {
+    "consultation" -> R.string.activity_a_consultation
+    "blood_test" -> R.string.activity_a_blood_test
+    "exam" -> R.string.activity_an_exam
+    "checkup" -> R.string.activity_a_checkup
+    "other", null -> R.string.activity_an_appointment
+    else -> null
+}
+
+/**
+ * Adding a medicine writes the medicine, its first schedule and often a stock
+ * count, a moment apart. Only the medicine stays, so one act is one line.
+ */
+fun foldNewMedicines(events: List<ActivityEvent>): List<ActivityEvent> {
+    val added = events.filter { it.table() == TABLE_MEDICATIONS && it.action == ACTION_INSERT }
+    if (added.isEmpty()) return events
+    return events.filterNot { event ->
+        val partOfAdding = when (event.table()) {
+            TABLE_REGIMENS, TABLE_STOCK_MOVEMENTS -> event.action == ACTION_INSERT
+            TABLE_MEDICATIONS -> event.action == ACTION_UPDATE
+            else -> false
+        }
+        partOfAdding && added.any { medicine ->
+            medicine.label == event.label &&
+                medicine.patientId == event.patientId &&
+                medicine.actorId == event.actorId &&
+                event.occurredAt - medicine.occurredAt in Duration.ZERO..ADDING_TAKES_AT_MOST
+        }
     }
 }
 
@@ -172,12 +171,15 @@ fun activityDays(events: List<ActivityEvent>, zone: ZoneId): List<ActivityDay> =
     .map { (date, dayEvents) -> ActivityDay(date, dayEvents.sortedByDescending { it.occurredAt }) }
     .sortedByDescending { it.date }
 
-private fun String?.orPlaceholder(fallback: String): String =
+internal fun String?.orPlaceholder(fallback: String): String =
     this?.trim()?.takeIf { it.isNotEmpty() } ?: fallback
 
 /** The table's own name, without a schema prefix (`meds.medications` → `medications`). */
 private fun ActivityEvent.table(): String =
     tableName.substringAfterLast('.').lowercase()
+
+/** Generous for a slow upload, short enough that a later change is its own line. */
+private val ADDING_TAKES_AT_MOST = 1.minutes
 
 private const val ACTION_INSERT = "insert"
 private const val ACTION_UPDATE = "update"
@@ -200,3 +202,4 @@ private const val TABLE_CARE_CIRCLES = "care_circles"
 private const val TABLE_PROFILES = "profiles"
 private const val TABLE_REGIMENS = "regimens"
 private const val TABLE_STOCK_MOVEMENTS = "stock_movements"
+private const val TABLE_PILL_ORGANIZERS = "pill_organizers"

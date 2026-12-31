@@ -311,6 +311,8 @@ class PatientFormViewModelTest {
         assertEquals("90", viewModel.uiState.value.missedWindow)
         assertEquals("Falámos com ele.", viewModel.uiState.value.agreementNote)
         assertFalse(viewModel.uiState.value.isNew)
+        // Who gets reminded has its own screen once the person exists.
+        assertFalse(viewModel.uiState.value.asksForReminders)
 
         viewModel.onNameChanged("Avô José")
         viewModel.save()
@@ -366,6 +368,11 @@ class PatientFormViewModelTest {
 
         assertTrue(CoreField.PATIENT_PRIMARY_CAREGIVER in viewModel.uiState.value.errors)
         assertTrue(patients.saved.isEmpty())
+
+        // Edit patient asks, or it could never be saved, and keeps asking once chosen.
+        assertTrue(viewModel.uiState.value.asksForReminders)
+        viewModel.onPrimaryCaregiverChanged(ownerMember.userId)
+        assertTrue(viewModel.uiState.value.asksForReminders)
     }
 
     @Test

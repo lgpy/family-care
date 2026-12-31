@@ -71,8 +71,8 @@
     <string name="patients_policy_primary_with_escalation">Primeiro uma pessoa; todos após %1$d min</string>
     <string name="patients_policy_primary_with_escalation_short">Primeiro uma pessoa, depois todos</string>
     <string name="patients_policy_all_caregivers">Todos recebem lembretes</string>
-    <string name="patients_policy_primary_only">Só o cuidador principal</string>
-    <string name="patients_policy_unavailable">Política de lembretes indisponível</string>
+    <string name="patients_policy_primary_only">Só uma pessoa</string>
+    <string name="patients_policy_unavailable">Lembretes indisponíveis</string>
     <string name="patients_reminder_primary_first">Primeiro %1$s; todos após %2$d min</string>
     <string name="patients_reminder_you_first">Primeiro você; todos após %1$d min</string>
     <string name="patients_reminder_everyone">Todos recebem lembretes</string>
@@ -97,13 +97,9 @@
     <string name="patient_linked_user_label">Esta pessoa também usa a aplicação</string>
     <string name="patient_linked_user_none">Não usa a aplicação</string>
     <string name="patient_linked_user_self_primary">Os lembretes vão primeiro para %1$s, que também usa a aplicação.</string>
-    <string name="patient_policy_label">Política de lembretes</string>
-    <string name="patient_policy_helper">Quem é lembrado quando é hora de uma toma.</string>
-    <string name="patient_primary_label">Cuidador principal</string>
-    <string name="patient_primary_helper">É lembrado primeiro. Tem de ser proprietário ou cuidador do círculo.</string>
-    <string name="patient_escalation_label">Avisar os outros após (minutos)</string>
+    <string name="patient_policy_label">Quando é hora de uma toma</string>
+    <string name="patient_primary_label">Quem é essa pessoa?</string>
     <string name="patient_escalation_helper">Se a toma não estiver confirmada até lá, os telemóveis dos outros cuidadores avisam-nos.</string>
-    <string name="patient_missed_label">Tempo até estar em falta (minutos)</string>
     <string name="patient_missed_helper">Ao fim deste tempo, uma toma não confirmada aparece como em falta.</string>
     <string name="patient_note_label">Nota de consentimento (opcional)</string>
     <string name="patient_note_helper">Opcional. Como a pessoa concordou que a sua informação fosse guardada aqui, por exemplo «Falei com a avó sobre a aplicação, concordou — 16 nov 2026». Nunca impede nada.</string>
@@ -113,7 +109,7 @@
     <string name="patient_error_name">Indique um nome com até 100 caracteres.</string>
     <string name="patient_error_primary">Escolha quem é lembrado primeiro.</string>
     <string name="patient_error_linked_user">Escolha um membro deste círculo.</string>
-    <string name="patient_error_policy">Esta política de lembretes não está disponível.</string>
+    <string name="patient_error_policy">Escolha quem é lembrado.</string>
     <string name="patient_error_escalation">Indique um número inteiro de minutos entre 0 e 1440.</string>
     <string name="patient_error_missed">Indique um número inteiro de minutos entre 1 e 1440.</string>
     <string name="patient_error_note">Mantenha a nota com 2000 caracteres ou menos.</string>
@@ -123,13 +119,11 @@
     <string name="patient_allergies_label">Alergias (opcional)</string>
     <string name="patient_allergies_helper">Separe as alergias com vírgulas.</string>
     <string name="patient_allergies_none">Nenhuma conhecida</string>
-    <string name="patient_more_options">Mais opções</string>
-    <string name="patient_more_summary">Outros avisados após %1$s min · em falta após %2$s min</string>
     <plurals name="patient_age_years">
         <item quantity="one">%1$d ano</item>
         <item quantity="other">%1$d anos</item>
     </plurals>
-    <string name="patient_needs_primary">Precisa de um cuidador principal — escolha quem recebe os lembretes.</string>
+    <string name="patient_needs_primary">Ninguém recebe os lembretes. Escolha quem os recebe.</string>
 
     <!-- M6/D29: o perfil da pessoa, com os separadores contribuídos e o Histórico. -->
     <string name="patient_profile_edit">Editar pessoa</string>
@@ -208,7 +202,6 @@
     <string name="patient_info_edit_for">Informação de %1$s</string>
     <string name="patient_info_save">Guardar</string>
     <string name="patient_info_add">Adicionar</string>
-    <string name="patient_info_remove">Remover %1$s</string>
     <string name="patient_info_add_allergy">Adicionar alergia</string>
     <string name="patient_info_add_condition">Adicionar doença</string>
     <string name="patient_info_add_contact">Adicionar contacto</string>
@@ -246,7 +239,6 @@
     <string name="more_reminders_all_set">Tudo em ordem</string>
     <string name="more_who_reminded">Quem é lembrado</string>
     <string name="more_who_reminded_status">Por pessoa</string>
-    <string name="who_reminded_intro">Toque numa pessoa para alterar quem é lembrado das suas tomas.</string>
     <string name="who_reminded_empty">Ainda não há pessoas.</string>
     <string name="more_about_status">Versão %1$s</string>
     <string name="more_export_patient">Exportar uma pessoa</string>
@@ -277,7 +269,6 @@
     <string name="language_english">English</string>
 
     <!-- M2: ecrã do círculo familiar. -->
-    <string name="family_circle_title">Círculo familiar</string>
     <string name="family_circle_members_title">Membros</string>
     <string name="family_circle_member_you">%1$s (você)</string>
     <string name="family_circle_member_unnamed">Membro</string>
@@ -299,10 +290,9 @@
     <string name="family_circle_invite_share">Partilhar</string>
     <string name="family_circle_invite_share_chooser">Partilhar código de convite</string>
     <string name="family_circle_invite_share_message">Entra no meu círculo familiar na aplicação Family Care.\n\n1. Vou enviar-lhe a aplicação Family Care à parte.\n2. Inicie sessão com a conta Google %1$s.\n3. Depois de iniciar sessão, o primeiro ecrã da aplicação oferece «Entrar com um código de convite».\n4. Cole este código: %2$s</string>
-    <string name="family_circle_pending_title">Convites pendentes</string>
-    <string name="family_circle_pending_empty">Não há convites pendentes.</string>
+    <string name="family_circle_pending_title">À espera de entrar</string>
+    <string name="family_circle_pending_empty">Ninguém de momento.</string>
     <string name="family_circle_pending_expires">Expira a %1$s</string>
-    <string name="family_circle_pending_refresh">Atualizar</string>
     <string name="family_circle_revoke">Cancelar convite</string>
     <string name="family_circle_revoke_title">Cancelar o convite para %1$s?</string>
     <string name="family_circle_revoke_body">O código deixa de funcionar.</string>
@@ -637,6 +627,64 @@
     <string name="meds_stock_discard_body">Retire o stock que já não pode ser usado. Fica no histórico.</string>
     <string name="meds_stock_recount_body">A app indica %1$s. Quanto há agora?</string>
     <string name="meds_stock_recount_uncounted">Quanto há agora?</string>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="reminded_one_first">Primeiro uma pessoa</string>
+    <string name="reminded_everyone">Todos ao mesmo tempo</string>
+    <string name="reminded_everyone_after">Os outros após %1$s</string>
+    <string name="reminded_change_delay">Alterar</string>
+    <string name="reminded_delay_title">Quando são avisados os outros?</string>
+    <string name="reminded_nobody_records">Se ninguém a registar</string>
+    <string name="reminded_missed_after">Em falta após %1$s</string>
+    <string name="reminded_missed_title">Quando é que uma toma fica em falta?</string>
+    <string name="family_circle_role_up_to_date">%1$s · aplicação atualizada</string>
+    <string name="family_circle_pending_error">Não foi possível carregar os convites.</string>
+    <string name="family_circle_pending_retry">Tentar de novo</string>
+    <string name="reminders_problem_notifications">As notificações estão desligadas</string>
+    <string name="reminders_problem_notifications_body">Não verá nenhum lembrete.</string>
+    <string name="reminders_problem_channel">Os lembretes de tomas estão desligados</string>
+    <string name="reminders_problem_channel_body">Não será avisado quando for hora de uma toma.</string>
+    <string name="reminders_problem_exact">Os lembretes não podem tocar à hora exata</string>
+    <string name="reminders_problem_exact_body">Podem chegar atrasados.</string>
+    <string name="reminders_problem_battery">O telemóvel pode adormecer a aplicação</string>
+    <string name="reminders_problem_battery_body">Os lembretes podem chegar tarde ou não chegar.</string>
+    <string name="reminders_problem_alarms">Só %1$d de %2$d lembretes estão marcados</string>
+    <string name="reminders_problem_alarms_body">Algumas tomas podem ficar sem lembrete.</string>
+    <string name="reminders_problem_missed">Os alertas de tomas em falta estão desligados</string>
+    <string name="reminders_problem_missed_body">Ninguém é avisado quando uma toma é esquecida.</string>
+    <string name="reminders_working">A funcionar</string>
+    <string name="reminders_ok_notifications">As notificações estão ligadas</string>
+    <string name="reminders_ok_missed">Os alertas de tomas em falta estão ligados</string>
+    <string name="reminders_ok_exact">Os lembretes podem tocar à hora exata</string>
+    <string name="reminders_ok_battery">O telemóvel deixa a aplicação acordada</string>
+    <plurals name="reminders_ok_alarms">
+        <item quantity="one">O único lembrete está marcado</item>
+        <item quantity="many">Os %1$d lembretes estão todos marcados</item>
+        <item quantity="other">Os %1$d lembretes estão todos marcados</item>
+    </plurals>
+    <string name="reminders_none_planned">Nenhuma toma precisa de lembrete agora</string>
+    <string name="reminders_next_today">O próximo: hoje às %1$s</string>
+    <string name="reminders_next_tomorrow">O próximo: amanhã às %1$s</string>
+    <string name="reminders_next_day">O próximo: %1$s às %2$s</string>
+    <string name="reminders_steps_title">Mais passos para este telemóvel</string>
+    <string name="reminders_steps_body">Coisas a definir à mão e definições da aplicação</string>
+    <string name="activity_for_by">%1$s · por %2$s</string>
+    <string name="activity_added">Adicionou %1$s</string>
+    <string name="activity_removed">Removeu %1$s</string>
+    <string name="activity_a_consultation">uma consulta</string>
+    <string name="activity_a_blood_test">umas análises</string>
+    <string name="activity_an_exam">um exame</string>
+    <string name="activity_a_checkup">um check-up</string>
+    <string name="activity_an_appointment">uma marcação</string>
+    <string name="activity_changed_organizer">Alterou a caixa de comprimidos</string>
     <string name="meds_stock_quantity_label">Quantidade</string>
     <string name="meds_stock_reason_label">Porque está a ser deitado fora?</string>
     <string name="meds_stock_refill_action">Adicionar</string>
@@ -696,54 +744,23 @@
     <string name="missed_alert_unsure_public_title">Não foi possível verificar uma toma</string>
     <string name="missed_alert_check_again">Verificar de novo</string>
 
-    <string name="reminders_needs_attention_title">Precisa de atenção</string>
-    <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · por confirmar</string>
     <string name="reminders_health_card_action">Corrigir lembretes</string>
     <string name="reminders_health_and">" e "</string>
 
     <string name="more_reminders">Lembretes</string>
     <string name="more_reminders_body">Confirme que este telemóvel o consegue lembrar a tempo.</string>
     <string name="reminders_title">Tornar os lembretes fiáveis</string>
-    <string name="reminders_intro">Os lembretes de tomas são alarmes neste telemóvel. Alguns fabricantes fecham aplicações em segundo plano; estes passos mantêm os lembretes fiáveis.</string>
-    <string name="reminders_checks_title">Verificações</string>
     <!-- Cada verificação é um estado verdadeiro com ou sem problema (auditoria, ponto 14). -->
-    <string name="reminders_check_notifications_on">Notificações: permitidas</string>
-    <string name="reminders_check_notifications_off">Notificações: não permitidas</string>
-    <string name="reminders_check_channel_on">Canal de lembretes: ativo</string>
-    <string name="reminders_check_channel_off">Canal de lembretes: inativo</string>
-    <string name="reminders_check_exact_alarms_on">Alarmes exatos: permitidos</string>
-    <string name="reminders_check_exact_alarms_off">Alarmes exatos: não permitidos</string>
-    <string name="reminders_check_battery_on">Otimização da bateria: desligada</string>
-    <string name="reminders_check_battery_off">Otimização da bateria: ligada</string>
-    <string name="reminders_check_alarms_on">Lembretes agendados: todos (%1$d)</string>
-    <string name="reminders_check_alarms_off">Lembretes agendados: %1$d de %2$d</string>
-    <string name="reminders_check_missed_on">Alertas de tomas por confirmar: ativos</string>
-    <string name="reminders_check_missed_off">Alertas de tomas por confirmar: inativos</string>
-    <string name="reminders_next_alarm">Próximo lembrete: %1$s</string>
-    <string name="reminders_no_next_alarm">Ainda não há lembretes agendados.</string>
-    <string name="reminders_all_good">Os lembretes parecem fiáveis neste telemóvel.</string>
-    <string name="reminders_open_notification_settings">Abrir definições de notificações</string>
-    <string name="reminders_request_battery">Permitir bateria em segundo plano</string>
     <string name="reminders_open_app_details">Abrir definições da aplicação</string>
-    <string name="reminders_honor_title">Honor / MagicOS</string>
-    <string name="reminders_honor_steps">App launch → Gerir manualmente: ativação automática, arranque secundário e execução em segundo plano ligados. Bateria → não otimizar. Permitir notificações e notificações no ecrã bloqueado.</string>
-    <string name="reminders_samsung_title">Samsung / One UI</string>
-    <string name="reminders_samsung_steps">Bateria → Sem restrições. Adicione o Family Care às aplicações que nunca dormem. Desative Colocar aplicações não utilizadas a dormir. Permitir notificações.</string>
-    <string name="reminders_other_title">Este telemóvel</string>
-    <string name="reminders_other_steps">Permita notificações, desative a otimização da bateria para o Family Care e mantenha a aplicação em segundo plano.</string>
     <string name="reminders_open_startup_settings">Abrir definições de arranque</string>
     <string name="reminders_open_battery_settings">Abrir definições de bateria</string>
-    <string name="reminders_manual_title">Concluído manualmente</string>
-    <string name="reminders_manual_hint">Marque os passos que concluiu. Ficam guardados apenas neste telemóvel.</string>
+    <string name="reminders_manual_hint">A aplicação não consegue verificar estes passos. Faça cada um nas definições do telemóvel e depois marque-o.</string>
     <string name="reminders_manual_launch">Definir o arranque como Gerir manualmente</string>
     <string name="reminders_manual_background">Ativar arranque automático, arranque secundário e execução em segundo plano</string>
-    <string name="reminders_manual_battery">Definir a bateria como Sem restrições / não otimizar</string>
     <string name="reminders_manual_never_sleeping">Adicionar o Family Care às aplicações que nunca dormem</string>
     <string name="reminders_manual_unused_apps">Desativar Colocar aplicações não utilizadas a dormir</string>
     <string name="reminders_manual_lockscreen">Permitir notificações no ecrã bloqueado</string>
-    <string name="reminders_refresh">Verificar novamente</string>
     <string name="reminders_fix">Corrigir</string>
-    <string name="reminders_settings_unavailable">Este telemóvel não tem esse ecrã de definições. A abrir as definições da aplicação.</string>
 
     <!-- O pedido de configuração após o primeiro medicamento (auditoria, ponto 4). -->
     <string name="reminders_permission_title">Ativar os lembretes de tomas</string>
@@ -888,7 +905,6 @@
     <string name="more_activity">Atividade</string>
     <string name="more_activity_body">Veja quem alterou o quê no círculo.</string>
     <string name="activity_title">Atividade</string>
-    <string name="activity_refresh">Atualizar</string>
     <string name="activity_load_more">Carregar mais</string>
     <string name="activity_empty">Ainda não há atividade.</string>
     <string name="activity_offline">Está sem ligação. A atividade precisa de ligação à internet.</string>
@@ -896,26 +912,25 @@
     <string name="activity_error">Algo falhou. Tente novamente.</string>
     <string name="activity_someone">Alguém</string>
     <string name="activity_added_medication">%1$s adicionou o medicamento %2$s a %3$s</string>
-    <string name="activity_updated_medication">%1$s alterou o medicamento %2$s de %3$s</string>
     <string name="activity_removed_medication">%1$s removeu o medicamento %2$s de %3$s</string>
-    <string name="activity_recorded_dose">%1$s registou uma toma de %2$s para %3$s</string>
+    <string name="activity_recorded_dose">Registou uma toma de %1$s</string>
     <string name="activity_added_appointment">%1$s marcou a consulta %2$s para %3$s</string>
     <string name="activity_updated_appointment">%1$s alterou a consulta %2$s de %3$s</string>
     <string name="activity_removed_appointment">%1$s eliminou a consulta %2$s de %3$s</string>
-    <string name="activity_updated_patient_info">%1$s atualizou a informação de %2$s</string>
-    <string name="activity_added_patient">%1$s adicionou a pessoa %2$s</string>
-    <string name="activity_updated_patient">%1$s atualizou %2$s</string>
-    <string name="activity_removed_patient">%1$s removeu %2$s</string>
-    <string name="activity_changed_circle">%1$s alterou o círculo familiar</string>
-    <string name="activity_changed_invitations">%1$s alterou os convites</string>
-    <string name="activity_updated_profile">%1$s alterou o seu perfil</string>
-    <string name="activity_changed_schedule">%1$s alterou o horário de %2$s de %3$s</string>
-    <string name="activity_updated_stock">%1$s alterou o stock de %2$s de %3$s</string>
-    <string name="activity_signed_in">%1$s iniciou sessão</string>
-    <string name="activity_signed_out">%1$s terminou sessão</string>
-    <string name="activity_erased_patient">%1$s apagou uma pessoa</string>
-    <string name="activity_exported_patient_data">%1$s exportou os dados de %2$s</string>
-    <string name="activity_changed">%1$s alterou %2$s</string>
+    <string name="activity_updated_patient_info">Atualizou a informação de saúde</string>
+    <string name="activity_added_patient">Adicionou esta pessoa</string>
+    <string name="activity_updated_patient">Alterou os dados desta pessoa</string>
+    <string name="activity_removed_patient">Removeu esta pessoa</string>
+    <string name="activity_changed_circle">Alterou os membros do círculo</string>
+    <string name="activity_changed_invitations">Alterou os convites</string>
+    <string name="activity_updated_profile">Alterou o seu perfil</string>
+    <string name="activity_changed_schedule">Alterou o horário de %1$s</string>
+    <string name="activity_updated_stock">Atualizou o stock de %1$s</string>
+    <string name="activity_signed_in">Iniciou sessão</string>
+    <string name="activity_signed_out">Terminou sessão</string>
+    <string name="activity_erased_patient">Apagou uma pessoa</string>
+    <string name="activity_exported_patient_data">Exportou os dados desta pessoa</string>
+    <string name="activity_changed">Alterou %1$s</string>
 
     <!-- D33: descrição do comprimido (docs/ux/design-system.md §5). A ordem dos
          adjetivos é a do português: nome, forma, cor e, por fim, o tamanho. As
@@ -1292,7 +1307,6 @@
     <string name="meds_unreadable_supporting">%1$s · este medicamento precisa de uma versão mais recente da app</string>
     <string name="meds_unreadable_body">Este medicamento precisa de uma versão mais recente da app</string>
     <string name="export_schedule_unreadable">horário desconhecido, esta app precisa de uma atualização</string>
-    <string name="family_circle_version_current">Versão %1$s · atualizada</string>
     <string name="family_circle_version_old">Versão %1$s · precisa de uma atualização</string>
     <string name="family_circle_version_unknown">Versão desconhecida</string>
     <string name="family_circle_version_ask">Peça a %1$s para atualizar e abrir a Family Care.</string>
@@ -1385,10 +1399,10 @@
     <string name="sessions_stop_confirm">Terminar sessões</string>
     <string name="sessions_stop_keep">Manter</string>
     <string name="sessions_done_stopped">Sem sessões a partir de %1$s</string>
-    <string name="activity_added_sessions">%1$s adicionou as sessões regulares %2$s a %3$s</string>
-    <string name="activity_changed_sessions">%1$s alterou as sessões regulares %2$s de %3$s</string>
-    <string name="activity_removed_sessions">%1$s removeu as sessões regulares %2$s de %3$s</string>
-    <string name="activity_changed_session">%1$s alterou uma sessão de %2$s de %3$s</string>
+    <string name="activity_added_sessions">Adicionou sessões regulares de %1$s</string>
+    <string name="activity_changed_sessions">Alterou as sessões regulares de %1$s</string>
+    <string name="activity_removed_sessions">Removeu as sessões regulares de %1$s</string>
+    <string name="activity_changed_session">Alterou uma sessão de %1$s</string>
     <string name="export_sessions">Sessões regulares</string>
     <string name="export_session_changes">Sessões alteradas (últimos 12 meses e próximas)</string>
     <string name="export_sessions_stopped">sem sessões</string>

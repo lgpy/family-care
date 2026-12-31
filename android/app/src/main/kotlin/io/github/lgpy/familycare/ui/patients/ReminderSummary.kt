@@ -156,20 +156,3 @@ internal fun reminderSummary(
     ) ?: return null
     return stringResource(text.resource, *text.args.toTypedArray())
 }
-
-/**
- * The policy option in a form, with the same words as the profile summary and
- * the current escalation delay (finding 20 of the UX audit).
- */
-@Composable
-internal fun reminderPolicyOption(policy: ReminderPolicy, escalationDelayMinutes: Int): String =
-    when (policy) {
-        ReminderPolicy.PRIMARY_WITH_ESCALATION -> stringResource(
-            R.string.patients_policy_primary_with_escalation,
-            escalationDelayMinutes,
-        )
-
-        ReminderPolicy.ALL_CAREGIVERS -> stringResource(R.string.patients_policy_all_caregivers)
-        ReminderPolicy.PRIMARY_ONLY -> stringResource(R.string.patients_policy_primary_only)
-        ReminderPolicy.ROTA -> stringResource(R.string.patients_policy_unavailable)
-    }

@@ -438,6 +438,16 @@ data class PatientFormUiState(
     val isSelfManaged: Boolean get() = linkedUserId != null
 
     /**
+     * Whether the edit form asks who gets reminded: for a new patient, and for one
+     * that opened with nobody to remind, which cannot be saved without choosing.
+     * Judged by the loaded values, so choosing does not make the question vanish.
+     */
+    val asksForReminders: Boolean
+        get() = isNew || baseline?.let {
+            PatientRules.needsPrimaryCaregiver(it.reminderPolicy, it.primaryCaregiverId)
+        } == true
+
+    /**
      * An existing patient nobody would be reminded for (D24: a removed member
      * left it without a primary caregiver). The form flags it at the top.
      */

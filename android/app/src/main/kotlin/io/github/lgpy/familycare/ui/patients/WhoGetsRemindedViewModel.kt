@@ -17,8 +17,7 @@ import kotlinx.coroutines.flow.stateIn
  * The summary itself is rendered by [reminderSummary] from the same
  * [reminderSummaryKind] the profile head uses, so this list and the profile can
  * never describe the routing differently. The list is read-only: a row opens
- * the patient's existing edit form, where the policy and primary caregiver are
- * changed.
+ * that person's own reminder screen, where it is changed.
  */
 class WhoGetsRemindedViewModel(
     patientRepository: PatientRepository,

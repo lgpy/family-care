@@ -74,7 +74,7 @@ data class FamilyCircleUiState(
 )
 
 /**
- * Drives More → Family circle (docs/ux/screens.md §7).
+ * Drives More → Circle members (docs/ux/screens.md §7).
  *
  * The member list is local and updates by itself. Everything an owner changes
  * is online: create an invitation, list the pending ones, revoke one, remove a
@@ -141,9 +141,9 @@ class FamilyCircleViewModel(
                         invitationsError = null,
                     )
 
+                    // Not loaded: a failed read does not mean nobody is waiting.
                     is CoreResult.Failure -> it.copy(
                         invitationsLoading = false,
-                        invitationsLoaded = true,
                         invitationsError = result.error.toFamilyCircleError(),
                     )
                 }
@@ -256,7 +256,6 @@ class FamilyCircleViewModel(
         local.update {
             it.copy(
                 inviteError = null,
-                invitationsError = null,
                 actionError = null,
             )
         }
