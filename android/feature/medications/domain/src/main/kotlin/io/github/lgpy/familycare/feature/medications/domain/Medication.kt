@@ -70,6 +70,9 @@ enum class MedicationForm(val serverValue: String) {
  *   still active (reminders, Today) through the last day and stopped after it.
  *   Whether it is stopped depends on the time, so ask [isStoppedAt]. The
  *   regimen is ended separately ([RegimenRules.stop]).
+ * @param reviewOn The day to ask whether to keep going, for a treatment whose
+ *   end is not known yet. It never stops anything: doses continue until someone
+ *   chooses.
  */
 data class Medication(
     val id: MedicationId,
@@ -87,6 +90,7 @@ data class Medication(
     val reminderPolicy: ReminderPolicy? = null,
     val primaryCaregiverId: String? = null,
     val stoppedAt: Instant? = null,
+    val reviewOn: LocalDate? = null,
 ) {
 
     /**

@@ -69,6 +69,19 @@ class ReminderRoutingTest {
     }
 
     @Test
+    fun `only a primary-only medicine of another person is someone else's alone`() {
+        val medication = Fixtures.medication()
+        fun onlyOthers(patient: Patient) =
+            ReminderRouting.isOnlySomeoneElses(patient, medication, other)
+
+        assertTrue(onlyOthers(patient(policy = ReminderPolicy.PRIMARY_ONLY)))
+        assertFalse(onlyOthers(patient(policy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = other)))
+        assertFalse(onlyOthers(patient(policy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = null)))
+        assertFalse(onlyOthers(patient(policy = ReminderPolicy.PRIMARY_WITH_ESCALATION)))
+        assertFalse(onlyOthers(patient(policy = ReminderPolicy.ALL_CAREGIVERS)))
+    }
+
+    @Test
     fun `primary-only without a primary reminds nobody locally`() {
         val patient = patient(policy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = null)
         val medication = Fixtures.medication()

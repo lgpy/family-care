@@ -40,8 +40,10 @@ Access: read = any member (`core.can(patient_id,'read')`); insert/update = `writ
 - Notification channel `appointment_reminders`, private on the lock screen (D26): public text is generic ("Appointment reminder"); the private text names patient, title/kind, time and place.
 
 ## Screens
-- **Agenda** tab: upcoming appointments across all patients (grouped by day), filter by patient, "Show past" toggle. Month view is v2.
-- **Patient profile → Appointments** tab: that patient's upcoming + past.
-- Appointment detail/edit, "Cancel appointment", "Schedule follow-up".
+- **Agenda** tab: upcoming appointments across all patients (grouped by day), filter by patient. A "Past" button swaps the list for the past ones, newest first; "Upcoming" or Back returns. Month view is v2.
+- **Regular sessions** (D43), such as dialysis, are listed here between the appointments. They belong to the core (`core.session_series`, `core.session_changes`), not to this module's schema: the module only shows and edits them. Tapping one opens a sheet to move it, mark it as not happening, change the regular days, or stop them all. "New" asks whether to add an appointment, regular sessions, or an extra session.
+- **Patient profile → Appointments** tab: that patient's upcoming appointments, with the same "Past" button as the Agenda.
+- Appointment detail: when it is comes first ("Tomorrow, 09:00"), then who, where and what to do before going. Edit is the pencil; "Cancel appointment" and Delete are in the menu; "Schedule follow-up" is the one button.
+- The form fills in no day or time on a new appointment or a follow-up, and Save waits for both. A time that has already passed can be saved, with a note that it will be under Past.
 - **Today:** "Next 7 days" card (dashboard order 200).
 - **History** timeline entries: each appointment (past and upcoming), cancelled ones marked.

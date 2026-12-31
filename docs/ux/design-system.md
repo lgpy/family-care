@@ -92,7 +92,7 @@ and stock counts align as digits change.
 
 | Style | Size | Use |
 |---|---|---|
-| `time` | 24 sp, bold, tnum, −0.02 em | time rail labels |
+| `time` | 24 sp, bold, tnum, −0.02 em | dose time headings |
 | `timeSmall` | 20 sp, bold, tnum, −0.02 em | appointment day numbers |
 
 ## 3. Sizing and reflow
@@ -142,11 +142,12 @@ ibuprofen").
 | `ScreenHeader` | the title (and optional subtitle) every top-level tab starts with: `headlineMedium` bold on `onSurface`, `bodyLarge` on `onSurfaceVariant`, no truncation. |
 | `ReflowRow` | content + action side by side while both fit, else action below, full width. Pure fit function `reflowFits` is unit-tested. |
 | `PatientAvatar` | fixed-dp circle with the patient's initial in their identity colour. |
-| `AttentionCard` / `AttentionItem` / `AttentionAction` | the one amber "needs attention" card on Today: compact rows, each a tinted icon tile + bold title + one-line detail + a small accent button or a chevron; 14% dividers. All attention rows share one card. |
+| `AttentionCard` / `AttentionItem` / `AttentionShortcut` | the one amber "needs attention" card on Today: compact rows (avatar or tinted icon tile, bold title, a short detail at the end or a second line, chevron) with 14% dividers, then small buttons side by side for what can wait. |
 | `SectionHeader` | a section title: primary-tinted icon + `titleMedium` bold `onSurface` + optional trailing link. Every Today section and detail-screen block uses it. |
 | `AllergyBanner` | the red allergy line: critical container, icon, bold text, never truncated. |
 | `StockMeter` | 8 dp bar (primary, or attention accent when low) plus "N days left"; label moves under the bar when it does not fit. |
-| `TimeRail` / `DoseTimeGroup` / `DoseSlot` / `DoseSlotUi` / `DoseSlotState` | doses today: time column beside slots while the widest *time* is ≤ 26% of the width (`TimeRailMaxTimeWidthFraction`), otherwise times as headings; countdowns wrap under the time. Dose slots are done (dashed outline, neutral), next (primary container) or upcoming (surface container). |
+| `DoseTimeline` / `DoseTimeGroup` / `DoseSlot` / `DoseSlotUi` / `DoseSlotState` | doses by time: each time is a heading (countdown or lateness beside it) with full-width slots under it. Slots are done (dashed outline, neutral), next (primary container) or upcoming (surface container); a compact slot is one line, and neighbours join into one block. A slot can start with its time instead of the person. |
+| `ChoiceBar` / `ChoiceOption` | a few choices as joined segments of equal width; they stack when a label does not fit in its share. |
 
 Icons come from `FcIcons` (see §6); there is no `material-icons-extended` dependency.
 
@@ -159,7 +160,7 @@ dose slot, the patient profile tabs, the stock/shopping rows and the medication
 form preview. The same component is used in every feature; a feature never
 draws its own.
 
-- **Shapes:** round, oval, oblong, capsule, diamond, triangle, pentagon and drops. **No
+- **Shapes:** round, oval, oblong, capsule, diamond, triangle, pentagon, drops, square patch and round patch. **No
   shape set** (or an app version that predates the column) renders the neutral
   pill glyph, never an empty box.
 - **Colours:** the twelve palette tokens (`white`, `cream`, `yellow`, `orange`,

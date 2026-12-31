@@ -12,11 +12,12 @@ import io.github.lgpy.familycare.core.domain.medication.PillColor
 import io.github.lgpy.familycare.core.domain.medication.PillLook
 import io.github.lgpy.familycare.core.domain.medication.PillLookRules
 import io.github.lgpy.familycare.core.domain.medication.PillShape
-import io.github.lgpy.familycare.feature.medications.data.MedsError
-import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.MedicationCatalogRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
+import io.github.lgpy.familycare.feature.medications.data.MedsError
+import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
+import io.github.lgpy.familycare.feature.medications.domain.CourseRules
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.MedicationCatalog
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
@@ -26,10 +27,15 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationRules
 import io.github.lgpy.familycare.feature.medications.domain.MedicationSuggestion
 import io.github.lgpy.familycare.feature.medications.domain.MedicationSuggestionRules
 import io.github.lgpy.familycare.feature.medications.domain.QuantityRules
+import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.RegimenId
+import io.github.lgpy.familycare.feature.medications.domain.RegimenRules
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementKind
 import io.github.lgpy.familycare.feature.medications.domain.StockRules
 import io.github.lgpy.familycare.feature.medications.ui.DoseTimeEntry
+import io.github.lgpy.familycare.feature.medications.ui.LengthFormState
+import io.github.lgpy.familycare.feature.medications.ui.LengthMode
+import io.github.lgpy.familycare.feature.medications.ui.LengthPreview
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.MemberOrder
 import io.github.lgpy.familycare.feature.medications.ui.ScheduleFormState
@@ -38,11 +44,12 @@ import io.github.lgpy.familycare.feature.medications.ui.parseDoseQuantity
 import io.github.lgpy.familycare.feature.medications.ui.parseStockQuantity
 import io.github.lgpy.familycare.feature.medications.ui.parseThresholdDays
 import io.github.lgpy.familycare.feature.medications.ui.steppedQuantity
-import io.github.lgpy.familycare.feature.medications.ui.toggleFastingInstructions
 import io.github.lgpy.familycare.feature.medications.ui.stockErrors
+import io.github.lgpy.familycare.feature.medications.ui.toggleFastingInstructions
 import io.github.lgpy.familycare.feature.medications.ui.uiError
 import java.math.BigDecimal
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
@@ -80,7 +87,10 @@ import kotlinx.coroutines.launch
  * with the medication in one transaction, D28) and the low-stock threshold in
  * days.
  *
- * **More options:** schedule type, start and end date, the per-time overrides,
+ * **For how long:** no end, a number of days, a last day, or a day to ask again
+ * ([LengthFormState], D41).
+ *
+ * **More options:** schedule type, start date, the per-time overrides,
  * the threshold, the prescription flag/date and the reminder override. The
  * domain rules ([Medication.validate], [Regimen.validate]) own the final word and
  * their [MedicationField]s mark the inputs inline.
@@ -99,6 +109,7 @@ class MedicationFormViewModel(
     private val catalogRepository: MedicationCatalogRepository,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val timeZone: ZoneId = ZoneId.systemDefault(),
+    private val now: () -> Instant = { Instant.now() },
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MedicationFormUiState(isEdit = medicationId != null))
@@ -356,7 +367,9 @@ class MedicationFormViewModel(
 
     fun onStartDateChanged(value: String) = updateSchedule { it.copy(startDate = value) }
 
-    fun onEndDateChanged(value: String) = updateSchedule { it.copy(endDate = value) }
+    /** "For how long?" (D41). */
+    fun onLengthChanged(value: LengthFormState) =
+        _uiState.update { it.copy(length = value, errors = it.errors - MedicationField.REGIMEN_END_DATE) }
 
     // --- Stock --------------------------------------------------------------
 
@@ -459,7 +472,8 @@ class MedicationFormViewModel(
             if (quantityText.isNotEmpty()) {
                 fields += stockErrors(quantity, StockMovementKind.COUNT)
             }
-            val regimen = parsed.regimen
+            val regimen = parsed.regimen?.let { state.withLength(it, now()) }
+            if (regimen == null && parsed.isValid) fields += MedicationField.REGIMEN_END_DATE
             val medication = draft.first
             if (fields.isNotEmpty() || regimen == null || medication == null) {
                 _uiState.update { it.copy(errors = fields) }
@@ -615,6 +629,7 @@ data class MedicationFormUiState(
     val prescriptionValidUntil: String = "",
     val instructions: String = "",
     val schedule: ScheduleFormState = ScheduleFormState(),
+    val length: LengthFormState = LengthFormState(),
     /** The fixed daily presets currently selected. */
     val presetTimes: Set<LocalTime> = setOf(MorningTime),
     /** The extra times added through "Other time". */
@@ -709,6 +724,7 @@ data class MedicationFormDraft(
     val stockQuantity: String,
     val recountQuantity: String,
     val schedule: ScheduleFormState,
+    val length: LengthFormState,
     val presetTimes: Set<LocalTime>,
     val customTimes: List<LocalTime>,
     val eachTimeText: String,
@@ -734,6 +750,7 @@ internal fun MedicationFormUiState.draft(): MedicationFormDraft = MedicationForm
     stockQuantity = stockQuantity,
     recountQuantity = recountQuantity,
     schedule = schedule,
+    length = length,
     presetTimes = presetTimes,
     customTimes = customTimes,
     eachTimeText = eachTimeText,
@@ -762,8 +779,27 @@ internal fun MedicationFormUiState.daysOfStock(timeZone: ZoneId = ZoneId.systemD
 }
 
 /**
+ * [regimen] with the length the form asks for, or null when that leaves no dose.
+ * The days count from the first dose after [now], as saving it will.
+ */
+internal fun MedicationFormUiState.withLength(regimen: Regimen, now: Instant): Regimen? =
+    length.applyTo(RegimenRules.startingAtNextDose(regimen, now))
+
+/** Every dose of the treatment on the form, or null while it has no end or none can be worked out. */
+internal fun MedicationFormUiState.course(
+    now: Instant = Instant.now(),
+    timeZone: ZoneId = ZoneId.systemDefault(),
+): LengthPreview? = scheduleForRegimen()
+    .parse(RegimenId("preview"), MedicationId("preview"), timeZone)
+    .takeIf { it.isValid }
+    ?.regimen
+    ?.let { withLength(it, now) }
+    ?.let(CourseRules::doses)
+    ?.let(LengthPreview::of)
+
+/**
  * The look a form starts from: a tablet is a
- * white round tablet, a capsule a white two-tone capsule, drops a bottle; every
+ * white round tablet, a capsule a white two-tone capsule, drops a bottle, a patch a square patch; every
  * other form has no drawn pill until the caregiver picks one.
  */
 internal fun defaultPillLook(form: MedicationForm): PillLook? = when (form) {
@@ -775,6 +811,7 @@ internal fun defaultPillLook(form: MedicationForm): PillLook? = when (form) {
     )
 
     MedicationForm.DROPS -> PillLook(shape = PillShape.DROPS, color = PillColor.WHITE)
+    MedicationForm.PATCH -> PillLook(shape = PillShape.PATCH_SQUARE, color = PillColor.CREAM)
     else -> null
 }
 
@@ -816,6 +853,8 @@ private fun MedicationFormUiState.toMedication(
         reminderPolicy = if (inheritReminders) null else reminderPolicy,
         primaryCaregiverId = if (inheritReminders) null else primaryCaregiverId,
         stoppedAt = existing?.stoppedAt,
+        // Editing the details leaves the review date alone; adding sets it.
+        reviewOn = if (isEdit) existing?.reviewOn else length.reviewOn.takeIf { length.mode == LengthMode.NOT_SURE },
     ).normalized()
 
     fields += medication.validate().errors

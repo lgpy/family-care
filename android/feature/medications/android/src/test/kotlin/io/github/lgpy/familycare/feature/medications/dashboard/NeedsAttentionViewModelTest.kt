@@ -2,20 +2,24 @@ package io.github.lgpy.familycare.feature.medications.dashboard
 
 import app.cash.turbine.test
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
+import io.github.lgpy.familycare.core.domain.circle.ReminderPolicy
 import io.github.lgpy.familycare.feature.medications.FakeCareCircleRepository
 import io.github.lgpy.familycare.feature.medications.FakeDoseLogRepository
 import io.github.lgpy.familycare.feature.medications.FakeMedicationRepository
+import io.github.lgpy.familycare.feature.medications.FakePatientRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
 import io.github.lgpy.familycare.feature.medications.data.GivenBy
 import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.entry
 import io.github.lgpy.familycare.feature.medications.medication
+import io.github.lgpy.familycare.feature.medications.patient
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.slot
 import io.github.lgpy.familycare.feature.medications.status
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.todayGroup
 import io.github.lgpy.familycare.feature.medications.withRegimens
+import java.time.LocalDate
 import java.time.LocalDateTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -41,6 +45,7 @@ class NeedsAttentionViewModelTest {
     private lateinit var doses: FakeDoseLogRepository
     private lateinit var meds: FakeMedicationRepository
     private lateinit var circles: FakeCareCircleRepository
+    private val patients = FakePatientRepository()
 
     private val scheduled: LocalDateTime = LocalDateTime.of(2026, 11, 16, 8, 0)
     private val firstRegimen = regimen(id = "reg-1", medicationId = "med-1")
@@ -65,7 +70,7 @@ class NeedsAttentionViewModelTest {
         Dispatchers.resetMain()
     }
 
-    private fun viewModel() = NeedsAttentionViewModel(doses, meds, circles)
+    private fun viewModel() = NeedsAttentionViewModel(doses, meds, circles, patients)
 
     private fun group(state: DoseState, slots: List<io.github.lgpy.familycare.feature.medications.domain.DoseSlot>) =
         todayGroup(
@@ -102,6 +107,23 @@ class NeedsAttentionViewModelTest {
             assertEquals(2, state.groups.size)
             assertTrue(state.groups.all { it.state == DoseGroupState.OVERDUE || it.state == DoseGroupState.MISSED })
             assertEquals(DoseGroupState.OVERDUE, state.groups.first().state)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `medicines only someone else looks after are not on the card`() = runTest {
+        patients.patientsFlow.value = listOf(
+            patient().copy(reminderPolicy = ReminderPolicy.PRIMARY_ONLY, primaryCaregiverId = "u2"),
+        )
+        val yesterday = slot(firstRegimen, scheduled.minusDays(1))
+        doses.todayFlow.value = listOf(group(DoseState.OVERDUE, listOf(firstSlot, secondSlot)))
+        doses.recentFlow.value = listOf(group(DoseState.MISSED, listOf(yesterday)))
+
+        viewModel().uiState.test {
+            val state = awaitWhere { it.loaded }
+            assertTrue(state.groups.isEmpty())
+            assertTrue(state.missedEarlier.isEmpty())
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -344,6 +366,29 @@ class NeedsAttentionViewModelTest {
             val state = awaitWhere { it.loaded && it.groups.size == 2 }
             assertTrue(state.groups.single { it.scheduledLocal == yesterday }.fromEarlierDay)
             assertFalse(state.groups.single { it.scheduledLocal == scheduled }.fromEarlierDay)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a review stays on the card from its day until someone chooses`() = runTest {
+        val today = LocalDate.of(2026, 11, 16)
+        fun withReview(on: LocalDate?) = listOf(
+            withRegimens(medication(id = "med-1", name = "Metformin").copy(reviewOn = on), listOf(firstRegimen)),
+        )
+        meds.activeFlow.value = withReview(today.minusDays(2))
+
+        NeedsAttentionViewModel(doses, meds, circles, patients, today = { today }).uiState.test {
+            val state = awaitWhere { it.reviews.isNotEmpty() }
+            assertEquals("Metformin 500 mg", state.reviews.single().medicine)
+
+            meds.activeFlow.value = withReview(today.plusDays(1))
+            assertTrue(awaitWhere { it.reviews.isEmpty() }.reviews.isEmpty())
+
+            meds.activeFlow.value = withReview(today)
+            awaitWhere { it.reviews.isNotEmpty() }
+            circles.roleFlow.value = MemberRole.VIEWER
+            awaitWhere { it.reviews.isEmpty() }
             cancelAndIgnoreRemainingEvents()
         }
     }

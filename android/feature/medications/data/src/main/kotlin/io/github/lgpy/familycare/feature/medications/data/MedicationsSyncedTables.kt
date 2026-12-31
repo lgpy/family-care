@@ -39,7 +39,8 @@ import io.github.lgpy.familycare.core.data.sync.UploadPolicy
  * - `medications`: insert and update of the columns the app owns (the server
  *   stamps `created_by`, `created_at`, `updated_at`); delete (owner-only in
  *   RLS, which the server decides).
- * - `regimens`: insert only, plus an update of `end_date` alone. The database
+ * - `regimens`: insert only, plus an update of its end alone (`end_date`,
+ *   `last_dose_at`). The database
  *   trigger refuses every other change (a versioned regimen, D9), and there is
  *   no DELETE grant: a stopped treatment is an end date, not a missing row.
  * - `dose_log`: insert only. Append-only (D6): no UPDATE/DELETE grant, and a
@@ -52,8 +53,8 @@ import io.github.lgpy.familycare.core.data.sync.UploadPolicy
  *   id **is** the patient id (`id = patient_id`), so a duplicate INSERT or a
  *   local `INSERT OR REPLACE` is an edit (UPDATE_EXISTING, last write wins). No
  *   delete: the app offers no "delete organizer", and `patient_id` never moves.
- *   Like `regimens.times`, `compartments` is `jsonb` on the server and JSON
- *   text locally, sent back as a JSON array. The server stamps `created_at`,
+ *   Like `regimens.times`, `compartments` and `fill_groups` are `jsonb` on the
+ *   server and JSON text locally, sent back as JSON arrays. The server stamps `created_at`,
  *   `updated_at` and `updated_by`.
  *
  * The insert-only tables treat a duplicate INSERT as already applied: a retry
@@ -81,7 +82,7 @@ internal object MedicationsSyncedTables : SyncedTables {
             table = REGIMENS,
             upload = UploadPolicy(
                 insertColumns = REGIMEN_UPLOAD_COLUMNS,
-                updateColumns = setOf("end_date"),
+                updateColumns = setOf("end_date", "last_dose_at"),
                 // `times` is `jsonb` on the server and JSON text locally; the
                 // uploader has to send it back as an array, not as a string.
                 jsonColumns = setOf("times"),
@@ -113,7 +114,7 @@ internal object MedicationsSyncedTables : SyncedTables {
             upload = UploadPolicy(
                 insertColumns = PILL_ORGANIZER_UPLOAD_COLUMNS,
                 updateColumns = PILL_ORGANIZER_UPLOAD_COLUMNS - "patient_id",
-                jsonColumns = setOf("compartments"),
+                jsonColumns = setOf("compartments", "fill_groups"),
                 duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
             ),
         ),
@@ -151,6 +152,7 @@ internal val MEDICATIONS: Table = Table(
         Column.text("reminder_policy"),
         Column.text("primary_caregiver_id"),
         Column.text("stopped_at"),
+        Column.text("review_on"),
         Column.text("created_at"),
         Column.text("updated_at"),
         Column.text("created_by"),
@@ -169,6 +171,7 @@ internal val REGIMENS: Table = Table(
         Column.text("time_zone"),
         Column.text("times"),
         Column.text("first_dose_at"),
+        Column.text("last_dose_at"),
         Column.text("created_at"),
         Column.text("created_by"),
     ),
@@ -217,7 +220,8 @@ internal val STOCK_MOVEMENTS: Table = Table(
 /**
  * `meds.pill_organizers`: one setup per patient, `id = patient_id`.
  *
- * `compartments` is `jsonb` on the server and JSON text locally; `days` and
+ * `compartments` and `fill_groups` are `jsonb` on the server and JSON text
+ * locally; `days` and
  * `week_start` are smallint integers; `filled_from`/`filled_through` are
  * `date` text (`YYYY-MM-DD`); `filled_at` is a `timestamptz` text.
  */
@@ -232,6 +236,7 @@ internal val PILL_ORGANIZERS: Table = Table(
         Column.text("filled_through"),
         Column.text("filled_at"),
         Column.text("filled_by"),
+        Column.text("fill_groups"),
         Column.text("created_at"),
         Column.text("updated_at"),
         Column.text("created_by"),
@@ -259,6 +264,7 @@ private val MEDICATION_UPLOAD_COLUMNS: Set<String> = setOf(
     "reminder_policy",
     "primary_caregiver_id",
     "stopped_at",
+    "review_on",
 )
 
 /** Columns the app writes on a regimen version (`created_at` is the server's). */
@@ -272,6 +278,7 @@ private val REGIMEN_UPLOAD_COLUMNS: Set<String> = setOf(
     "time_zone",
     "times",
     "first_dose_at",
+    "last_dose_at",
 )
 
 /** Columns the app writes on a dose-log entry (`created_at` is the server's). */
@@ -316,4 +323,5 @@ private val PILL_ORGANIZER_UPLOAD_COLUMNS: Set<String> = setOf(
     "filled_through",
     "filled_at",
     "filled_by",
+    "fill_groups",
 )

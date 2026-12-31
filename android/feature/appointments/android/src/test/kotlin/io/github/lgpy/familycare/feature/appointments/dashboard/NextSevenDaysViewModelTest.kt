@@ -1,10 +1,14 @@
 package io.github.lgpy.familycare.feature.appointments.dashboard
 
 import io.github.lgpy.familycare.feature.appointments.FakeAppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.FakePatientRepository
+import io.github.lgpy.familycare.feature.appointments.FakeSessionRepository
 import io.github.lgpy.familycare.feature.appointments.appointment
+import io.github.lgpy.familycare.feature.appointments.dialysis
 import io.github.lgpy.familycare.feature.appointments.entry
 import io.github.lgpy.familycare.feature.appointments.grandpaId
 import io.github.lgpy.familycare.feature.appointments.testNow
+import io.github.lgpy.familycare.feature.appointments.testToday
 import java.time.Instant
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.first
@@ -18,9 +22,12 @@ import org.junit.Test
 class NextSevenDaysViewModelTest {
 
     private val appointments = FakeAppointmentRepository()
+    private val sessions = FakeSessionRepository()
 
     private fun viewModel() = NextSevenDaysViewModel(
         appointmentRepository = appointments,
+        sessionRepository = sessions,
+        patientRepository = FakePatientRepository(),
         clock = { testNow },
     )
 
@@ -114,5 +121,35 @@ class NextSevenDaysViewModelTest {
         val state = viewModel().uiState.first { it.loaded }
 
         assertEquals(null, state.lines.single().title)
+    }
+
+    @Test
+    fun `only today's session and changed ones are shown`() = runBlocking {
+        sessions.save(dialysis())
+        // Today is a Wednesday; Friday moves to Thursday and Monday does not happen.
+        val friday = sessions.single(testToday.plusDays(2))
+        sessions.move(friday, friday.start.minusDays(1).withHour(8))
+        sessions.setCancelled(sessions.single(testToday.plusDays(5)), true)
+
+        val lines = viewModel().uiState.first { it.loaded }.lines
+
+        assertEquals(
+            listOf("2026-11-18T13:00", "2026-11-19T08:00", "2026-11-23T13:00"),
+            lines.map { it.date.atTime(it.time).toString() },
+        )
+        assertTrue(lines.last().session!!.cancelled)
+    }
+
+    @Test
+    fun `sessions take their place among the appointments`() = runBlocking {
+        sessions.save(dialysis())
+        appointments.agendaFlow.value = listOf(
+            entry(appointment(id = "after", startsLocal = LocalDateTime.of(2026, 11, 18, 18, 0))),
+            entry(appointment(id = "before", startsLocal = LocalDateTime.of(2026, 11, 18, 11, 0))),
+        )
+
+        val lines = viewModel().uiState.first { it.loaded }.lines
+
+        assertEquals(listOf(false, true, false), lines.map { it.session != null })
     }
 }

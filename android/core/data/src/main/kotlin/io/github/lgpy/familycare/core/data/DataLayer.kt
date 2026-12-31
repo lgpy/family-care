@@ -1,6 +1,8 @@
 package io.github.lgpy.familycare.core.data
 
+import android.annotation.SuppressLint
 import android.content.Context
+import android.provider.Settings
 import com.powersync.ExperimentalPowerSyncAPI
 import com.powersync.PowerSyncDatabase
 import com.powersync.encryption.AndroidEncryptedDatabaseFactory
@@ -14,11 +16,14 @@ import io.github.lgpy.familycare.core.data.activity.ActivityRepository
 import io.github.lgpy.familycare.core.data.activity.SupabaseActivityRepository
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
 import io.github.lgpy.familycare.core.data.auth.SupabaseAuthRepository
+import io.github.lgpy.familycare.core.data.circle.PowerSyncAppInstallRepository
 import io.github.lgpy.familycare.core.data.circle.PowerSyncCareCircleRepository
 import io.github.lgpy.familycare.core.data.circle.PowerSyncPatientRepository
 import io.github.lgpy.familycare.core.data.circle.PowerSyncProfileRepository
 import io.github.lgpy.familycare.core.data.circle.SupabaseCareCircleRpc
 import io.github.lgpy.familycare.core.data.circle.SupabasePatientRpc
+import io.github.lgpy.familycare.core.data.circle.ThisPhone
+import io.github.lgpy.familycare.core.data.session.PowerSyncSessionRepository
 import io.github.lgpy.familycare.core.data.sync.AndroidKeystoreCipher
 import io.github.lgpy.familycare.core.data.sync.CoreSyncedTables
 import io.github.lgpy.familycare.core.data.sync.FileKeyBlobStore
@@ -32,9 +37,11 @@ import io.github.lgpy.familycare.core.data.sync.TableCatalog
 import io.github.lgpy.familycare.core.data.sync.UploadRejections
 import io.github.lgpy.familycare.core.data.sync.WrappedDatabaseKey
 import io.github.lgpy.familycare.core.domain.auth.AuthState
+import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import java.io.File
@@ -62,6 +69,10 @@ class DataLayer internal constructor(
     val careCircleRepository: CareCircleRepository,
     val patientRepository: PatientRepository,
     val profileRepository: ProfileRepository,
+    /** The app version of every phone in the circle (D42). */
+    val appInstallRepository: AppInstallRepository,
+    /** Regular sessions such as dialysis (D43). */
+    val sessionRepository: SessionRepository,
     /**
      * The owner-only activity feed (D30). Online only: the audit log is not
      * synced, so this read goes straight to the server's RPC.
@@ -85,6 +96,8 @@ class DataLayer internal constructor(
          * @param context Application context: the database file, the wrapped key
          *   and the PowerSync SDK all hang off it.
          * @param powerSyncUrl The instance endpoint from the build environment.
+         * @param appVersionCode The running app's version, which this phone
+         *   records for the circle to see (D42).
          * @param storageScope null for a built-in environment (dev and prod keep
          *   the original file names, so existing installs keep their data and
          *   session); a custom server's [BackendConfig.storageKey] gives it its
@@ -99,6 +112,8 @@ class DataLayer internal constructor(
             supabaseUrl: String,
             publishableKey: String,
             powerSyncUrl: String,
+            appVersionCode: Int,
+            appVersionName: String,
             storageScope: String? = null,
             featureTables: List<SyncedTables> = emptyList(),
         ): DataLayer {
@@ -188,10 +203,28 @@ class DataLayer internal constructor(
                     database = database,
                     authState = authRepository.state,
                 ),
+                appInstallRepository = PowerSyncAppInstallRepository(
+                    database = database,
+                    authState = authRepository.state,
+                    phone = ThisPhone(phoneId(context), appVersionCode, appVersionName),
+                ),
+                sessionRepository = PowerSyncSessionRepository(
+                    database = database,
+                    authState = authRepository.state,
+                ),
                 activityRepository = SupabaseActivityRepository(supabase.postgrest),
                 database = database,
                 authState = authRepository.state,
             )
         }
+
+        /**
+         * Android's id for this app on this phone: it survives a reinstall and
+         * is different for every app. Only a hash of it with the user id is
+         * stored or sent.
+         */
+        @SuppressLint("HardwareIds")
+        private fun phoneId(context: Context): String =
+            Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID).orEmpty()
     }
 }

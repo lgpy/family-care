@@ -103,7 +103,7 @@ alter default privileges in schema meds revoke all on functions from powersync_r
 alter default privileges in schema appointments revoke all on functions from powersync_role;
 alter default privileges in schema info revoke all on functions from powersync_role;
 
--- Schema usage is required, but table SELECT is granted only on the exact 11
+-- Schema usage is required, but table SELECT is granted only on the exact 14
 -- tables in backend/powersync/sync-config.yaml and the powersync publication.
 grant usage on schema core to powersync_role;
 grant usage on schema meds to powersync_role;
@@ -113,6 +113,9 @@ grant select on table core.care_circles to powersync_role;
 grant select on table core.memberships to powersync_role;
 grant select on table core.profiles to powersync_role;
 grant select on table core.patients to powersync_role;
+grant select on table core.app_installs to powersync_role;
+grant select on table core.session_series to powersync_role;
+grant select on table core.session_changes to powersync_role;
 grant select on table meds.medications to powersync_role;
 grant select on table meds.regimens to powersync_role;
 grant select on table meds.dose_log to powersync_role;
@@ -134,6 +137,7 @@ declare
   forbidden text[] := array[]::text[];
   synced text[] := array[
     'core.care_circles', 'core.memberships', 'core.profiles', 'core.patients',
+    'core.app_installs', 'core.session_series', 'core.session_changes',
     'meds.medications', 'meds.regimens', 'meds.dose_log', 'meds.stock_movements',
     'meds.pill_organizers', 'appointments.appointments', 'info.patient_info'
   ];

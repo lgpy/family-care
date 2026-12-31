@@ -109,13 +109,15 @@ end;
 $$;
 
 -- --- 3. Exact publication set ---------------------------------------------------
--- The app currently publishes exactly these 11 tables. An unexpected extra
+-- The app currently publishes exactly these 14 tables. An unexpected extra
 -- table is a security-relevant drift, not a successful restore.
 do $$
 declare
   expected constant text[] := array[
-    'appointments.appointments', 'core.care_circles', 'core.memberships',
-    'core.patients', 'core.profiles', 'info.patient_info', 'meds.dose_log',
+    'appointments.appointments', 'core.app_installs',
+    'core.care_circles', 'core.memberships',
+    'core.patients', 'core.profiles',
+    'core.session_changes', 'core.session_series', 'info.patient_info', 'meds.dose_log',
     'meds.medications', 'meds.pill_organizers', 'meds.regimens',
     'meds.stock_movements'
   ];

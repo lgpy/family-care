@@ -8,8 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
 import android.media.RingtoneManager
-import android.os.Build
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import io.github.lgpy.familycare.core.data.auth.AuthRepository
@@ -23,6 +23,8 @@ import io.github.lgpy.familycare.feature.medications.domain.ReminderGroup
 import io.github.lgpy.familycare.feature.medications.domain.ReminderIds
 import io.github.lgpy.familycare.feature.medications.domain.ReminderPlanning
 import io.github.lgpy.familycare.feature.medications.domain.ReminderSource
+import io.github.lgpy.familycare.feature.medications.domain.ReviewReminder
+import io.github.lgpy.familycare.feature.medications.domain.ReviewRules
 import io.github.lgpy.familycare.feature.medications.domain.TimeSlotGroup
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderDecisions.PlanRead
 import java.time.Instant
@@ -47,7 +49,8 @@ import kotlinx.coroutines.flow.first
  * 5. records the next alarm time for the health check;
  * 6. does the same for the missed-dose checks of doses someone else is reminded
  *    of (D37, [MissedDoseChecker]). They are alarm-clock alarms too: that is what
- *    ends Doze early enough for the check to reach the network.
+ *    ends Doze early enough for the check to reach the network;
+ * 7. and for the review questions of the medicines this phone reminds of (D41).
  *
  * **Signed out, or no circle/role**: the plan is null and everything is
  * cancelled. A receiver must never crash in that state. A session that is still
@@ -139,7 +142,15 @@ class DoseReminderScheduler(
             myUserId = auth.userId,
             myRole = role,
         )
-        return PlanRead.Ready(planned, open, alerts)
+        val reviews = ReviewRules.reminders(
+            medications = medications.map { it.medication },
+            patients = patients,
+            myUserId = auth.userId,
+            myRole = role,
+            now = now(),
+            zone = ZoneId.systemDefault(),
+        )
+        return PlanRead.Ready(planned, open, alerts, reviews)
     }
 
     /**
@@ -210,6 +221,7 @@ class DoseReminderScheduler(
         store.replaceScheduled(plannedIds + (previous - alarmsToCancel))
         store.setNextAlarmAt(planned.firstOrNull()?.instant?.toEpochMilli())
         rescheduleAlerts(ready.alerts)
+        rescheduleReviews(ready.reviews)
         scheduleDailySafety()
     }
 
@@ -231,6 +243,52 @@ class DoseReminderScheduler(
         }
         store.replaceScheduledAlerts(scheduled.map { (_, notice) -> notice.id }.toSet(), current)
     }
+
+    /**
+     * One alarm per review question of this phone (D41). One whose time passed
+     * without being asked is asked now; one already asked does not repeat.
+     */
+    private suspend fun rescheduleReviews(reviews: List<ReviewReminder>) {
+        val current = reviews.map { it.id }.toSet()
+        (store.scheduledReviews() - current).forEach { cancelReviewAlarm(it) }
+        (store.postedReviews() - current).forEach { ReviewNotifications.cancel(applicationContext, it, store) }
+        val handled = store.handledReviews()
+        val scheduled = reviews.filter { it.id !in handled }
+        val names = runCatching {
+            patientRepository.patients.first().associate { it.id to it.displayName }
+        }.getOrDefault(emptyMap())
+        scheduled.forEach { review ->
+            val notice = ReviewNotice(review, names[review.medication.patientId].orEmpty())
+            // Not an alarm-clock alarm: a question for the day must not show
+            // the alarm icon.
+            scheduleQuietly(
+                triggerAtMillis = maxOf(review.at, now()).toEpochMilli(),
+                operation = alarmPendingIntent(
+                    notice.intent(applicationContext, ReminderContract.ACTION_REVIEW),
+                    review.id,
+                ),
+            )
+        }
+        store.replaceScheduledReviews(scheduled.map { it.id }.toSet(), current)
+    }
+
+    private fun scheduleQuietly(triggerAtMillis: Long, operation: PendingIntent) {
+        if (exactAlarmsAllowed()) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, operation)
+        }
+    }
+
+    private fun exactAlarmsAllowed(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
+
+    private fun cancelReviewAlarm(id: Int) = cancelBroadcast(
+        Intent(applicationContext, ReviewReminderReceiver::class.java)
+            .setAction(ReminderContract.ACTION_REVIEW)
+            .setData(Uri.parse("familycare://review/${ReminderContract.ACTION_REVIEW}/$id")),
+        id,
+    )
 
     /** Checks [notice] again in [SNOOZE_MINUTES] ("Snooze 15 min" on the alert). */
     internal fun snoozeAlert(notice: MissedDoseNotice) {
@@ -278,6 +336,9 @@ class DoseReminderScheduler(
         store.scheduledAlerts().forEach { cancelAlertAlarm(it) }
         store.postedAlerts().forEach { MissedDoseNotifications.cancel(applicationContext, it, store) }
         store.replaceScheduledAlerts(emptySet(), emptySet())
+        store.scheduledReviews().forEach { cancelReviewAlarm(it) }
+        store.postedReviews().forEach { ReviewNotifications.cancel(applicationContext, it, store) }
+        store.replaceScheduledReviews(emptySet(), emptySet())
     }
 
     private fun scheduleGroup(group: ReminderGroup, patientName: String) {
@@ -296,9 +357,7 @@ class DoseReminderScheduler(
 
     private fun schedule(requestCode: Int, triggerAtMillis: Long, intent: Intent) {
         val operation = alarmPendingIntent(intent, requestCode)
-        val exactAllowed =
-            Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarmManager.canScheduleExactAlarms()
-        if (exactAllowed) {
+        if (exactAlarmsAllowed()) {
             alarmManager.setAlarmClock(
                 AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent(intent, requestCode)),
                 operation,
@@ -390,9 +449,10 @@ class DoseReminderScheduler(
         )
     }
 
-    /** Creates the D26 and D37 channels; re-creating them does not change user settings. */
+    /** Creates the D26, D37 and D41 channels; re-creating them does not change user settings. */
     fun ensureChannel() {
         MissedDoseNotifications.ensureChannel(applicationContext)
+        ReviewNotifications.ensureChannel(applicationContext)
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         val channel = NotificationChannel(
             ReminderContract.CHANNEL_ID,

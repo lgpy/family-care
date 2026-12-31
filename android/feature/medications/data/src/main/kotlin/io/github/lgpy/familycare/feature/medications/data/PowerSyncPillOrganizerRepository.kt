@@ -8,9 +8,9 @@ import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.circle.canWrite
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
-import java.time.Instant
-import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -32,15 +32,11 @@ import kotlinx.coroutines.flow.map
  * create the row offline and converge. Every write checks the signed-in role
  * first ([canWrite]) and that the patient belongs to the current circle; a
  * viewer gets [MedsError.NotAllowed] and nothing is queued.
- *
- * @param now The clock used for `filled_at` of [markFilled]; injectable for
- *   tests.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal class PowerSyncPillOrganizerRepository(
     private val database: PowerSyncDatabase,
     private val authState: StateFlow<AuthState>,
-    private val now: () -> Instant = { Instant.now() },
 ) : PillOrganizerRepository {
 
     private val signedInUserId: Flow<String?> = authState
@@ -86,45 +82,44 @@ internal class PowerSyncPillOrganizerRepository(
         }
     }
 
-    override suspend fun markFilled(
+    override suspend fun saveFillGroups(
         patientId: PatientId,
-        from: LocalDate,
-        through: LocalDate,
+        groups: List<OrganizerFillGroup>,
     ): MedsResult<Unit> {
-        if (through.isBefore(from)) {
+        if (!OrganizerGrouping.isValid(groups)) {
             return MedsResult.Failure(
-                MedsError.Invalid(setOf(MedicationField.ORGANIZER_FILL_RANGE)),
+                MedsError.Invalid(setOf(MedicationField.ORGANIZER_FILL_GROUPS)),
             )
         }
 
         val userId = writableUserId() ?: return denied()
-        val access = database.circleAccess(userId) ?: return denied()
-        if (!database.patientInCircle(patientId, access)) {
-            return MedsResult.Failure(MedsError.NotAllowed)
-        }
+        existingRowFailure(patientId, userId)?.let { return it }
 
-        val exists = database.getOptional(
-            SELECT_PILL_ORGANIZER_PRESENT,
-            listOf(patientId.value),
-        ) { it.getString("id") } != null
-        if (!exists) return MedsResult.Failure(MedsError.NotFound)
-
-        val filledAt = now()
         return writeInOneTransaction(Unit) { tx ->
             tx.execute(
-                UPDATE_PILL_ORGANIZER_FILLED,
-                pillOrganizerFilledParameters(
-                    patientId = patientId.value,
-                    from = from,
-                    through = through,
-                    filledAt = filledAt,
-                    filledBy = userId,
-                ),
+                UPDATE_PILL_ORGANIZER_FILL_GROUPS,
+                listOf(formatFillGroups(groups), patientId.value),
             )
         }
     }
 
     // --- Helpers -------------------------------------------------------------
+
+    /** Why [userId] cannot edit the patient's existing organizer row, or null when they can. */
+    private suspend fun existingRowFailure(
+        patientId: PatientId,
+        userId: String,
+    ): MedsResult.Failure? {
+        val access = database.circleAccess(userId) ?: return denied()
+        if (!database.patientInCircle(patientId, access)) {
+            return MedsResult.Failure(MedsError.NotAllowed)
+        }
+        val exists = database.getOptional(
+            SELECT_PILL_ORGANIZER_PRESENT,
+            listOf(patientId.value),
+        ) { it.getString("id") } != null
+        return if (exists) null else MedsResult.Failure(MedsError.NotFound)
+    }
 
     /** The signed-in user id when they may write, else null. */
     private suspend fun writableUserId(): String? {

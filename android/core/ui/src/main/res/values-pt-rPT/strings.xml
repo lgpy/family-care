@@ -71,8 +71,8 @@
     <string name="patients_policy_primary_with_escalation">Primeiro uma pessoa; todos após %1$d min</string>
     <string name="patients_policy_primary_with_escalation_short">Primeiro uma pessoa, depois todos</string>
     <string name="patients_policy_all_caregivers">Todos recebem lembretes</string>
-    <string name="patients_policy_primary_only">Só o cuidador principal</string>
-    <string name="patients_policy_unavailable">Política de lembretes indisponível</string>
+    <string name="patients_policy_primary_only">Só uma pessoa</string>
+    <string name="patients_policy_unavailable">Lembretes indisponíveis</string>
     <string name="patients_reminder_primary_first">Primeiro %1$s; todos após %2$d min</string>
     <string name="patients_reminder_you_first">Primeiro você; todos após %1$d min</string>
     <string name="patients_reminder_everyone">Todos recebem lembretes</string>
@@ -81,6 +81,10 @@
     <string name="patients_tag_allergies">Alergias</string>
     <string name="patients_summary_low_stock">%1$s a acabar</string>
     <string name="patients_summary_next_appointment">%1$s · %2$s</string>
+    <plurals name="patients_summary_medicines_low">
+        <item quantity="one">%1$d medicamento a acabar</item>
+        <item quantity="other">%1$d medicamentos a acabar</item>
+    </plurals>
     <plurals name="patients_summary_medicines">
         <item quantity="one">%1$d medicamento</item>
         <item quantity="other">%1$d medicamentos</item>
@@ -93,13 +97,9 @@
     <string name="patient_linked_user_label">Esta pessoa também usa a aplicação</string>
     <string name="patient_linked_user_none">Não usa a aplicação</string>
     <string name="patient_linked_user_self_primary">Os lembretes vão primeiro para %1$s, que também usa a aplicação.</string>
-    <string name="patient_policy_label">Política de lembretes</string>
-    <string name="patient_policy_helper">Quem é lembrado quando é hora de uma toma.</string>
-    <string name="patient_primary_label">Cuidador principal</string>
-    <string name="patient_primary_helper">É lembrado primeiro. Tem de ser proprietário ou cuidador do círculo.</string>
-    <string name="patient_escalation_label">Avisar os outros após (minutos)</string>
+    <string name="patient_policy_label">Quando é hora de uma toma</string>
+    <string name="patient_primary_label">Quem é essa pessoa?</string>
     <string name="patient_escalation_helper">Se a toma não estiver confirmada até lá, os telemóveis dos outros cuidadores avisam-nos.</string>
-    <string name="patient_missed_label">Tempo até estar em falta (minutos)</string>
     <string name="patient_missed_helper">Ao fim deste tempo, uma toma não confirmada aparece como em falta.</string>
     <string name="patient_note_label">Nota de consentimento (opcional)</string>
     <string name="patient_note_helper">Opcional. Como a pessoa concordou que a sua informação fosse guardada aqui, por exemplo «Falei com a avó sobre a aplicação, concordou — 16 nov 2026». Nunca impede nada.</string>
@@ -109,7 +109,7 @@
     <string name="patient_error_name">Indique um nome com até 100 caracteres.</string>
     <string name="patient_error_primary">Escolha quem é lembrado primeiro.</string>
     <string name="patient_error_linked_user">Escolha um membro deste círculo.</string>
-    <string name="patient_error_policy">Esta política de lembretes não está disponível.</string>
+    <string name="patient_error_policy">Escolha quem é lembrado.</string>
     <string name="patient_error_escalation">Indique um número inteiro de minutos entre 0 e 1440.</string>
     <string name="patient_error_missed">Indique um número inteiro de minutos entre 1 e 1440.</string>
     <string name="patient_error_note">Mantenha a nota com 2000 caracteres ou menos.</string>
@@ -119,13 +119,11 @@
     <string name="patient_allergies_label">Alergias (opcional)</string>
     <string name="patient_allergies_helper">Separe as alergias com vírgulas.</string>
     <string name="patient_allergies_none">Nenhuma conhecida</string>
-    <string name="patient_more_options">Mais opções</string>
-    <string name="patient_more_summary">Outros avisados após %1$s min · em falta após %2$s min</string>
     <plurals name="patient_age_years">
         <item quantity="one">%1$d ano</item>
         <item quantity="other">%1$d anos</item>
     </plurals>
-    <string name="patient_needs_primary">Precisa de um cuidador principal — escolha quem recebe os lembretes.</string>
+    <string name="patient_needs_primary">Ninguém recebe os lembretes. Escolha quem os recebe.</string>
 
     <!-- M6/D29: o perfil da pessoa, com os separadores contribuídos e o Histórico. -->
     <string name="patient_profile_edit">Editar pessoa</string>
@@ -195,14 +193,15 @@
         <item>Osteoporose</item>
         <item>Demência</item>
     </string-array>
-    <string name="patient_info_empty">Ainda não há alergias nem doenças registadas.</string>
+    <string name="patient_info_no_known_allergies">Sem alergias conhecidas</string>
+    <string name="patient_info_allergies_not_recorded">Alergias ainda não registadas</string>
+    <string name="patient_info_conditions_not_recorded">Doenças ainda não registadas</string>
     <string name="patient_info_no_details">Ainda não há mais informação registada.</string>
     <string name="patient_info_edit">Editar informação</string>
     <string name="patient_info_edit_title">Editar informação</string>
     <string name="patient_info_edit_for">Informação de %1$s</string>
     <string name="patient_info_save">Guardar</string>
     <string name="patient_info_add">Adicionar</string>
-    <string name="patient_info_remove">Remover %1$s</string>
     <string name="patient_info_add_allergy">Adicionar alergia</string>
     <string name="patient_info_add_condition">Adicionar doença</string>
     <string name="patient_info_add_contact">Adicionar contacto</string>
@@ -240,7 +239,6 @@
     <string name="more_reminders_all_set">Tudo em ordem</string>
     <string name="more_who_reminded">Quem é lembrado</string>
     <string name="more_who_reminded_status">Por pessoa</string>
-    <string name="who_reminded_intro">Toque numa pessoa para alterar quem é lembrado das suas tomas.</string>
     <string name="who_reminded_empty">Ainda não há pessoas.</string>
     <string name="more_about_status">Versão %1$s</string>
     <string name="more_export_patient">Exportar uma pessoa</string>
@@ -271,7 +269,6 @@
     <string name="language_english">English</string>
 
     <!-- M2: ecrã do círculo familiar. -->
-    <string name="family_circle_title">Círculo familiar</string>
     <string name="family_circle_members_title">Membros</string>
     <string name="family_circle_member_you">%1$s (você)</string>
     <string name="family_circle_member_unnamed">Membro</string>
@@ -293,10 +290,9 @@
     <string name="family_circle_invite_share">Partilhar</string>
     <string name="family_circle_invite_share_chooser">Partilhar código de convite</string>
     <string name="family_circle_invite_share_message">Entra no meu círculo familiar na aplicação Family Care.\n\n1. Vou enviar-lhe a aplicação Family Care à parte.\n2. Inicie sessão com a conta Google %1$s.\n3. Depois de iniciar sessão, o primeiro ecrã da aplicação oferece «Entrar com um código de convite».\n4. Cole este código: %2$s</string>
-    <string name="family_circle_pending_title">Convites pendentes</string>
-    <string name="family_circle_pending_empty">Não há convites pendentes.</string>
+    <string name="family_circle_pending_title">À espera de entrar</string>
+    <string name="family_circle_pending_empty">Ninguém de momento.</string>
     <string name="family_circle_pending_expires">Expira a %1$s</string>
-    <string name="family_circle_pending_refresh">Atualizar</string>
     <string name="family_circle_revoke">Cancelar convite</string>
     <string name="family_circle_revoke_title">Cancelar o convite para %1$s?</string>
     <string name="family_circle_revoke_body">O código deixa de funcionar.</string>
@@ -317,14 +313,10 @@
     <!-- M3: cartão "Tomas de hoje" do ecrã Hoje. -->
     <string name="meds_doses_today_title">Tomas de hoje</string>
     <string name="meds_doses_today_empty">Hoje não há tomas.</string>
-    <plurals name="meds_doses_count">
-        <item quantity="one">%1$d toma</item>
-        <item quantity="other">%1$d tomas</item>
-    </plurals>
-    <!-- A fila de comprimidos de uma toma: quantos desenha. -->
+    <!-- A fila de comprimidos de uma toma: um desenho por medicamento, seja qual for a quantidade. -->
     <plurals name="meds_slot_pills">
-        <item quantity="one">%1$d comprimido</item>
-        <item quantity="other">%1$d comprimidos</item>
+        <item quantity="one">%1$d medicamento</item>
+        <item quantity="other">%1$d medicamentos</item>
     </plurals>
     <!-- Fase 2: a contagem decrescente do próximo grupo e a linha de uma toma confirmada. -->
     <string name="meds_countdown_now">agora</string>
@@ -364,22 +356,8 @@
         <item quantity="other">Dar todos %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s às %2$s por confirmar</string>
-    <string name="meds_attention_group_title_yesterday">%1$s às %2$s de ontem por confirmar</string>
     <!-- MissingQuantity: pt-PT has no "many" form; the other plurals in this
          file raise the same warning and are read the same way. -->
-    <plurals name="meds_attention_medicines" tools:ignore="MissingQuantity">
-        <item quantity="one">%1$d medicamento</item>
-        <item quantity="other">%1$d medicamentos</item>
-    </plurals>
-    <string name="meds_attention_low_stock_title">%1$s está a acabar</string>
-    <plurals name="meds_attention_low_stock">
-        <item quantity="one">%1$s, resta %2$d dia</item>
-        <item quantity="other">%1$s, restam %2$d dias</item>
-    </plurals>
-    <plurals name="meds_attention_low_stock_prescription">
-        <item quantity="one">%1$s, resta %2$d dia · precisa de receita</item>
-        <item quantity="other">%1$s, restam %2$d dias · precisa de receita</item>
-    </plurals>
     <string name="meds_give_anyway">Dar mesmo assim</string>
     <string name="meds_already_given_title">Já foi dada</string>
     <string name="meds_already_given_body">Já foi dada por %1$s às %2$s. Deu outra?</string>
@@ -457,7 +435,6 @@
     <string name="meds_form_other">Outra</string>
     <string name="meds_stock_unit_label">Unidade de stock</string>
     <string name="meds_stock_unit_helper">Como o stock é contado, por exemplo comprimido ou ml.</string>
-    <string name="meds_stock_count_label">Quantidade atual (%1$s)</string>
     <string name="meds_stock_threshold_label">Avise-me quando restarem estes dias ou menos</string>
     <string name="meds_stock_recount_label">Recontagem (opcional)</string>
     <string name="meds_prescription_label">Exige receita</string>
@@ -486,7 +463,6 @@
     <string name="meds_add_time">Adicionar hora</string>
     <string name="meds_remove_time">Remover esta hora</string>
     <string name="meds_start_date_label">Data de início</string>
-    <string name="meds_end_date_label">Data de fim (opcional)</string>
     <string name="meds_reminders_same">Igual à pessoa (%1$s)</string>
     <string name="meds_reminders_same_unknown">Igual à pessoa</string>
     <string name="meds_reminders_override">Diferente para este medicamento</string>
@@ -575,7 +551,7 @@
     <string name="meds_detail_actions">Mais ações</string>
     <string name="meds_detail_change_look">Alterar o aspeto do comprimido</string>
     <string name="meds_detail_change">Alterar dose ou esquema</string>
-    <string name="meds_detail_stop">Suspender</string>
+    <string name="meds_detail_stop">Suspender este medicamento</string>
     <string name="meds_detail_stopped">Suspenso em %1$s</string>
     <string name="meds_detail_strength">Dosagem: %1$s</string>
     <string name="meds_detail_ingredient">Substância ativa: %1$s</string>
@@ -583,7 +559,6 @@
     <string name="meds_detail_stock_unit">Unidade de stock: %1$s</string>
     <string name="meds_detail_instructions">Instruções: %1$s</string>
     <string name="meds_detail_prescription_section">Receita</string>
-    <string name="meds_detail_prescription">Receita válida até %1$s</string>
     <string name="meds_detail_prescription_valid_until">Válida até %1$s</string>
     <string name="meds_detail_prescription_needed">Receita necessária</string>
     <string name="meds_detail_prescription_needed_hint">Peça uma nova ao médico</string>
@@ -644,18 +619,75 @@
     <string name="meds_stock_no_schedule">Sem esquema ativo</string>
     <string name="meds_stock_low_badge">Stock baixo</string>
     <string name="meds_stock_ready_to_buy">Pronto a comprar</string>
-    <string name="meds_stock_refill">Registar reabastecimento</string>
-    <string name="meds_stock_recount">Recontar</string>
-    <string name="meds_stock_count">Recontar stock</string>
-    <string name="meds_stock_discard">Deitar fora</string>
-    <string name="meds_stock_refill_title">Registar reabastecimento</string>
-    <string name="meds_stock_refill_body">Adicione o stock que entrou, por exemplo uma caixa nova.</string>
+    <string name="meds_stock_count">Recontar</string>
+    <string name="meds_stock_discard">Deitar fora uma parte</string>
+    <string name="meds_stock_refill_title">Quanto comprou?</string>
     <string name="meds_stock_recount_title">Recontar</string>
-    <string name="meds_stock_discard_title">Deitar stock fora</string>
+    <string name="meds_stock_discard_title">Deitar fora uma parte</string>
     <string name="meds_stock_discard_body">Retire o stock que já não pode ser usado. Fica no histórico.</string>
+    <string name="meds_stock_recount_body">A app indica %1$s. Quanto há agora?</string>
+    <string name="meds_stock_recount_uncounted">Quanto há agora?</string>
+    <plurals name="duration_minutes">
+        <item quantity="one">%1$d minuto</item>
+        <item quantity="many">%1$d minutos</item>
+        <item quantity="other">%1$d minutos</item>
+    </plurals>
+    <plurals name="duration_hours">
+        <item quantity="one">%1$d hora</item>
+        <item quantity="many">%1$d horas</item>
+        <item quantity="other">%1$d horas</item>
+    </plurals>
+    <string name="reminded_one_first">Primeiro uma pessoa</string>
+    <string name="reminded_everyone">Todos ao mesmo tempo</string>
+    <string name="reminded_everyone_after">Os outros após %1$s</string>
+    <string name="reminded_change_delay">Alterar</string>
+    <string name="reminded_delay_title">Quando são avisados os outros?</string>
+    <string name="reminded_nobody_records">Se ninguém a registar</string>
+    <string name="reminded_missed_after">Em falta após %1$s</string>
+    <string name="reminded_missed_title">Quando é que uma toma fica em falta?</string>
+    <string name="family_circle_role_up_to_date">%1$s · aplicação atualizada</string>
+    <string name="family_circle_pending_error">Não foi possível carregar os convites.</string>
+    <string name="family_circle_pending_retry">Tentar de novo</string>
+    <string name="reminders_problem_notifications">As notificações estão desligadas</string>
+    <string name="reminders_problem_notifications_body">Não verá nenhum lembrete.</string>
+    <string name="reminders_problem_channel">Os lembretes de tomas estão desligados</string>
+    <string name="reminders_problem_channel_body">Não será avisado quando for hora de uma toma.</string>
+    <string name="reminders_problem_exact">Os lembretes não podem tocar à hora exata</string>
+    <string name="reminders_problem_exact_body">Podem chegar atrasados.</string>
+    <string name="reminders_problem_battery">O telemóvel pode adormecer a aplicação</string>
+    <string name="reminders_problem_battery_body">Os lembretes podem chegar tarde ou não chegar.</string>
+    <string name="reminders_problem_alarms">Só %1$d de %2$d lembretes estão marcados</string>
+    <string name="reminders_problem_alarms_body">Algumas tomas podem ficar sem lembrete.</string>
+    <string name="reminders_problem_missed">Os alertas de tomas em falta estão desligados</string>
+    <string name="reminders_problem_missed_body">Ninguém é avisado quando uma toma é esquecida.</string>
+    <string name="reminders_working">A funcionar</string>
+    <string name="reminders_ok_notifications">As notificações estão ligadas</string>
+    <string name="reminders_ok_missed">Os alertas de tomas em falta estão ligados</string>
+    <string name="reminders_ok_exact">Os lembretes podem tocar à hora exata</string>
+    <string name="reminders_ok_battery">O telemóvel deixa a aplicação acordada</string>
+    <plurals name="reminders_ok_alarms" tools:ignore="ImpliedQuantity">
+        <item quantity="one">O único lembrete está marcado</item>
+        <item quantity="many">Os %1$d lembretes estão todos marcados</item>
+        <item quantity="other">Os %1$d lembretes estão todos marcados</item>
+    </plurals>
+    <string name="reminders_none_planned">Nenhuma toma precisa de lembrete agora</string>
+    <string name="reminders_next_today">O próximo: hoje às %1$s</string>
+    <string name="reminders_next_tomorrow">O próximo: amanhã às %1$s</string>
+    <string name="reminders_next_day">O próximo: %1$s às %2$s</string>
+    <string name="reminders_steps_title">Mais passos para este telemóvel</string>
+    <string name="reminders_steps_body">Coisas a definir à mão e definições da aplicação</string>
+    <string name="activity_for_by">%1$s · por %2$s</string>
+    <string name="activity_added">Adicionou %1$s</string>
+    <string name="activity_removed">Removeu %1$s</string>
+    <string name="activity_a_consultation">uma consulta</string>
+    <string name="activity_a_blood_test">umas análises</string>
+    <string name="activity_an_exam">um exame</string>
+    <string name="activity_a_checkup">um check-up</string>
+    <string name="activity_an_appointment">uma marcação</string>
+    <string name="activity_changed_organizer">Alterou a caixa de comprimidos</string>
     <string name="meds_stock_quantity_label">Quantidade</string>
     <string name="meds_stock_reason_label">Porque está a ser deitado fora?</string>
-    <string name="meds_stock_refill_action">Registar reabastecimento</string>
+    <string name="meds_stock_refill_action">Adicionar</string>
     <string name="meds_stock_recount_action">Guardar contagem</string>
     <string name="meds_stock_discard_action">Deitar fora</string>
 
@@ -665,8 +697,6 @@
         <item quantity="one">%1$d medicamento está a acabar</item>
         <item quantity="other">%1$d medicamentos estão a acabar</item>
     </plurals>
-    <string name="meds_attention_out_of_stock">%1$s, sem stock</string>
-    <string name="meds_attention_out_of_stock_prescription">%1$s, sem stock · precisa de receita</string>
     <string name="dose_group_all_given">Todas dadas</string>
     <string name="dose_group_show">Ver quem deu</string>
     <string name="dose_group_hide">Ocultar</string>
@@ -676,11 +706,8 @@
     <string name="shopping_group_needs_prescription">Peça primeiro uma receita</string>
     <string name="shopping_empty_title">Nada para comprar</string>
     <string name="shopping_empty_body">Os medicamentos aparecem aqui quando estão a acabar.</string>
-    <string name="shopping_prescription_missing">Falta a receita</string>
-    <string name="shopping_prescription_expired">Receita expirada a %1$s</string>
     <string name="shopping_bought">Comprado</string>
-    <string name="shopping_buy_title">Quantos %1$s comprou?</string>
-    <string name="shopping_got_prescription">Tenho nova receita</string>
+    <string name="shopping_got_prescription">Tenho receita</string>
     <string name="shopping_prescription_title">Nova receita</string>
     <string name="shopping_prescription_body">Indique até quando é válida a nova receita.</string>
     <string name="shopping_prescription_save">Guardar data</string>
@@ -717,60 +744,23 @@
     <string name="missed_alert_unsure_public_title">Não foi possível verificar uma toma</string>
     <string name="missed_alert_check_again">Verificar de novo</string>
 
-    <string name="reminders_needs_attention_title">Precisa de atenção</string>
-    <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · por confirmar</string>
-    <string name="reminders_health_card_title">Os lembretes precisam de atenção</string>
-    <string name="reminders_health_card_body">Este telemóvel pode não o lembrar a tempo. Verifique: %1$s.</string>
     <string name="reminders_health_card_action">Corrigir lembretes</string>
     <string name="reminders_health_and">" e "</string>
-    <string name="reminders_health_notifications">as notificações</string>
-    <string name="reminders_health_exact_alarms">os alarmes exatos</string>
-    <string name="reminders_health_battery">a isenção da bateria</string>
-    <string name="reminders_health_alarms">os alarmes agendados</string>
 
     <string name="more_reminders">Lembretes</string>
     <string name="more_reminders_body">Confirme que este telemóvel o consegue lembrar a tempo.</string>
     <string name="reminders_title">Tornar os lembretes fiáveis</string>
-    <string name="reminders_intro">Os lembretes de tomas são alarmes neste telemóvel. Alguns fabricantes fecham aplicações em segundo plano; estes passos mantêm os lembretes fiáveis.</string>
-    <string name="reminders_checks_title">Verificações</string>
     <!-- Cada verificação é um estado verdadeiro com ou sem problema (auditoria, ponto 14). -->
-    <string name="reminders_check_notifications_on">Notificações: permitidas</string>
-    <string name="reminders_check_notifications_off">Notificações: não permitidas</string>
-    <string name="reminders_check_channel_on">Canal de lembretes: ativo</string>
-    <string name="reminders_check_channel_off">Canal de lembretes: inativo</string>
-    <string name="reminders_check_exact_alarms_on">Alarmes exatos: permitidos</string>
-    <string name="reminders_check_exact_alarms_off">Alarmes exatos: não permitidos</string>
-    <string name="reminders_check_battery_on">Otimização da bateria: desligada</string>
-    <string name="reminders_check_battery_off">Otimização da bateria: ligada</string>
-    <string name="reminders_check_alarms_on">Lembretes agendados: todos (%1$d)</string>
-    <string name="reminders_check_alarms_off">Lembretes agendados: %1$d de %2$d</string>
-    <string name="reminders_check_missed_on">Alertas de tomas por confirmar: ativos</string>
-    <string name="reminders_check_missed_off">Alertas de tomas por confirmar: inativos</string>
-    <string name="reminders_next_alarm">Próximo lembrete: %1$s</string>
-    <string name="reminders_no_next_alarm">Ainda não há lembretes agendados.</string>
-    <string name="reminders_all_good">Os lembretes parecem fiáveis neste telemóvel.</string>
-    <string name="reminders_open_notification_settings">Abrir definições de notificações</string>
-    <string name="reminders_request_battery">Permitir bateria em segundo plano</string>
     <string name="reminders_open_app_details">Abrir definições da aplicação</string>
-    <string name="reminders_honor_title">Honor / MagicOS</string>
-    <string name="reminders_honor_steps">App launch → Gerir manualmente: ativação automática, arranque secundário e execução em segundo plano ligados. Bateria → não otimizar. Permitir notificações e notificações no ecrã bloqueado.</string>
-    <string name="reminders_samsung_title">Samsung / One UI</string>
-    <string name="reminders_samsung_steps">Bateria → Sem restrições. Adicione o Family Care às aplicações que nunca dormem. Desative Colocar aplicações não utilizadas a dormir. Permitir notificações.</string>
-    <string name="reminders_other_title">Este telemóvel</string>
-    <string name="reminders_other_steps">Permita notificações, desative a otimização da bateria para o Family Care e mantenha a aplicação em segundo plano.</string>
     <string name="reminders_open_startup_settings">Abrir definições de arranque</string>
     <string name="reminders_open_battery_settings">Abrir definições de bateria</string>
-    <string name="reminders_manual_title">Concluído manualmente</string>
-    <string name="reminders_manual_hint">Marque os passos que concluiu. Ficam guardados apenas neste telemóvel.</string>
+    <string name="reminders_manual_hint">A aplicação não consegue verificar estes passos. Faça cada um nas definições do telemóvel e depois marque-o.</string>
     <string name="reminders_manual_launch">Definir o arranque como Gerir manualmente</string>
     <string name="reminders_manual_background">Ativar arranque automático, arranque secundário e execução em segundo plano</string>
-    <string name="reminders_manual_battery">Definir a bateria como Sem restrições / não otimizar</string>
     <string name="reminders_manual_never_sleeping">Adicionar o Family Care às aplicações que nunca dormem</string>
     <string name="reminders_manual_unused_apps">Desativar Colocar aplicações não utilizadas a dormir</string>
     <string name="reminders_manual_lockscreen">Permitir notificações no ecrã bloqueado</string>
-    <string name="reminders_refresh">Verificar novamente</string>
     <string name="reminders_fix">Corrigir</string>
-    <string name="reminders_settings_unavailable">Este telemóvel não tem esse ecrã de definições. A abrir as definições da aplicação.</string>
 
     <!-- O pedido de configuração após o primeiro medicamento (auditoria, ponto 4). -->
     <string name="reminders_permission_title">Ativar os lembretes de tomas</string>
@@ -788,10 +778,9 @@
     <string name="appointments_agenda_new">Nova</string>
     <string name="appointments_tab_title">Consultas</string>
     <string name="appointments_new">Nova consulta</string>
-    <string name="appointments_empty">Ainda não há consultas.</string>
-    <string name="appointments_none_for_patient">Ainda não há consultas deste doente.</string>
-    <string name="appointments_show_past">Mostrar anteriores</string>
-    <string name="appointments_hide_past">Ocultar anteriores</string>
+    <string name="appointments_empty">Não há consultas marcadas.</string>
+    <string name="appointments_past_empty">Não há consultas anteriores.</string>
+    <string name="appointments_upcoming">Próximas</string>
     <string name="appointments_past">Anteriores</string>
     <string name="appointments_today">Hoje</string>
     <string name="appointments_tomorrow">Amanhã</string>
@@ -809,6 +798,9 @@
     <string name="appointments_section_what">O quê</string>
     <string name="appointments_section_who">Quem</string>
     <string name="appointments_section_when">Quando</string>
+    <string name="appointments_choose_day">Escolher dia</string>
+    <string name="appointments_choose_time">Escolher hora</string>
+    <string name="appointments_time_passed">Esta hora já passou. A consulta fica guardada em Anteriores.</string>
     <string name="appointments_section_where">Onde (opcional)</string>
     <string name="appointments_section_before">Antes de ir (opcional)</string>
     <string name="appointments_more_options">Mais opções</string>
@@ -826,12 +818,13 @@
     <string name="appointments_field_duration">Duração em minutos (opcional)</string>
     <string name="appointments_field_place">Local</string>
     <string name="appointments_field_doctor">Médico</string>
-    <string name="appointments_field_preparation">Preparação</string>
+    <string name="appointments_before_going">Antes de ir</string>
     <string name="appointments_field_notes">Notas</string>
     <string name="appointments_field_companion">Acompanhante</string>
     <string name="appointments_companion_anyone">Qualquer pessoa</string>
     <string name="appointments_save">Guardar</string>
     <string name="appointments_edit">Editar</string>
+    <string name="appointments_actions">Mais ações</string>
     <string name="appointments_cancel_appointment">Cancelar consulta</string>
     <string name="appointments_cancel_confirm_title">Cancelar esta consulta?</string>
     <string name="appointments_cancel_confirm_body">Fica no histórico, marcada como cancelada.</string>
@@ -839,17 +832,14 @@
     <string name="appointments_delete_confirm_title">Eliminar esta consulta?</string>
     <string name="appointments_delete_confirm_body">Não pode ser anulado.</string>
     <string name="appointments_schedule_follow_up">Agendar seguimento</string>
-    <string name="appointments_patient_not_available">Este doente não está disponível.</string>
+    <string name="appointments_patient_not_available">Esta pessoa não está disponível.</string>
     <string name="appointments_not_found">Esta consulta não está disponível.</string>
     <string name="appointments_cancelled_detail">Esta consulta foi cancelada.</string>
-    <string name="appointments_detail_patient">Doente: %1$s</string>
     <string name="appointments_detail_duration">Duração: %1$d min</string>
-    <string name="appointments_detail_place">Local: %1$s</string>
-    <string name="appointments_detail_doctor">Médico: %1$s</string>
     <string name="appointments_error_not_allowed">Não tem permissão para isso.</string>
     <string name="appointments_error_invalid">Verifique os campos assinalados.</string>
     <string name="appointments_error_unknown">Algo falhou. Tente novamente.</string>
-    <string name="appointments_error_patient">Escolha um doente.</string>
+    <string name="appointments_error_patient">Escolha uma pessoa.</string>
     <string name="appointments_error_title">O título é demasiado longo.</string>
     <string name="appointments_error_time_zone">Esse fuso horário não é suportado.</string>
     <string name="appointments_error_duration">A duração tem de estar entre 1 e 1440 minutos.</string>
@@ -858,7 +848,7 @@
     <string name="appointments_error_preparation">O texto da preparação é demasiado longo.</string>
     <string name="appointments_error_notes">As notas são demasiado longas.</string>
     <string name="appointments_error_companion">O acompanhante tem de ser dono ou cuidador do círculo.</string>
-    <string name="appointments_error_follow_up">O seguimento tem de ser outra consulta do mesmo doente.</string>
+    <string name="appointments_error_follow_up">O seguimento tem de ser outra consulta da mesma pessoa.</string>
 
     <!-- M6 appointments, chunk 2: reminders, Today card and History. -->
     <string name="appointments_reminder_channel_name">Lembretes de consultas</string>
@@ -915,7 +905,6 @@
     <string name="more_activity">Atividade</string>
     <string name="more_activity_body">Veja quem alterou o quê no círculo.</string>
     <string name="activity_title">Atividade</string>
-    <string name="activity_refresh">Atualizar</string>
     <string name="activity_load_more">Carregar mais</string>
     <string name="activity_empty">Ainda não há atividade.</string>
     <string name="activity_offline">Está sem ligação. A atividade precisa de ligação à internet.</string>
@@ -923,26 +912,25 @@
     <string name="activity_error">Algo falhou. Tente novamente.</string>
     <string name="activity_someone">Alguém</string>
     <string name="activity_added_medication">%1$s adicionou o medicamento %2$s a %3$s</string>
-    <string name="activity_updated_medication">%1$s alterou o medicamento %2$s de %3$s</string>
     <string name="activity_removed_medication">%1$s removeu o medicamento %2$s de %3$s</string>
-    <string name="activity_recorded_dose">%1$s registou uma toma de %2$s para %3$s</string>
+    <string name="activity_recorded_dose">Registou uma toma de %1$s</string>
     <string name="activity_added_appointment">%1$s marcou a consulta %2$s para %3$s</string>
     <string name="activity_updated_appointment">%1$s alterou a consulta %2$s de %3$s</string>
     <string name="activity_removed_appointment">%1$s eliminou a consulta %2$s de %3$s</string>
-    <string name="activity_updated_patient_info">%1$s atualizou a informação de %2$s</string>
-    <string name="activity_added_patient">%1$s adicionou a pessoa %2$s</string>
-    <string name="activity_updated_patient">%1$s atualizou %2$s</string>
-    <string name="activity_removed_patient">%1$s removeu %2$s</string>
-    <string name="activity_changed_circle">%1$s alterou o círculo familiar</string>
-    <string name="activity_changed_invitations">%1$s alterou os convites</string>
-    <string name="activity_updated_profile">%1$s alterou o seu perfil</string>
-    <string name="activity_changed_schedule">%1$s alterou o horário de %2$s de %3$s</string>
-    <string name="activity_updated_stock">%1$s alterou o stock de %2$s de %3$s</string>
-    <string name="activity_signed_in">%1$s iniciou sessão</string>
-    <string name="activity_signed_out">%1$s terminou sessão</string>
-    <string name="activity_erased_patient">%1$s apagou uma pessoa</string>
-    <string name="activity_exported_patient_data">%1$s exportou os dados de %2$s</string>
-    <string name="activity_changed">%1$s alterou %2$s</string>
+    <string name="activity_updated_patient_info">Atualizou a informação de saúde</string>
+    <string name="activity_added_patient">Adicionou esta pessoa</string>
+    <string name="activity_updated_patient">Alterou os dados desta pessoa</string>
+    <string name="activity_removed_patient">Removeu esta pessoa</string>
+    <string name="activity_changed_circle">Alterou os membros do círculo</string>
+    <string name="activity_changed_invitations">Alterou os convites</string>
+    <string name="activity_updated_profile">Alterou o seu perfil</string>
+    <string name="activity_changed_schedule">Alterou o horário de %1$s</string>
+    <string name="activity_updated_stock">Atualizou o stock de %1$s</string>
+    <string name="activity_signed_in">Iniciou sessão</string>
+    <string name="activity_signed_out">Terminou sessão</string>
+    <string name="activity_erased_patient">Apagou uma pessoa</string>
+    <string name="activity_exported_patient_data">Exportou os dados desta pessoa</string>
+    <string name="activity_changed">Alterou %1$s</string>
 
     <!-- D33: descrição do comprimido (docs/ux/design-system.md §5). A ordem dos
          adjetivos é a do português: nome, forma, cor e, por fim, o tamanho. As
@@ -997,16 +985,25 @@
     <string name="meds_missed_subtitle">Últimos %1$d dias. Marque o que foi dado e não ficou registado.</string>
     <string name="meds_missed_empty">Nada em falta nos últimos %1$d dias.</string>
     <string name="meds_missed_yesterday">Ontem</string>
-    <string name="meds_missed_given">Foi dada</string>
-    <string name="meds_missed_not_given">Não foi dada</string>
+    <plurals name="meds_missed_all_given" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Foi dada</item>
+        <item quantity="other">Todas as %1$d dadas</item>
+    </plurals>
+    <plurals name="meds_missed_none_given" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Não foi dada</item>
+        <item quantity="other">Nenhuma dada</item>
+    </plurals>
     <string name="meds_missed_marked_not_given">Marcada como não dada</string>
     <plurals name="meds_attention_missed_title" tools:ignore="MissingQuantity">
         <item quantity="one">%1$d toma em falta</item>
         <item quantity="other">%1$d tomas em falta</item>
     </plurals>
-    <string name="meds_attention_missed_body">Nos últimos %1$d dias · %2$s</string>
+    <string name="meds_attention_missed_short">%1$d em falta</string>
+    <string name="meds_attention_low_short">%1$d a acabar</string>
     <string name="meds_slot_title_day">%1$s · %2$s</string>
-    <string name="meds_give_chip_given_at">Dada às %1$s</string>
+    <string name="meds_give_when_now">Agora, %1$s</string>
+    <string name="meds_give_when_other">Outra hora</string>
+    <string name="meds_give_when_future">Essa hora ainda não chegou.</string>
     <string name="meds_give_time_title">A que horas foi dada?</string>
     <!-- Organizador de comprimidos -->
     <string name="organizer_setup_title">Organizador de comprimidos</string>
@@ -1025,7 +1022,6 @@
     <string name="organizer_compartment_starts">Começa às</string>
     <string name="organizer_compartment_times_error">As horas de início têm de estar em ordem e ser diferentes.</string>
     <string name="organizer_compartment_name_error">O nome pode ter no máximo 40 caracteres.</string>
-    <string name="organizer_week_starts">A semana começa em</string>
     <string name="organizer_weekday_monday">segunda-feira</string>
     <string name="organizer_weekday_tuesday">terça-feira</string>
     <string name="organizer_weekday_wednesday">quarta-feira</string>
@@ -1045,46 +1041,60 @@
     <string name="organizer_default_lunch">Almoço</string>
     <string name="organizer_default_dinner">Jantar</string>
     <string name="organizer_default_bedtime">Deitar</string>
-    <string name="organizer_type_week">semana, %1$d por dia</string>
-    <string name="organizer_type_month">mês, %1$d por dia</string>
     <string name="organizer_type_one_day">um dia, %1$d por dia</string>
     <string name="organizer_type_days">%1$d dias, %2$d por dia</string>
     <string name="organizer_fill_empty_title">Ainda não há organizador</string>
     <string name="organizer_change">Alterar organizador</string>
-    <string name="organizer_range_prev">Período anterior</string>
-    <string name="organizer_range_next">Período seguinte</string>
-    <string name="organizer_date_range">%1$s a %2$s</string>
     <string name="organizer_short_legend">Sem stock suficiente. Toque num compartimento para ver o que lá vai.</string>
     <string name="organizer_legend_tap">Toque num compartimento para ver o que lá vai.</string>
-    <string name="organizer_short_title">%1$s: %2$d em falta</string>
-    <string name="organizer_short_body">Precisa de %1$s, só %2$s em stock. %3$s ficam sem ele até comprar mais.</string>
-    <string name="organizer_short_dates_compartments">%1$s %2$s</string>
-    <string name="organizer_checklist_title">Tirar das caixas</string>
-    <string name="organizer_checklist_done">%1$d de %2$d feitos</string>
-    <string name="organizer_row_short">%1$d em falta: %2$s</string>
-    <string name="organizer_meta_every_day">todos os dias</string>
-    <string name="organizer_meta_weekday_only">só %1$s</string>
     <string name="organizer_meta_cut">corte %1$d, guarde a metade</string>
-    <string name="organizer_meta_split">%1$s ao %2$s · %3$s</string>
-    <string name="organizer_meta_regular">%1$s · %2$s</string>
-    <string name="organizer_and"> e </string>
-    <string name="organizer_days_range">%1$s a %2$s</string>
-    <string name="organizer_one_at_a_time">Um de cada vez</string>
+    <string name="organizer_and">" e "</string>
+    <plurals name="organizer_short_title" tools:ignore="MissingQuantity">
+        <item quantity="one">Não chega para %1$d dia</item>
+        <item quantity="other">Não chega para %1$d dias</item>
+    </plurals>
+    <string name="organizer_short">%1$s em falta</string>
+    <string name="organizer_short_line">%1$s: %2$s</string>
+    <string name="organizer_sheet_short">Sem stock suficiente</string>
+    <string name="organizer_starts_tomorrow">O primeiro dia da caixa é amanhã.</string>
+    <string name="organizer_some_days_title">Só em alguns dias</string>
+    <string name="organizer_days_weekly">uma vez por semana (%1$s)</string>
+    <string name="organizer_days_on">só %1$s</string>
+    <string name="organizer_days_some">%1$d de %2$d dias</string>
+    <string name="organizer_meta_each">%1$s de cada vez</string>
+    <string name="organizer_step_put_marked">Coloque %1$s em cada compartimento «%2$s» assinalado.</string>
+    <string name="organizer_fill_one_at_a_time">Encher um de cada vez</string>
     <string name="organizer_step_count">Medicamento %1$d de %2$d</string>
     <plurals name="organizer_step_cut">
         <item quantity="one">Corte %1$d comprimido ao meio.</item>
         <item quantity="other">Corte %1$d comprimidos ao meio.</item>
     </plurals>
-    <string name="organizer_step_put">Coloque %1$s em cada compartimento «%2$s» (%3$s).</string>
-    <string name="organizer_step_keep_half">Guarde a metade que sobra para a próxima semana.</string>
-    <string name="organizer_step_done_next">Feito, próximo medicamento</string>
-    <string name="organizer_filled">Organizador preenchido</string>
-    <string name="organizer_filled_caption">Guarda quem o preencheu e quando. O stock continua a baixar à medida que cada toma é dada.</string>
-    <plurals name="organizer_tablets">
-        <item quantity="one">%1$s comprimido</item>
-        <item quantity="other">%1$s comprimidos</item>
-    </plurals>
-    <string name="organizer_sheet_header">%1$s · %2$s</string>
+    <string name="organizer_step_put">Coloque %1$s em cada compartimento «%2$s».</string>
+    <string name="organizer_step_keep_half">Guarde a metade que sobra para a próxima vez.</string>
+    <string name="organizer_step_next">Medicamento seguinte</string>
+    <string name="organizer_step_last">Conferir a caixa</string>
+    <string name="organizer_step_position">%1$d de %2$d</string>
+    <string name="organizer_step_take_out">Retirar %1$s</string>
+    <string name="organizer_meta_cut_only">corte %1$d</string>
+    <string name="organizer_meta_cut_use_spare">corte %1$d e use a metade que sobrou</string>
+    <string name="organizer_meta_use_spare">use a metade que sobrou</string>
+    <string name="organizer_groups_edit">Editar grupos</string>
+    <string name="organizer_groups_title">Grupos para encher</string>
+    <string name="organizer_groups_intro">Dê aos grupos os nomes que quiser. Arraste os grupos e os medicamentos para a ordem em que os coloca. Todos os que cuidam de %1$s veem os mesmos grupos.</string>
+    <string name="organizer_group_add">Adicionar grupo</string>
+    <string name="organizer_group_edit">Editar grupo</string>
+    <string name="organizer_group_name_helper">Qualquer nome, até 40 caracteres.</string>
+    <string name="organizer_group_goes_in">Vai para</string>
+    <string name="organizer_group_goes_by_time">Vai pela hora</string>
+    <string name="organizer_group_space_label">Os comprimidos vão para</string>
+    <string name="organizer_group_space_by_time">Pela hora</string>
+    <string name="organizer_group_space_by_time_note">Cada comprimido vai para o compartimento da hora do lembrete</string>
+    <string name="organizer_group_delete">Apagar grupo</string>
+    <string name="organizer_group_delete_note">Ao apagar um grupo, os medicamentos passam para o grupo ao lado.</string>
+    <string name="organizer_group_done">Concluído</string>
+    <string name="organizer_move">Mover %1$s</string>
+    <string name="organizer_move_up">Mover para cima</string>
+    <string name="organizer_move_down">Mover para baixo</string>
     <string name="organizer_sheet_meta_instructions">%1$s · %2$s, %3$s</string>
     <string name="organizer_sheet_meta_time">%1$s · %2$s</string>
     <!-- Medicines tab: by time of day (pill organizer) -->
@@ -1095,7 +1105,6 @@
         <item quantity="other">%1$d medicamentos</item>
     </plurals>
     <string name="meds_by_time_no_schedule">Sem horário</string>
-    <string name="meds_by_time_also_at">também ao %1$s</string>
     <string name="meds_by_time_not_in_organizer">não está no organizador</string>
     <plurals name="meds_by_time_days_chip" tools:ignore="MissingQuantity">
         <item quantity="one">%1$d dia</item>
@@ -1104,11 +1113,8 @@
     <string name="meds_by_time_weekly_chip">semanal</string>
     <string name="meds_by_time_every_n_days">a cada %1$d dias</string>
     <string name="meds_by_time_card_title">Organizador de comprimidos</string>
-    <string name="meds_by_time_card_filled_until">Preenchido até %1$s</string>
-    <string name="meds_by_time_card_not_filled">Ainda não preenchido</string>
     <string name="meds_by_time_card_set_up_hint">Configure-o para o encher em poucos toques</string>
-    <string name="meds_by_time_card_fill_week">Preencher semana</string>
-    <string name="meds_by_time_card_fill">Preencher</string>
+    <string name="meds_by_time_card_fill">Encher</string>
     <string name="meds_by_time_card_set_up">Configurar</string>
     <string name="meds_by_time_default_every_day">Diário</string>
     <string name="meds_by_time_default_morning">Manhã</string>
@@ -1194,4 +1200,210 @@
     <string name="sign_in_error_rate_limited">Demasiadas tentativas. Aguarde um pouco e tente novamente.</string>
     <string name="sign_in_error_signup_disabled">Este servidor não aceita novas contas.</string>
     <string name="sign_in_error_provider_disabled">Este servidor não tem o início de sessão por email ativado.</string>
+
+    <!-- Início, reabastecer e tomas limpas (D40) -->
+    <plurals name="meds_attention_doses_since" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma desde as %2$s</item>
+        <item quantity="other">%1$d tomas desde as %2$s</item>
+    </plurals>
+    <plurals name="meds_attention_doses_since_yesterday" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma desde ontem às %2$s</item>
+        <item quantity="other">%1$d tomas desde ontem às %2$s</item>
+    </plurals>
+    <string name="meds_open_doses_title">Tomas por confirmar</string>
+    <string name="meds_open_doses_empty">Está tudo confirmado.</string>
+    <string name="meds_refill_now">%1$s agora</string>
+    <string name="meds_refill_after">%1$s depois</string>
+    <string name="meds_refill_not_counted">Ainda sem contagem</string>
+    <string name="meds_refill_add">Adicionar %1$s %2$s</string>
+    <string name="meds_key_plus">Mais</string>
+    <string name="meds_key_minus">Menos</string>
+    <string name="meds_key_times">Vezes</string>
+    <string name="meds_key_divide">A dividir por</string>
+    <string name="meds_key_decimal">Vírgula decimal</string>
+    <string name="meds_key_delete">Apagar</string>
+    <string name="meds_daily_total">%1$s por dia</string>
+    <string name="meds_daily_total_detail">%1$s, %2$d vezes por dia</string>
+    <string name="meds_each_time_at">às %1$s</string>
+    <string name="meds_missed_clear_all">Limpar todas (%1$d)</string>
+    <plurals name="meds_missed_clear_title" tools:ignore="MissingQuantity">
+        <item quantity="one">Limpar %1$d toma em falta?</item>
+        <item quantity="other">Limpar %1$d tomas em falta?</item>
+    </plurals>
+    <string name="meds_missed_clear_everyone">Saem desta lista para toda a gente.</string>
+    <string name="meds_missed_clear_stock">O stock não muda.</string>
+    <string name="meds_missed_clear_history">O histórico vai dizer “sem registo”, não “dada” nem “não tomada”.</string>
+    <string name="meds_skip_not_recorded">Sem registo</string>
+    <string name="meds_log_not_recorded">sem registo</string>
+    <string name="pill_shape_patch_square">adesivo quadrado</string>
+    <string name="pill_shape_patch_round">adesivo redondo</string>
+    <!-- "Durante quanto tempo?" (docs/decisions.md D41). -->
+    <string name="meds_length_title">Durante quanto tempo?</string>
+    <string name="meds_length_no_end">Sem fim</string>
+    <string name="meds_length_days">Número de dias</string>
+    <string name="meds_length_until_date">Até uma data</string>
+    <string name="meds_length_not_sure">Ainda não sei</string>
+    <string name="meds_length_no_end_hint">Continua até alguém o suspender.</string>
+    <string name="meds_length_date_hint">Inclui todas as tomas desse dia.</string>
+    <string name="meds_length_review_label">Lembrar-me em</string>
+    <string name="meds_length_review_hint">Vamos perguntar se é para continuar ou suspender. As tomas continuam até alguém escolher.</string>
+    <!-- The number is in the field beside this unit. -->
+    <plurals name="meds_length_day_unit" tools:ignore="MissingQuantity,ImpliedQuantity">
+        <item quantity="one">dia</item>
+        <item quantity="other">dias</item>
+    </plurals>
+    <string name="meds_length_fewer_days">Menos dias</string>
+    <string name="meds_length_more_days">Mais dias</string>
+    <string name="meds_length_fewer_doses">Menos tomas</string>
+    <string name="meds_length_more_doses">Mais tomas</string>
+    <plurals name="meds_length_total" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma no total</item>
+        <item quantity="other">%1$d tomas no total</item>
+    </plurals>
+    <string name="meds_length_change">Alterar</string>
+    <string name="meds_length_done">Concluir</string>
+    <string name="meds_length_first">Primeira: %1$s</string>
+    <string name="meds_length_last">Última: %1$s</string>
+    <string name="meds_length_today_at">hoje, %1$s</string>
+    <string name="meds_length_date_at">%1$s, %2$s</string>
+    <string name="meds_error_length">Escolha uma duração que deixe pelo menos uma toma.</string>
+    <string name="meds_length_stock_enough">Chega até ao fim</string>
+    <string name="meds_length_stock_spare">Chega até ao fim e sobram %1$s</string>
+    <string name="meds_length_stock_short">Faltam %1$s para chegar ao fim</string>
+    <string name="meds_length_stock_left_over">Sobra deste tratamento</string>
+    <string name="meds_course_title">Tratamento</string>
+    <plurals name="meds_course_doses_left" tools:ignore="MissingQuantity">
+        <item quantity="one">Falta %1$d toma</item>
+        <item quantity="other">Faltam %1$d tomas</item>
+    </plurals>
+    <string name="meds_course_last_dose">Última toma: %1$s</string>
+    <string name="meds_course_finished">Terminado</string>
+    <string name="meds_course_last_dose_was">A última toma foi %1$s</string>
+    <string name="meds_course_add_days">Acrescentar dias</string>
+    <plurals name="meds_course_more_doses" tools:ignore="MissingQuantity">
+        <item quantity="one">Mais %1$d toma. Nova última toma: %2$s</item>
+        <item quantity="other">Mais %1$d tomas. Nova última toma: %2$s</item>
+    </plurals>
+    <plurals name="meds_course_add_action" tools:ignore="MissingQuantity">
+        <item quantity="one">Acrescentar %1$d dia</item>
+        <item quantity="other">Acrescentar %1$d dias</item>
+    </plurals>
+    <string name="meds_course_add_none">Não há tomas nesses dias.</string>
+    <string name="meds_review_title">Está na altura de rever este medicamento</string>
+    <string name="meds_review_body">%1$s deve continuar a tomá-lo? As tomas continuam até alguém escolher.</string>
+    <string name="meds_review_keep">Continuar</string>
+    <string name="meds_review_stop">Suspender</string>
+    <string name="meds_review_open">Abrir</string>
+    <string name="meds_review_later">Lembrar amanhã</string>
+    <string name="meds_review_on">Rever em %1$s</string>
+    <!-- App versions (D42) -->
+    <string name="meds_attention_update_title">Atualize a Family Care neste telemóvel</string>
+    <!-- %1$s: "Medicine E (Rosa)", or several joined with commas and "e" -->
+    <string name="meds_attention_update_body">Até lá, não avisa das tomas de %1$s.</string>
+    <string name="meds_attention_phone_title">O telemóvel de %1$s precisa de uma atualização</string>
+    <string name="meds_attention_phone_body">Não avisa %1$s das tomas de %2$s.</string>
+    <string name="meds_medicine_of">%1$s (%2$s)</string>
+    <string name="meds_unreadable_title">Horários desconhecidos neste telemóvel</string>
+    <string name="meds_unreadable_supporting">%1$s · este medicamento precisa de uma versão mais recente da app</string>
+    <string name="meds_unreadable_body">Este medicamento precisa de uma versão mais recente da app</string>
+    <string name="export_schedule_unreadable">horário desconhecido, esta app precisa de uma atualização</string>
+    <string name="family_circle_version_old">Versão %1$s · precisa de uma atualização</string>
+    <string name="family_circle_version_unknown">Versão desconhecida</string>
+    <string name="family_circle_version_ask">Peça a %1$s para atualizar e abrir a Family Care.</string>
+    <string name="family_circle_last_opened">Aberta pela última vez: %1$s</string>
+    <string name="meds_attention_review_title">Rever %1$s</string>
+    <string name="meds_attention_review_body">%1$s · continuar ou suspender?</string>
+    <string name="meds_review_notification_title">Está na altura de rever %1$s</string>
+    <string name="meds_review_notification_text">%1$s continua com tomas marcadas. Continuar ou suspender?</string>
+    <string name="meds_review_notification_public_title">Há um medicamento para rever</string>
+    <string name="meds_review_channel_name">Revisão de medicamentos</string>
+    <string name="meds_review_channel_description">Pergunta se um medicamento continua, no dia que escolheu. Não mostra dados de saúde no ecrã bloqueado.</string>
+    <!-- Sessões regulares, como a diálise (D43) -->
+    <string name="sessions_add_title">O que quer adicionar?</string>
+    <string name="sessions_add_appointment">Consulta</string>
+    <string name="sessions_add_appointment_hint">Consulta, análises, exame</string>
+    <string name="sessions_add_regular_hint">Nos mesmos dias todas as semanas, como a diálise</string>
+    <string name="sessions_add_extra_hint">%1$s, mais uma para %2$s</string>
+    <string name="sessions_agenda_limit">As sessões regulares aparecem nos próximos 14 dias</string>
+    <string name="sessions_form_title">Sessões regulares</string>
+    <string name="sessions_form_change_title">Alterar sessões regulares</string>
+    <string name="sessions_missing">Estas sessões não estão disponíveis.</string>
+    <string name="sessions_name">Nome</string>
+    <string name="sessions_name_example">Diálise</string>
+    <string name="sessions_name_too_long">O nome é demasiado longo.</string>
+    <string name="sessions_which_days">Em que dias?</string>
+    <string name="sessions_what_time">A que horas?</string>
+    <string name="sessions_starts_at">Começa às</string>
+    <string name="sessions_times_differ">Horas diferentes em alguns dias</string>
+    <string name="sessions_times_same">Mesma hora todos os dias</string>
+    <string name="sessions_how_long">Quanto tempo costuma demorar?</string>
+    <string name="sessions_shorter">Menos tempo</string>
+    <string name="sessions_longer">Mais tempo</string>
+    <string name="sessions_length_hours">%1$d h</string>
+    <string name="sessions_length_minutes">%1$d min</string>
+    <string name="sessions_length_both">%1$d h %2$d min</string>
+    <string name="sessions_from">A partir de</string>
+    <string name="sessions_place">Local (opcional)</string>
+    <string name="sessions_choose_day">Escolha pelo menos um dia</string>
+    <string name="sessions_every">Todas as semanas: %1$s</string>
+    <string name="sessions_own_times">Cada dia à sua hora</string>
+    <string name="sessions_first">Primeira sessão: %1$s</string>
+    <string name="sessions_change_note">As sessões anteriores à data de início ficam como estavam.</string>
+    <string name="sessions_save">Guardar sessões</string>
+    <string name="sessions_save_change">Guardar alterações</string>
+    <string name="sessions_hours">%1$s até cerca das %2$s</string>
+    <string name="sessions_not_happening">Não se realiza</string>
+    <string name="sessions_extra">Sessão extra</string>
+    <string name="sessions_moved_from_day">Mudou de %1$s, %2$s</string>
+    <string name="sessions_moved_from_time">Mudou das %1$s</string>
+    <string name="sessions_move">Mudar esta sessão</string>
+    <string name="sessions_move_hint">Escolha outro dia ou hora. Só esta muda.</string>
+    <string name="sessions_cancel">Não se realiza</string>
+    <string name="sessions_cancel_hint">Fica na Agenda, riscada. Pode anular.</string>
+    <string name="sessions_cancel_extra_hint">Sai da Agenda. Pode anular.</string>
+    <string name="sessions_restore">Afinal realiza-se</string>
+    <string name="sessions_restore_hint">Volta ao dia e à hora indicados acima.</string>
+    <string name="sessions_change">Alterar os dias ou a hora habituais</string>
+    <string name="sessions_change_hint">A partir de uma data à sua escolha. As sessões passadas ficam como estavam.</string>
+    <string name="sessions_extra_title">Sessão extra</string>
+    <string name="sessions_extra_add">Adicionar sessão</string>
+    <string name="sessions_extra_note">As sessões regulares ficam como estão.</string>
+    <string name="sessions_now">Agora: %1$s</string>
+    <string name="sessions_to_which_day">Para que dia?</string>
+    <string name="sessions_extra_day">Em que dia?</string>
+    <string name="sessions_same_day">Mesmo dia</string>
+    <string name="sessions_has_session">Já tem sessão</string>
+    <string name="sessions_other">Outro…</string>
+    <string name="sessions_calendar">Calendário</string>
+    <string name="sessions_calendar_key">Com cor: outras sessões. Com contorno: a que está a mudar.</string>
+    <string name="sessions_calendar_key_extra">Com cor: dias que já têm sessão.</string>
+    <string name="sessions_month_before">Mês anterior</string>
+    <string name="sessions_month_after">Mês seguinte</string>
+    <string name="sessions_two_that_day">Vai haver duas sessões nesse dia.</string>
+    <string name="sessions_only_this">Só esta sessão muda. As próximas ficam nos dias habituais.</string>
+    <string name="sessions_move_it">Mudar</string>
+    <string name="sessions_done_moved">Sessão mudada</string>
+    <string name="sessions_done_cancelled">Marcada como não realizada</string>
+    <string name="sessions_done_restored">A sessão voltou</string>
+    <string name="sessions_done_extra">Sessão extra adicionada</string>
+    <string name="sessions_undo">Anular</string>
+    <string name="sessions_stop">Terminar todas estas sessões</string>
+    <string name="sessions_stop_hint">A partir de uma data à sua escolha. As sessões passadas ficam.</string>
+    <string name="sessions_stop_planned">Terminam a partir de %1$s. Pode escolher outra data.</string>
+    <string name="sessions_stop_title">Terminar estas sessões?</string>
+    <string name="sessions_stop_from">Sem sessões a partir de</string>
+    <string name="sessions_stop_last">Última sessão: %1$s</string>
+    <string name="sessions_stop_none_left">Não fica nenhuma sessão</string>
+    <string name="sessions_stop_note">As sessões passadas ficam como estavam.</string>
+    <string name="sessions_stop_some_remain">Foi mudada ou é extra, por isso mantém-se. Se também não se realizar, marque-a na Agenda.</string>
+    <string name="sessions_stop_confirm">Terminar sessões</string>
+    <string name="sessions_stop_keep">Manter</string>
+    <string name="sessions_done_stopped">Sem sessões a partir de %1$s</string>
+    <string name="activity_added_sessions">Adicionou sessões regulares de %1$s</string>
+    <string name="activity_changed_sessions">Alterou as sessões regulares de %1$s</string>
+    <string name="activity_removed_sessions">Removeu as sessões regulares de %1$s</string>
+    <string name="activity_changed_session">Alterou uma sessão de %1$s</string>
+    <string name="export_sessions">Sessões regulares</string>
+    <string name="export_session_changes">Sessões alteradas (últimos 12 meses e próximas)</string>
+    <string name="export_sessions_stopped">sem sessões</string>
 </resources>

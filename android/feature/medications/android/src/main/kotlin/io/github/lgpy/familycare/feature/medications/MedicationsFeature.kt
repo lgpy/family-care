@@ -36,6 +36,9 @@ object MedicationsRoutes {
     /** The doses of the last days nobody confirmed, to catch up on. */
     const val MISSED_DOSES: String = "doses/missed"
 
+    /** One patient's doses to confirm, behind their line on the attention card. */
+    const val OPEN_DOSES: String = "patients/{patientId}/doses"
+
     /** Navigation argument holding the patient a medication belongs to. */
     const val PATIENT_ID_ARG: String = "patientId"
 
@@ -62,6 +65,9 @@ object MedicationsRoutes {
     /** The pill organizer fill screen of a patient. */
     const val ORGANIZER_FILL: String = "patients/{$PATIENT_ID_ARG}/organizer/fill"
 
+    /** The filling groups editor of a patient (D38). */
+    const val ORGANIZER_GROUPS: String = "patients/{$PATIENT_ID_ARG}/organizer/groups"
+
     /** The route of a patient's medication list. */
     fun patientMedications(patientId: String): String = "patients/$patientId/medications"
 
@@ -80,6 +86,9 @@ object MedicationsRoutes {
     fun changeRegimen(patientId: String, medicationId: String): String =
         "patients/$patientId/medications/$medicationId/schedule"
 
+    /** The route of the doses to confirm of [patientId]. */
+    fun openDoses(patientId: String): String = "patients/$patientId/doses"
+
     /** The route of one dose slot of [patientId] at [scheduledLocal]. */
     fun doseSlot(patientId: String, scheduledLocal: java.time.LocalDateTime): String =
         "patients/$patientId/doses/${encodeScheduledLocal(scheduledLocal)}"
@@ -89,6 +98,9 @@ object MedicationsRoutes {
 
     /** The route of the pill organizer fill screen of [patientId]. */
     fun organizerFill(patientId: String): String = "patients/$patientId/organizer/fill"
+
+    /** The route of the filling groups editor of [patientId]. */
+    fun organizerGroups(patientId: String): String = "patients/$patientId/organizer/groups"
 
     /** `yyyy-MM-dd_HHmm`, the form [DOSE_SLOT] carries. */
     fun encodeScheduledLocal(scheduledLocal: java.time.LocalDateTime): String =

@@ -59,10 +59,10 @@ class PatientInfoViewModelTest {
 
             assertTrue(state.loaded)
             assertNull(state.info)
+            assertFalse("Nobody answered", state.noKnownAllergies)
             assertFalse(state.isHeaderVisible)
             assertFalse(state.showsAllergies)
             assertFalse(state.showsConditions)
-            assertTrue(state.isEmpty)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -77,7 +77,6 @@ class PatientInfoViewModelTest {
             assertTrue(state.isHeaderVisible)
             assertTrue(state.showsAllergies)
             assertFalse("No conditions line without conditions", state.showsConditions)
-            assertFalse(state.isEmpty)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -97,27 +96,41 @@ class PatientInfoViewModelTest {
     }
 
     @Test
-    fun `an empty record hides the header and keeps the tab empty`() = runTest {
+    fun `an empty record hides the header and has no tab details`() = runTest {
         info.setInfo(info = patientInfo())
 
         viewModel().uiState.test {
             val state = awaitItem()
 
             assertFalse(state.isHeaderVisible)
-            assertTrue(state.isEmpty)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `a record with only a phone number is not empty`() = runTest {
+    fun `a record with only a phone number has tab details`() = runTest {
         info.setInfo(info = patientInfo(healthCentrePhone = "210000000"))
 
         viewModel().uiState.test {
             val state = awaitItem()
 
             assertFalse("The banner is about allergies and conditions only", state.isHeaderVisible)
-            assertFalse(state.isEmpty)
+            assertTrue(state.hasDetails)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `none known is told apart from not recorded, and a recorded allergy wins`() = runTest {
+        info.setInfo(info = patientInfo(noKnownAllergies = true))
+
+        viewModel().uiState.test {
+            val state = awaitItem()
+            assertTrue(state.noKnownAllergies)
+            assertFalse("The answer is on the Info tab only", state.isHeaderVisible)
+
+            info.setInfo(info = patientInfo(allergies = listOf("Latex"), noKnownAllergies = true))
+            assertFalse(awaitItem().noKnownAllergies)
             cancelAndIgnoreRemainingEvents()
         }
     }

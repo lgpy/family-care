@@ -63,6 +63,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
+        <!-- D41: asks whether to keep going with a medicine on its review date. -->
+        <receiver
+            android:name=".feature.medications.reminders.ReviewReminderReceiver"
+            android:exported="false" />
+
         <!-- Reschedule triggers: boot, clock/zone changes, app update and the
              daily safety alarm. LOCKED_BOOT_COMPLETED is deliberately absent:
              the encrypted database and Keystore key need the first unlock. -->

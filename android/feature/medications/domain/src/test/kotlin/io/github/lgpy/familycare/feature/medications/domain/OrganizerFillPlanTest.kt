@@ -20,18 +20,14 @@ import java.time.LocalTime
 class OrganizerFillPlanTest {
 
     private val from = LocalDate.of(2026, 12, 21) // Monday
-    private val through = LocalDate.of(2026, 12, 27) // Sunday
-    private val now = Instant.parse("2026-12-20T12:00:00Z") // Sunday noon, Lisbon winter
 
     private fun organizer(
         days: Int = 7,
         starts: List<String> = listOf("05:00", "11:00", "16:00", "21:00"),
-        weekStart: DayOfWeek = DayOfWeek.MONDAY,
     ): PillOrganizer = PillOrganizer(
         patientId = Fixtures.patientId,
         days = days,
         compartments = starts.map { OrganizerCompartment(LocalTime.parse(it), null) },
-        weekStart = weekStart,
     )
 
     private fun source(
@@ -76,13 +72,11 @@ class OrganizerFillPlanTest {
         sources: List<OrganizerSource>,
         stock: Map<MedicationId, BigDecimal> = emptyMap(),
         organizer: PillOrganizer = organizer(),
-        at: Instant = now,
         start: LocalDate = from,
     ): OrganizerFillPlan = OrganizerPlanning.fillPlan(
         organizer = organizer,
         sources = sources,
-        from = start,
-        now = at,
+        firstDay = start,
         stock = stock,
     )
 
@@ -95,8 +89,6 @@ class OrganizerFillPlanTest {
             listOf(source(medication, regimen(times = listOf(Fixtures.time("07:30", 1))))),
         )
 
-        assertEquals(from, result.from)
-        assertEquals(through, result.through)
         assertEquals(1, result.medications.size)
         val plan = result.medications.single()
         assertEquals(medication, plan.medication)
@@ -105,24 +97,23 @@ class OrganizerFillPlanTest {
         assertEquals(BigDecimal("7"), plan.neededQuantity)
         assertEquals(0, plan.tabletsToSplit)
         assertEquals(listOf(0), plan.compartments)
-        assertEquals((21..27).map { LocalDate.of(2026, 12, it) }, plan.dates)
+        assertEquals((0..6).toList(), plan.days)
         assertFalse(plan.hasShortage)
         assertFalse(result.hasShortage)
         assertTrue(result.keptOut.isEmpty())
 
-        (21..27).forEach { day ->
-            val date = LocalDate.of(2026, 12, day)
-            val cell = result.cell(date, 0)
-            assertNotNull(cell, "missing cell for $date")
-            assertFalse(cell!!.short)
+        (0..6).forEach { day ->
+            val cell = result.cell(day, 0)
+            assertNotNull(cell, "missing cell for $day")
+            assertTrue(cell!!.short.isEmpty())
             val entry = cell.entries.single()
             assertEquals(medication.id, entry.medication.id)
             assertEquals(BigDecimal("1"), entry.quantity)
-            assertEquals(LocalTime.of(7, 30), plan.doses.first { it.date == date }.scheduledTime)
+            assertEquals(LocalTime.of(7, 30), plan.doses.first { it.day == day }.scheduledTime)
         }
-        assertNull(result.cell(from, 1))
-        assertNull(result.cell(from, 2))
-        assertNull(result.cell(from, 3))
+        assertNull(result.cell(0, 1))
+        assertNull(result.cell(0, 2))
+        assertNull(result.cell(0, 3))
     }
 
     @Test
@@ -140,7 +131,7 @@ class OrganizerFillPlanTest {
         val plan = result.medications.single()
         assertEquals(14, plan.doses.size)
         assertEquals(BigDecimal("17.5"), plan.totalQuantity)
-        val first = result.cell(from, 0)!!
+        val first = result.cell(0, 0)!!
         assertEquals(1, first.entries.size)
         assertEquals(BigDecimal("2.5"), first.entries.single().quantity)
         assertEquals(7, result.cells.size)
@@ -157,7 +148,7 @@ class OrganizerFillPlanTest {
             ),
         )
 
-        val cell = result.cell(from, 0)!!
+        val cell = result.cell(0, 0)!!
         assertEquals(2, cell.entries.size)
         assertEquals(listOf("Metformin", "Ramipril"), cell.entries.map { it.medication.name })
         assertEquals(listOf("Metformin", "Ramipril"), result.medications.map { it.medication.name })
@@ -186,17 +177,13 @@ class OrganizerFillPlanTest {
 
         val plan = result.medications.single()
         assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 21),
-                LocalDate.of(2026, 12, 23),
-                LocalDate.of(2026, 12, 25),
-            ),
-            plan.dates,
+            listOf(0, 2, 4),
+            plan.days,
         )
         assertEquals(BigDecimal("3"), plan.totalQuantity)
         assertEquals(3, result.cells.size)
-        assertNull(result.cell(LocalDate.of(2026, 12, 22), 0))
-        assertNotNull(result.cell(LocalDate.of(2026, 12, 25), 0))
+        assertNull(result.cell(1, 0))
+        assertNotNull(result.cell(4, 0))
     }
 
     @Test
@@ -217,10 +204,10 @@ class OrganizerFillPlanTest {
 
         val plan = result.medications.single()
         assertEquals(listOf(1), plan.compartments)
-        assertEquals(listOf(LocalDate.of(2026, 12, 27)), plan.dates)
+        assertEquals(listOf(6), plan.days)
         assertEquals(BigDecimal("1"), plan.totalQuantity)
         assertEquals(1, result.cells.size)
-        val cell = result.cell(LocalDate.of(2026, 12, 27), 1)!!
+        val cell = result.cell(6, 1)!!
         assertEquals(1, cell.entries.size)
         assertEquals(medication.id, cell.entries.single().medication.id)
     }
@@ -243,13 +230,8 @@ class OrganizerFillPlanTest {
 
         val plan = result.medications.single()
         assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 21),
-                LocalDate.of(2026, 12, 23),
-                LocalDate.of(2026, 12, 25),
-                LocalDate.of(2026, 12, 27),
-            ),
-            plan.dates,
+            listOf(0, 2, 4, 6),
+            plan.days,
         )
         assertEquals(BigDecimal("4"), plan.totalQuantity)
     }
@@ -283,10 +265,10 @@ class OrganizerFillPlanTest {
         assertEquals(BigDecimal("12"), plan.totalQuantity)
         assertEquals(BigDecimal("12"), plan.neededQuantity)
         assertEquals(listOf(0, 1), plan.compartments)
-        assertEquals((21..27).map { LocalDate.of(2026, 12, it) }, plan.dates)
-        assertEquals(BigDecimal("1"), result.cell(LocalDate.of(2026, 12, 22), 0)!!.entries.single().quantity)
-        assertEquals(BigDecimal("2"), result.cell(LocalDate.of(2026, 12, 23), 1)!!.entries.single().quantity)
-        assertNull(result.cell(LocalDate.of(2026, 12, 23), 0))
+        assertEquals((0..6).toList(), plan.days)
+        assertEquals(BigDecimal("1"), result.cell(1, 0)!!.entries.single().quantity)
+        assertEquals(BigDecimal("2"), result.cell(2, 1)!!.entries.single().quantity)
+        assertNull(result.cell(2, 0))
     }
 
     @Test
@@ -304,16 +286,11 @@ class OrganizerFillPlanTest {
 
         val plan = result.medications.single()
         assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 21),
-                LocalDate.of(2026, 12, 22),
-                LocalDate.of(2026, 12, 23),
-                LocalDate.of(2026, 12, 24),
-            ),
-            plan.dates,
+            listOf(0, 1, 2, 3),
+            plan.days,
         )
         assertEquals(BigDecimal("4"), plan.totalQuantity)
-        assertNull(result.cell(LocalDate.of(2026, 12, 25), 0))
+        assertNull(result.cell(4, 0))
     }
 
     @Test
@@ -351,7 +328,7 @@ class OrganizerFillPlanTest {
         assertEquals(4, plan.tabletsToSplit)
         assertEquals(7, plan.filledDoses.size)
         assertTrue(plan.doses.all { it.quantity.compareTo(BigDecimal("0.5")) == 0 })
-        assertEquals(BigDecimal("0.5"), result.cell(from, 0)!!.entries.single().quantity)
+        assertEquals(BigDecimal("0.5"), result.cell(0, 0)!!.entries.single().quantity)
     }
 
     @Test
@@ -374,91 +351,113 @@ class OrganizerFillPlanTest {
         assertEquals(BigDecimal("3"), plan.totalQuantity)
         // Two 1.5 doses: fractional parts 0.5 + 0.5 = 1 -> cut 1 tablet.
         assertEquals(1, plan.tabletsToSplit)
-        assertEquals(BigDecimal("1.5"), result.cell(from, 0)!!.entries.single().quantity)
+        assertEquals(BigDecimal("1.5"), result.cell(0, 0)!!.entries.single().quantity)
     }
 
     // --- Shortage ------------------------------------------------------------
 
     @Test
-    fun `stock already promised to doses before the range makes later slots short`() {
+    fun `the box fills from its first column until the stock runs out`() {
         val medication = med(name = "Atorvastatina")
         val result = plan(
-            sources = listOf(
-                source(
-                    medication,
-                    regimen(times = listOf(Fixtures.time("18:00", 1))),
-                ),
-            ),
-            // Sunday 20 Dec, noon: the 18:00 dose today is still due before the
-            // Monday range and consumes one of the four in stock.
-            at = Instant.parse("2026-12-20T12:00:00Z"),
-            stock = mapOf(medication.id to BigDecimal("4")),
-        )
-
-        val plan = result.medications.single()
-        assertEquals(BigDecimal("3"), plan.totalQuantity)
-        assertEquals(BigDecimal("7"), plan.neededQuantity)
-        assertEquals(4, plan.shortCount)
-        assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 24),
-                LocalDate.of(2026, 12, 25),
-                LocalDate.of(2026, 12, 26),
-                LocalDate.of(2026, 12, 27),
-            ),
-            plan.shortDates,
-        )
-        assertEquals(listOf(2), plan.compartments)
-        assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 21),
-                LocalDate.of(2026, 12, 22),
-                LocalDate.of(2026, 12, 23),
-            ),
-            plan.dates,
-        )
-        assertTrue(plan.hasShortage)
-        assertTrue(result.hasShortage)
-
-        (21..23).forEach { day ->
-            val cell = result.cell(LocalDate.of(2026, 12, day), 2)!!
-            assertFalse(cell.short)
-            assertEquals(BigDecimal("1"), cell.entries.single().quantity)
-        }
-        (24..27).forEach { day ->
-            val cell = result.cell(LocalDate.of(2026, 12, day), 2)
-            assertNotNull(cell)
-            assertTrue(cell!!.short)
-            assertTrue(cell.entries.isEmpty())
-        }
-        assertEquals((24..27).map { OrganizerCellKey(LocalDate.of(2026, 12, it), 2) }.toSet(), result.shortCells)
-        assertEquals(4, result.shortDoses.size)
-    }
-
-    @Test
-    fun `a dose before the range that is already past does not consume stock`() {
-        val medication = med(name = "Atorvastatina")
-        val result = plan(
-            sources = listOf(
-                source(medication, regimen(times = listOf(Fixtures.time("18:00", 1)))),
-            ),
-            // Sunday 20 Dec, 20:00: the 18:00 dose is already past.
-            at = Instant.parse("2026-12-20T20:00:00Z"),
+            sources = listOf(source(medication, regimen(times = listOf(Fixtures.time("18:00", 1))))),
             stock = mapOf(medication.id to BigDecimal("4")),
         )
 
         val plan = result.medications.single()
         assertEquals(BigDecimal("4"), plan.totalQuantity)
         assertEquals(BigDecimal("7"), plan.neededQuantity)
-        assertEquals(3, plan.shortCount)
-        assertEquals(
-            listOf(
-                LocalDate.of(2026, 12, 25),
-                LocalDate.of(2026, 12, 26),
-                LocalDate.of(2026, 12, 27),
-            ),
-            plan.shortDates,
+        assertEquals(BigDecimal("3"), plan.shortQuantity)
+        assertEquals(listOf(4, 5, 6), plan.doses.filter { it.short }.map { it.day })
+        assertTrue(result.hasShortage)
+        (0..3).forEach { day ->
+            val cell = result.cell(day, 2)!!
+            assertTrue(cell.short.isEmpty())
+            assertEquals(BigDecimal("1"), cell.entries.single().quantity)
+        }
+        (4..6).forEach { day ->
+            val cell = result.cell(day, 2)!!
+            assertEquals(listOf(medication), cell.short)
+            assertTrue(cell.entries.isEmpty())
+        }
+    }
+
+    @Test
+    fun `what is short is what is missing, not the doses left out`() {
+        val medication = med()
+        val result = plan(
+            sources = listOf(source(medication, regimen(times = listOf(Fixtures.time("08:00", 2))))),
+            stock = mapOf(medication.id to BigDecimal("3")),
         )
+
+        val plan = result.medications.single()
+        assertEquals(BigDecimal("2"), plan.totalQuantity)
+        assertEquals(BigDecimal("11"), plan.shortQuantity)
+    }
+
+    // --- Columns -------------------------------------------------------------
+
+    @Test
+    fun `filled in the middle of a week, every dose is in its own weekday's column`() {
+        val monday = med(id = "med-monday", name = "Weekly")
+        val ending = med(id = "med-ending", name = "Ending")
+        val result = plan(
+            listOf(
+                source(
+                    monday,
+                    regimen("r1", monday.id, scheduleType = ScheduleType.WEEKDAYS, weekdays = WeekdayMask.MONDAY),
+                ),
+                source(ending, regimen("r2", ending.id, endDate = LocalDate.of(2026, 12, 25))),
+            ),
+            start = LocalDate.of(2026, 12, 24), // Thursday
+        )
+
+        val weekly = result.medications.single { it.medication.id == monday.id }
+        assertEquals(listOf(0), weekly.days)
+        assertEquals(LocalDate.of(2026, 12, 28), weekly.doses.single().date)
+        assertEquals(7, weekly.repeatEveryDays)
+        // A course with two days to go is not missed, and fills no other day.
+        assertEquals(listOf(3, 4), result.medications.single { it.medication.id == ending.id }.days)
+        assertFalse(result.startsTomorrow)
+    }
+
+    @Test
+    fun `stock runs out in the last columns whatever day the box is filled`() {
+        val medication = med()
+        val result = plan(
+            sources = listOf(source(medication, regimen())),
+            stock = mapOf(medication.id to BigDecimal("5")),
+            start = LocalDate.of(2026, 12, 24), // Thursday
+        )
+
+        assertEquals(listOf(5, 6), result.medications.single().doses.filter { it.short }.map { it.day })
+    }
+
+    @Test
+    fun `two weeks keep the weekdays in line`() {
+        val medication = med()
+        val result = plan(
+            sources = listOf(
+                source(medication, regimen(scheduleType = ScheduleType.WEEKDAYS, weekdays = WeekdayMask.MONDAY)),
+            ),
+            organizer = organizer(days = 14),
+            start = LocalDate.of(2026, 12, 24),
+        )
+
+        assertEquals(listOf(0, 7), result.medications.single().days)
+    }
+
+    @Test
+    fun `a box that is not whole weeks says it starts tomorrow only when that matters`() {
+        val medication = med()
+        val weekly = regimen(scheduleType = ScheduleType.WEEKDAYS, weekdays = WeekdayMask.SUNDAY)
+        fun plan(regimen: Regimen) = plan(listOf(source(medication, regimen)), organizer = organizer(days = 4))
+
+        assertFalse(plan(regimen()).startsTomorrow)
+        assertTrue(plan(regimen(endDate = LocalDate.of(2026, 12, 22))).startsTomorrow)
+        // Not in this box at all, which is worth knowing too.
+        assertTrue(plan(weekly).medications.isEmpty())
+        assertTrue(plan(weekly).startsTomorrow)
     }
 
     @Test
@@ -472,8 +471,7 @@ class OrganizerFillPlanTest {
         val plan = result.medications.single()
         assertEquals(BigDecimal("7"), plan.totalQuantity)
         assertFalse(plan.hasShortage)
-        assertTrue(result.shortCells.isEmpty())
-        assertTrue(result.cells.values.none { it.short })
+        assertTrue(result.cells.values.all { it.short.isEmpty() })
     }
 
     @Test
@@ -498,18 +496,16 @@ class OrganizerFillPlanTest {
                 source(shortMed, regimen("r-short", shortMed.id, times = listOf(Fixtures.time("22:00", 1)))),
                 source(plentyMed, regimen("r-plenty", plentyMed.id, times = listOf(Fixtures.time("22:00", 1)))),
             ),
-            // Three in stock, one still due at 22:00 today before the range starts,
-            // so Mon and Tue are filled and Wed onward is short.
-            stock = mapOf(shortMed.id to BigDecimal("3")),
+            stock = mapOf(shortMed.id to BigDecimal("2")),
         )
 
-        val filledCell = result.cell(from, 3)!!
-        assertFalse(filledCell.short)
+        val filledCell = result.cell(0, 3)!!
+        assertTrue(filledCell.short.isEmpty())
         assertEquals(2, filledCell.entries.size)
-        val shortCell = result.cell(LocalDate.of(2026, 12, 23), 3)!!
-        assertTrue(shortCell.short)
+        val shortCell = result.cell(2, 3)!!
+        assertEquals(listOf(shortMed), shortCell.short)
         assertEquals(listOf("Lorazepam"), shortCell.entries.map { it.medication.name })
-        assertEquals(5, result.medications.single { it.medication.id == shortMed.id }.shortCount)
+        assertEquals(BigDecimal("5"), result.medications.single { it.medication.id == shortMed.id }.shortQuantity)
     }
 
     // --- Kept out ------------------------------------------------------------
@@ -557,8 +553,8 @@ class OrganizerFillPlanTest {
         assertEquals(listOf("Capsule", "Tablet"), result.medications.map { it.medication.name })
         assertEquals(listOf("Drops", "Injection"), result.keptOut.map { it.name })
         // Neither kept-out time (18:00 dinner, 22:00 bedtime) appears in a cell.
-        assertNull(result.cell(from, 2))
-        assertNull(result.cell(from, 3))
+        assertNull(result.cell(0, 2))
+        assertNull(result.cell(0, 3))
         assertEquals(14, result.cells.size)
         assertEquals(listOf(0, 1), result.cells.values.map { it.compartmentIndex }.distinct().sorted())
     }

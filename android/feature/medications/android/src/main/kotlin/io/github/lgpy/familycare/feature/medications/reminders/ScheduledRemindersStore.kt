@@ -81,6 +81,26 @@ class ScheduledRemindersStore(context: Context) {
         change(KEY_HANDLED_ALERTS) { it intersect current }
     }
 
+    // --- Review questions (D41), the same three sets. --------------------------
+
+    fun scheduledReviews(): Set<Int> = ids(KEY_REVIEWS)
+
+    /** Questions already asked; a reschedule does not ask them a second time. */
+    fun handledReviews(): Set<Int> = ids(KEY_HANDLED_REVIEWS)
+
+    fun postedReviews(): Set<Int> = ids(KEY_POSTED_REVIEWS)
+
+    fun addHandledReview(id: Int) = change(KEY_HANDLED_REVIEWS) { it + id }
+
+    fun addPostedReview(id: Int) = change(KEY_POSTED_REVIEWS) { it + id }
+
+    fun removePostedReview(id: Int) = change(KEY_POSTED_REVIEWS) { it - id }
+
+    fun replaceScheduledReviews(scheduled: Set<Int>, current: Set<Int>) {
+        change(KEY_REVIEWS) { scheduled }
+        change(KEY_HANDLED_REVIEWS) { it intersect current }
+    }
+
     private fun ids(key: String): Set<Int> = preferences.getStringSet(key, emptySet())
         .orEmpty()
         .mapNotNull { it.toIntOrNull() }
@@ -162,6 +182,9 @@ class ScheduledRemindersStore(context: Context) {
         const val KEY_HANDLED_ALERTS = "handled_alert_ids"
         const val KEY_POSTED_ALERTS = "posted_alert_ids"
         const val KEY_UNSURE_ALERTS = "unsure_alert_ids"
+        const val KEY_REVIEWS = "review_ids"
+        const val KEY_HANDLED_REVIEWS = "handled_review_ids"
+        const val KEY_POSTED_REVIEWS = "posted_review_ids"
         const val KEY_NEXT_ALARM = "next_alarm_epoch_ms"
 
         /** Unit separator: never part of a number. */

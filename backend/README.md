@@ -288,7 +288,8 @@ removed with server push (D37).
   `health_centre_phone` allows digits, spaces, `+`, `-`, `(`, `)`. The jsonb
   rules are immutable functions (`info.text_list_is_valid`, `info.contacts_are_valid`)
   used by CHECK constraints, like `meds.times_are_valid`. `info.check_patient_info()`
-  keeps `id`/`patient_id` immutable and sets `updated_at`/`updated_by` on update.
+  keeps `id`/`patient_id` immutable, sets `updated_at`/`updated_by` on update and
+  keeps `no_known_allergies` false while there are allergies.
 - RLS mirrors the other modules through `core.can(patient_id, action)`: any
   member reads, owner/caregiver inserts and updates, only an owner deletes
   (appointments too — the app cancels instead). RLS is enabled **and forced**;
@@ -428,6 +429,13 @@ Database — `migrations/20261220120000_pill_organizers.sql`
   (like `meds.times_are_valid` / `info.text_list_is_valid`). `authenticated`
   gets EXECUTE because CHECK constraints run as the caller; `anon`/PUBLIC are
   revoked.
+- `migrations/20261223180000_organizer_fill_groups.sql` adds the nullable
+  `fill_groups` jsonb (D38), checked the same way by
+  `meds.organizer_fill_groups_are_valid(jsonb)`. The existing RLS, audit,
+  archive guard and `SELECT *` sync stream cover it.
+- `migrations/20261227120000_patches_and_cleared_doses.sql` adds the patch
+  shapes to `pill_shape` and the skip reason `not_recorded` (D40). Apply it
+  before phones get an app version that writes them.
 - `meds.check_pill_organizer()` (BEFORE INSERT/UPDATE): `created_by` is the
   caller on insert when authenticated (no spoofing); `patient_id` and `id`
   never change; `filled_by` must equal the caller when `filled_at` changes
@@ -471,7 +479,7 @@ append-only against clients and the table owner).
 at a time, iterating `pg_class`: at least one table exists, RLS is enabled
 **and forced** on every `core` table, nothing is granted to `PUBLIC` or `anon`,
 `authenticated` may use the schema, the `powersync` publication contains
-exactly the eleven synced tables, and the M1 `sync_probe` table is gone while
+exactly the fourteen synced tables, and the M1 `sync_probe` table is gone while
 `core.set_updated_at()` remains.
 
 `core_m2_fixes_test.sql` covers the follow-up migration: removed-member cleanup

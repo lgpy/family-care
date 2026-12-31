@@ -185,6 +185,37 @@ class PatientInfoEditViewModelTest {
         assertEquals("Grandma", viewModel().uiState.value.patientName)
     }
 
+    @Test
+    fun `none known is saved, loaded back and can be taken away`() {
+        val viewModel = viewModel()
+        viewModel.toggleNoKnownAllergies()
+        viewModel.save()
+        assertTrue(info.saves.single().info.noKnownAllergies)
+
+        info.setInfo(info = patientInfo(noKnownAllergies = true))
+        val reopened = viewModel()
+        assertTrue(reopened.uiState.value.noKnownAllergies)
+        reopened.toggleNoKnownAllergies()
+        reopened.save()
+        assertFalse(info.saves.last().info.noKnownAllergies)
+    }
+
+    @Test
+    fun `an allergy replaces none known and removing it does not bring it back`() {
+        val viewModel = viewModel()
+        viewModel.toggleNoKnownAllergies()
+
+        viewModel.addAllergyEntry("Penicillin")
+        assertFalse(viewModel.uiState.value.noKnownAllergies)
+
+        viewModel.toggleNoKnownAllergies()
+        assertFalse(viewModel.uiState.value.noKnownAllergies)
+        assertEquals(listOf("Penicillin"), viewModel.uiState.value.allergies)
+
+        viewModel.removeAllergy(0)
+        assertFalse(viewModel.uiState.value.noKnownAllergies)
+    }
+
     // --- Contacts ------------------------------------------------------------
 
     @Test

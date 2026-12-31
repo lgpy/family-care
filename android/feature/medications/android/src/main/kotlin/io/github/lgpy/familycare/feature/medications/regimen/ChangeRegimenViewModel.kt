@@ -4,15 +4,21 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.canWrite
+import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
+import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedsError
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
-import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
+import io.github.lgpy.familycare.feature.medications.domain.CourseProgress
+import io.github.lgpy.familycare.feature.medications.domain.CourseRules
+import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.RegimenId
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
+import io.github.lgpy.familycare.feature.medications.domain.TreatmentLength
 import io.github.lgpy.familycare.feature.medications.ui.DoseTimeEntry
+import io.github.lgpy.familycare.feature.medications.ui.LengthFormState
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.ScheduleFormState
 import io.github.lgpy.familycare.feature.medications.ui.steppedQuantity
@@ -20,7 +26,7 @@ import io.github.lgpy.familycare.feature.medications.ui.uiError
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.util.UUID
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -37,12 +43,16 @@ import kotlinx.coroutines.launch
  * current version's start (today is allowed only when the version started
  * earlier); the domain rejects anything else and this form mirrors the check so
  * the date field is marked before the write.
+ *
+ * "For how long?" is the exception (D41): changed on its own, it moves the end of
+ * the version in use and the date does not apply. Its days count from the first
+ * dose of the treatment, not from this change.
  */
 class ChangeRegimenViewModel(
     private val medicationId: String,
     private val medicationRepository: MedicationRepository,
     careCircleRepository: CareCircleRepository,
-    private val newId: () -> String = { UUID.randomUUID().toString() },
+    doseLogRepository: DoseLogRepository,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
@@ -51,29 +61,47 @@ class ChangeRegimenViewModel(
     )
     val uiState: StateFlow<ChangeRegimenUiState> = _uiState.asStateFlow()
 
-    private var current: Regimen? = null
+    /** The form as it was loaded, to tell what was edited. */
+    private var baselineSchedule = ScheduleFormState()
+    private var baselineLength = LengthFormState()
+
+    /** The versions before the current one, and what was recorded for all of them. */
+    private var earlier: List<Regimen> = emptyList()
+    private var entries: List<DoseLogEntry> = emptyList()
+
+    /** The first dose of the treatment, which its days are counted from. */
+    private var treatmentStart: LocalDateTime? = null
 
     init {
         viewModelScope.launch {
             val role = careCircleRepository.myRole.first()
             val loaded = medicationRepository.observeMedication(MedicationId(medicationId)).first()
             val regimen = loaded?.currentRegimen
-            current = regimen
+            earlier = loaded?.history.orEmpty()
+            entries = doseLogRepository.observeMedicationEntries(MedicationId(medicationId)).first()
+            treatmentStart = loaded?.regimens?.let(CourseRules::currentRun)?.firstOrNull()
+                ?.let(CourseRules::firstDose)?.scheduledLocal
+            baselineSchedule = ScheduleFormState.of(regimen)
+            baselineLength = LengthFormState.of(regimen, loaded?.medication?.reviewOn, treatmentStart)
             _uiState.update { state ->
                 state.copy(
                     loaded = true,
                     notFound = loaded == null || regimen == null,
                     canWrite = role.canWrite,
                     medicationName = loaded?.medication?.name,
+                    stockUnit = loaded?.medication?.stockUnit.orEmpty(),
                     current = regimen,
-                    schedule = ScheduleFormState.of(regimen),
-                )
+                    schedule = baselineSchedule,
+                    length = baselineLength,
+                ).withCourse()
             }
         }
     }
 
     fun onEffectiveFromChanged(value: String) =
-        _uiState.update { it.copy(effectiveFrom = value, errors = emptySet()) }
+        update { it.copy(effectiveFrom = value) }
+
+    fun onLengthChanged(value: LengthFormState) = update { it.copy(length = value) }
 
     fun onScheduleTypeChanged(type: ScheduleType) = updateSchedule { it.copy(scheduleType = type) }
 
@@ -114,43 +142,36 @@ class ChangeRegimenViewModel(
 
     fun save() {
         val state = _uiState.value
-        val regimen = current
+        val regimen = state.current
         if (!state.loaded || !state.canWrite || state.saving || regimen == null) return
-
-        val fields = mutableSetOf<MedicationField>()
-        val effectiveFrom = runCatching { LocalDate.parse(state.effectiveFrom.trim()) }.getOrNull()
-        if (effectiveFrom == null) fields += MedicationField.REGIMEN_START_DATE
-
-        val parsed = state.schedule.parse(
-            id = RegimenId(newId()),
-            medicationId = MedicationId(medicationId),
-            timeZone = regimen.timeZone,
-        )
-        fields += parsed.fields
-
-        if (effectiveFrom != null) {
-            val end = regimen.endDate
-            if (!effectiveFrom.isAfter(regimen.startDate) || (end != null && effectiveFrom.isAfter(end))) {
-                fields += MedicationField.REGIMEN_START_DATE
-            }
+        if (state.schedule == baselineSchedule && state.length == baselineLength) {
+            _uiState.update { it.copy(saved = true) }
+            return
         }
-
-        val newRegimen = parsed.regimen
-        if (fields.isNotEmpty() || effectiveFrom == null || newRegimen == null) {
-            _uiState.update { it.copy(errors = fields) }
+        val plan = state.plan(regimen)
+        if (plan is ChangePlan.Invalid) {
+            _uiState.update { it.copy(errors = plan.fields) }
             return
         }
 
         _uiState.update { it.copy(errors = emptySet(), saving = true, error = null) }
         viewModelScope.launch {
-            val result = medicationRepository.changeRegimen(
-                current = regimen,
-                effectiveFrom = effectiveFrom,
-                times = newRegimen.times,
-                scheduleType = newRegimen.scheduleType,
-                weekdays = newRegimen.weekdays,
-                intervalDays = newRegimen.intervalDays,
-            )
+            val result = when (plan) {
+                is ChangePlan.Length ->
+                    medicationRepository.changeLength(MedicationId(medicationId), regimen, plan.length)
+
+                is ChangePlan.NewVersion -> medicationRepository.changeRegimen(
+                    current = regimen,
+                    effectiveFrom = plan.from,
+                    times = plan.started.times,
+                    scheduleType = plan.started.scheduleType,
+                    weekdays = plan.started.weekdays,
+                    intervalDays = plan.started.intervalDays,
+                    length = plan.length,
+                )
+
+                is ChangePlan.Invalid -> return@launch
+            }
             when (result) {
                 is MedsResult.Success<*> ->
                     _uiState.update { it.copy(saving = false, saved = true) }
@@ -167,8 +188,85 @@ class ChangeRegimenViewModel(
         }
     }
 
+    /** Works out the new versions of the treatment as the form stands, or why it cannot. */
+    private fun ChangeRegimenUiState.plan(regimen: Regimen): ChangePlan {
+        // A change of length alone moves the end of the version in use; only a
+        // new schedule needs a new version from a date (D9, D41).
+        if (schedule == baselineSchedule) {
+            val changed = length.applyTo(regimen, treatmentStart)
+                ?: return ChangePlan.Invalid(setOf(MedicationField.REGIMEN_END_DATE))
+            return ChangePlan.Length(changed, length.lengthOf(changed))
+        }
+
+        val fields = mutableSetOf<MedicationField>()
+        val from = runCatching { LocalDate.parse(effectiveFrom.trim()) }.getOrNull()
+        val end = regimen.endDate
+        if (from == null || !from.isAfter(regimen.startDate) || (end != null && from.isAfter(end))) {
+            fields += MedicationField.REGIMEN_START_DATE
+        }
+        val parsed = schedule.parse(
+            id = NewVersionId,
+            medicationId = MedicationId(medicationId),
+            timeZone = regimen.timeZone,
+        )
+        fields += parsed.fields
+        val described = parsed.regimen
+        if (from == null || described == null || fields.isNotEmpty()) return ChangePlan.Invalid(fields)
+
+        val started = described.copy(startDate = from).endingAs(this, regimen)
+            ?: return ChangePlan.Invalid(setOf(MedicationField.REGIMEN_END_DATE))
+        return ChangePlan.NewVersion(from, started, length.lengthOf(started))
+    }
+
+    /**
+     * This new version with the length the form shows. A course that was set to a
+     * number of doses rather than full days keeps its last dose until someone
+     * changes the days.
+     */
+    private fun Regimen.endingAs(state: ChangeRegimenUiState, current: Regimen): Regimen? {
+        val countedInDoses = state.length == baselineLength &&
+            current.lastDoseAt != null &&
+            state.length.applyTo(current, treatmentStart)?.lastDoseAt != current.lastDoseAt
+        return if (countedInDoses) {
+            copy(endDate = current.endDate, lastDoseAt = current.lastDoseAt)
+        } else {
+            state.length.applyTo(this, treatmentStart)
+        }
+    }
+
+    /** Where the treatment would stand with the form saved as it is. */
+    private fun ChangeRegimenUiState.withCourse(): ChangeRegimenUiState {
+        val regimen = current ?: return this
+        val versions = when (val plan = plan(regimen)) {
+            is ChangePlan.Invalid -> return copy(course = null)
+            is ChangePlan.Length -> listOf(
+                if (length == baselineLength) regimen else plan.regimen,
+            )
+            is ChangePlan.NewVersion -> listOf(
+                regimen.copy(endDate = plan.from.minusDays(1)),
+                plan.started,
+            )
+        }
+        return copy(course = CourseRules.progress(earlier + versions, entries, today()))
+    }
+
     private fun updateSchedule(block: (ScheduleFormState) -> ScheduleFormState) =
-        _uiState.update { it.copy(schedule = block(it.schedule), errors = emptySet()) }
+        update { it.copy(schedule = block(it.schedule)) }
+
+    private fun update(block: (ChangeRegimenUiState) -> ChangeRegimenUiState) =
+        _uiState.update { block(it).copy(errors = emptySet()).withCourse() }
+
+    /** What saving the form would write. */
+    private sealed interface ChangePlan {
+        data class Length(val regimen: Regimen, val length: TreatmentLength) : ChangePlan
+        data class NewVersion(val from: LocalDate, val started: Regimen, val length: TreatmentLength) : ChangePlan
+        data class Invalid(val fields: Set<MedicationField>) : ChangePlan
+    }
+
+    private companion object {
+        /** Stands in for the new version until the repository gives it an id. */
+        val NewVersionId = RegimenId("new-version")
+    }
 }
 
 /** What the change-regimen screen holds. */
@@ -177,9 +275,14 @@ data class ChangeRegimenUiState(
     val notFound: Boolean = false,
     val canWrite: Boolean = false,
     val medicationName: String? = null,
+    /** The stored unit token, so amounts are never bare numbers. */
+    val stockUnit: String = "",
     val current: Regimen? = null,
     val effectiveFrom: String = "",
     val schedule: ScheduleFormState = ScheduleFormState(),
+    val length: LengthFormState = LengthFormState(),
+    /** Where the treatment would stand once saved; null while it has no end. */
+    val course: CourseProgress? = null,
     val errors: Set<MedicationField> = emptySet(),
     val saving: Boolean = false,
     val saved: Boolean = false,

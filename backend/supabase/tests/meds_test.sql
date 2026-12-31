@@ -20,7 +20,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(151);
+select plan(157);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Alice owns circle A; Bob is a caregiver, Carol a viewer, Erin a caregiver who
@@ -94,7 +94,7 @@ select is(
      join pg_type t on t.oid = e.enumtypid
      join pg_namespace n on n.oid = t.typnamespace
     where n.nspname = 'meds' and t.typname = 'skip_reason'),
-  array['refused', 'not_needed', 'unavailable', 'other'],
+  array['refused', 'not_needed', 'unavailable', 'other', 'not_recorded'],
   'meds.skip_reason has the agreed values');
 
 select is(
@@ -626,28 +626,28 @@ select throws_ok(
   $$ update meds.regimens
         set times = '[{"time":"08:00","quantity":2}]'::jsonb
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'a regimen is versioned: only end_date may change',
+  '23514', 'a regimen is versioned: only its end may change',
   'a regimen''s times cannot be edited in place');
 
 select throws_ok(
   $$ update meds.regimens
         set start_date = '2026-10-01'
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'a regimen is versioned: only end_date may change',
+  '23514', 'a regimen is versioned: only its end may change',
   'a regimen''s start date cannot be edited in place');
 
 select throws_ok(
   $$ update meds.regimens
         set time_zone = 'Europe/Madrid'
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'a regimen is versioned: only end_date may change',
+  '23514', 'a regimen is versioned: only its end may change',
   'a regimen''s time zone cannot be edited in place');
 
 select throws_ok(
   $$ update meds.regimens
         set medication_id = '50000000-0000-4000-8000-000000000002'
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'a regimen is versioned: only end_date may change',
+  '23514', 'a regimen is versioned: only its end may change',
   'a regimen cannot be moved to another medication');
 
 select lives_ok(
@@ -655,17 +655,22 @@ select lives_ok(
       where id = '60000000-0000-4000-8000-000000000001' $$,
   'end_date can be set (the dose change ends the regimen)');
 
-select throws_ok(
-  $$ update meds.regimens set end_date = '2026-11-20'
+select lives_ok(
+  $$ update meds.regimens
+        set end_date = '2026-11-20', last_dose_at = '2026-11-20T08:00:00Z'
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'end_date can only be moved earlier',
-  'end_date cannot be moved later');
+  'a course can be extended, with its last dose (D41)');
 
 select throws_ok(
   $$ update meds.regimens set end_date = null
       where id = '60000000-0000-4000-8000-000000000001' $$,
-  '23514', 'end_date cannot be cleared once set',
-  'end_date cannot be cleared once set');
+  '23514', null,
+  'a last dose cannot outlive the end date');
+
+select lives_ok(
+  $$ update meds.regimens set end_date = null, last_dose_at = null
+      where id = '60000000-0000-4000-8000-000000000001' $$,
+  'an end can be removed (D41)');
 
 select lives_ok(
   $$ update meds.regimens set end_date = '2026-11-10'
@@ -695,6 +700,16 @@ select lives_ok(
              '2026-11-20', 'Europe/Lisbon', '[{"time":"08:00","quantity":2}]') $$,
   'a regimen starting the day after the previous end date is accepted');
 
+select throws_ok(
+  $$ update meds.regimens set end_date = '2026-11-11'
+      where id = '60000000-0000-4000-8000-000000000001' $$,
+  '23514', 'regimens for one medication must not overlap',
+  'an extension cannot run into the next version');
+
+select lives_ok(
+  $$ update meds.medications set review_on = '2026-12-01'
+      where id = '50000000-0000-4000-8000-000000000001' $$,
+  'a medication can carry a review date');
 -- r2 is open-ended from 2026-11-01, so anything later overlaps it.
 select throws_ok(
   $$ insert into meds.regimens
@@ -1043,6 +1058,25 @@ select lives_ok(
   $$ update meds.medications set pill_shape = 'pentagon'
       where id = '50000000-0000-4000-8000-000000000001' $$,
   'a five-sided tablet is an allowed pill shape');
+
+select lives_ok(
+  $$ update meds.medications set pill_shape = 'patch_square'
+      where id = '50000000-0000-4000-8000-000000000001' $$,
+  'a square patch is an allowed shape');
+
+select lives_ok(
+  $$ update meds.medications set pill_shape = 'patch_round'
+      where id = '50000000-0000-4000-8000-000000000001' $$,
+  'a round patch is an allowed shape');
+
+select lives_ok(
+  $$ insert into meds.dose_log
+       (regimen_id, medication_id, scheduled_local, outcome, skip_reason, actual_at)
+     values
+       ('60000000-0000-4000-8000-000000000001',
+        '50000000-0000-4000-8000-000000000001',
+        '2026-11-18 21:00', 'skipped', 'not_recorded', now()) $$,
+  'a missed dose can be cleared as not recorded (D40)');
 
 select throws_ok(
   $$ update meds.medications set pill_color = 'black'

@@ -14,6 +14,7 @@ import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepositor
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
@@ -70,10 +71,9 @@ class PatientMedicationsViewModelTest {
         override suspend fun save(organizer: PillOrganizer): MedsResult<Unit> =
             MedsResult.Success(Unit)
 
-        override suspend fun markFilled(
+        override suspend fun saveFillGroups(
             patientId: PatientId,
-            from: LocalDate,
-            through: LocalDate,
+            groups: List<OrganizerFillGroup>,
         ): MedsResult<Unit> = MedsResult.Success(Unit)
     }
 
@@ -298,7 +298,7 @@ class PatientMedicationsViewModelTest {
     }
 
     @Test
-    fun `a medicine with several times appears in each group and says also at the others`() = runTest {
+    fun `a medicine with several times appears in each group`() = runTest {
         patients.setPatient(patient())
         meds.setPatientMedications(
             testPatientId,
@@ -311,14 +311,6 @@ class PatientMedicationsViewModelTest {
             val dinner = state.groups[1]
             assertEquals(PatientMedicationGroupTitle.Default(DefaultCompartmentName.BREAKFAST), breakfast.title)
             assertEquals(PatientMedicationGroupTitle.Default(DefaultCompartmentName.DINNER), dinner.title)
-            assertEquals(
-                listOf(PatientMedicationGroupTitle.Default(DefaultCompartmentName.DINNER)),
-                breakfast.entries.single().alsoAt,
-            )
-            assertEquals(
-                listOf(PatientMedicationGroupTitle.Default(DefaultCompartmentName.BREAKFAST)),
-                dinner.entries.single().alsoAt,
-            )
             assertEquals(listOf(LocalTime.of(8, 0)), breakfast.times)
             assertEquals(listOf(LocalTime.of(20, 0)), dinner.times)
             cancelAndIgnoreRemainingEvents()
@@ -338,7 +330,6 @@ class PatientMedicationsViewModelTest {
             val entry = state.groups.single().entries.single()
             assertEquals(listOf(LocalTime.of(7, 30), LocalTime.of(9, 0)), entry.doses.map { it.time })
             assertEquals(listOf(BigDecimal("1"), BigDecimal("0.5")), entry.doses.map { it.quantity })
-            assertTrue(entry.alsoAt.isEmpty())
             assertEquals(listOf(LocalTime.of(7, 30), LocalTime.of(9, 0)), state.groups.single().times)
             cancelAndIgnoreRemainingEvents()
         }
@@ -496,7 +487,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.canWrite)
             assertTrue(card.showSetUpButton)
             assertFalse(card.showFillButton)
-            assertNull(card.filledThrough)
             assertFalse(state.hasOrganizer)
             cancelAndIgnoreRemainingEvents()
         }
@@ -507,10 +497,7 @@ class PatientMedicationsViewModelTest {
         patients.setPatient(patient())
         circles.roleFlow.value = MemberRole.VIEWER
         organizerAt(
-            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId).copy(
-                filledFrom = LocalDate.of(2026, 11, 16),
-                filledThrough = LocalDate.of(2026, 11, 22),
-            ),
+            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId),
         )
         val viewModel = viewModel()
         viewModel.uiState.test {
@@ -539,13 +526,10 @@ class PatientMedicationsViewModelTest {
     }
 
     @Test
-    fun `a filled week organizer shows its end date and Fill week`() = runTest {
+    fun `a week organizer shows its size and Fill week`() = runTest {
         patients.setPatient(patient())
         organizerAt(
-            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId).copy(
-                filledFrom = LocalDate.of(2026, 11, 16),
-                filledThrough = LocalDate.of(2026, 11, 22),
-            ),
+            OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId),
         )
 
         viewModel().uiState.test {
@@ -556,14 +540,14 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.canWrite)
             assertTrue(card.showFillButton)
             assertFalse(card.showSetUpButton)
-            assertTrue(card.fillIsWeek)
-            assertEquals(LocalDate.of(2026, 11, 22), card.filledThrough)
+            assertEquals(7, card.fillDays)
+            assertEquals(4, card.compartmentsPerDay)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `an unfilled month organizer shows no fill date and Fill`() = runTest {
+    fun `a month organizer shows Fill`() = runTest {
         patients.setPatient(patient())
         organizerAt(OrganizerPreset.MONTH_31_DAYS.organizer(testPatientId))
 
@@ -573,8 +557,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.visible)
             assertTrue(card.setUp)
             assertTrue(card.showFillButton)
-            assertNull(card.filledThrough)
-            assertFalse(card.fillIsWeek)
             cancelAndIgnoreRemainingEvents()
         }
     }

@@ -10,9 +10,12 @@ import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentsResult
 import io.github.lgpy.familycare.feature.appointments.domain.Appointment
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentId
+import io.github.lgpy.familycare.feature.appointments.minutes
 import io.github.lgpy.familycare.feature.appointments.ui.AppointmentsUiError
 import io.github.lgpy.familycare.feature.appointments.ui.uiError
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -42,6 +45,7 @@ class AppointmentDetailViewModel(
     patientRepository: PatientRepository,
     careCircleRepository: CareCircleRepository,
     private val clock: () -> Instant = { Instant.now() },
+    private val zone: ZoneId = ZoneId.systemDefault(),
 ) : ViewModel() {
 
     private val local = MutableStateFlow(LocalState())
@@ -65,7 +69,7 @@ class AppointmentDetailViewModel(
         patientName,
         careCircleRepository.members,
         careCircleRepository.myRole,
-        local,
+        combine(local, minutes(clock)) { state, _ -> state },
     ) { current, name, members, role, state ->
         AppointmentDetailUiState(
             loaded = true,
@@ -80,7 +84,7 @@ class AppointmentDetailViewModel(
             deleting = state.deleting,
             actionError = state.actionError,
             deleted = state.deleted,
-            now = clock(),
+            today = clock().atZone(zone).toLocalDate(),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -143,14 +147,12 @@ data class AppointmentDetailUiState(
     val deleting: Boolean = false,
     val actionError: AppointmentsUiError? = null,
     val deleted: Boolean = false,
-    val now: Instant = Instant.EPOCH,
+    /** Today on this phone, for "Today" and "Tomorrow". */
+    val today: LocalDate = LocalDate.MIN,
 ) {
 
     /** Whether the user may edit, cancel and schedule a follow-up. */
     val canEdit: Boolean get() = canWrite && appointment != null && !appointment.isCancelled
-
-    /** The appointment is past, in its own zone. */
-    val isPast: Boolean get() = appointment?.isPast(now) ?: false
 
     /** The appointment is missing from the local database. */
     val missing: Boolean get() = loaded && appointment == null

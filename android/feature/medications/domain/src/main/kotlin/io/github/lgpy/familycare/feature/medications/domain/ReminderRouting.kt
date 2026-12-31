@@ -57,7 +57,7 @@ object ReminderRouting {
         myRole: MemberRole?,
     ): Boolean {
         if (myUserId == null) return false
-        if (!myRole.canBeReminded) return false
+        if (!canBeReminded(myRole)) return false
 
         return when (effectivePolicy(patient, medication)) {
             ReminderPolicy.PRIMARY_WITH_ESCALATION ->
@@ -85,11 +85,34 @@ object ReminderRouting {
         myUserId: String?,
         myRole: MemberRole?,
     ): Boolean = myUserId != null &&
-        myRole.canBeReminded &&
+        canBeReminded(myRole) &&
         effectivePolicy(patient, medication) == ReminderPolicy.PRIMARY_WITH_ESCALATION &&
         effectivePrimaryCaregiverId(patient, medication) != myUserId
 
+    /**
+     * Whether [medication] is someone else's alone: [ReminderPolicy.PRIMARY_ONLY]
+     * with another person as the effective primary. Today's attention card and
+     * the missed-doses list leave it out, as reminders and alerts already do.
+     * With no primary nobody is looking after it, so it is not left out.
+     */
+    fun isOnlySomeoneElses(
+        patient: Patient,
+        medication: Medication,
+        myUserId: String?,
+    ): Boolean {
+        val primary = effectivePrimaryCaregiverId(patient, medication)
+        return myUserId != null &&
+            effectivePolicy(patient, medication) == ReminderPolicy.PRIMARY_ONLY &&
+            primary != null &&
+            primary != myUserId
+    }
+
+    /** Whether [userId]'s phone says anything about [medication]: the reminder or the later alert. */
+    fun isTold(patient: Patient, medication: Medication, userId: String?, role: MemberRole?): Boolean =
+        shouldRemindOnThisDevice(patient, medication, userId, role) ||
+            shouldAlertOnThisDevice(patient, medication, userId, role)
+
     /** Owners and caregivers can act; viewers are read-only and never reminded. */
-    private val MemberRole?.canBeReminded: Boolean
-        get() = this == MemberRole.OWNER || this == MemberRole.CAREGIVER
+    fun canBeReminded(role: MemberRole?): Boolean =
+        role == MemberRole.OWNER || role == MemberRole.CAREGIVER
 }

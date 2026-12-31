@@ -32,8 +32,11 @@ enum class Destination(val route: String) {
     /** The circle screen, with the invite email field focused on arrival. */
     FamilyCircleInvite("more/family-circle/invite"),
     WhoGetsReminded("more/who-reminded"),
+    /** Who is reminded about one person's doses, and nothing else about them. */
+    PersonReminders("more/who-reminded/{$PATIENT_ID_ARG}"),
     Activity("more/activity"),
     Reminders(ReminderRoutes.SETUP),
+    ReminderSteps("more/reminder-steps"),
     YourName("more/your-name"),
     PatientNew("patients/new"),
     PatientProfile("patients/{$PATIENT_ID_ARG}"),
@@ -41,11 +44,13 @@ enum class Destination(val route: String) {
     PatientMedications(MedicationsRoutes.PATIENT_MEDICATIONS),
     OrganizerSetup(MedicationsRoutes.ORGANIZER_SETUP),
     OrganizerFill(MedicationsRoutes.ORGANIZER_FILL),
+    OrganizerGroups(MedicationsRoutes.ORGANIZER_GROUPS),
     MedicationNew(MedicationsRoutes.MEDICATION_NEW),
     MedicationDetail(MedicationsRoutes.MEDICATION_DETAIL),
     MedicationEdit(MedicationsRoutes.MEDICATION_EDIT),
     MedicationSchedule(MedicationsRoutes.REGIMEN_CHANGE),
     DoseSlot(MedicationsRoutes.DOSE_SLOT),
+    OpenDoses(MedicationsRoutes.OPEN_DOSES),
     MissedDoses(MedicationsRoutes.MISSED_DOSES),
     About("about"),
     ;
@@ -60,6 +65,9 @@ enum class Destination(val route: String) {
 
         /** The route of the edit screen for [patientId]. */
         fun patientEditRoute(patientId: String): String = "patients/$patientId/edit"
+
+        /** The route of the reminder choices for [patientId]. */
+        fun personRemindersRoute(patientId: String): String = "more/who-reminded/$patientId"
 
         /** The route of a patient's medication list. */
         fun patientMedicationsRoute(patientId: String): String =

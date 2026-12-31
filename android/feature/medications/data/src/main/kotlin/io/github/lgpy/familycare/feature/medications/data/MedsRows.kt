@@ -25,6 +25,7 @@ import io.github.lgpy.familycare.feature.medications.domain.StockMovement
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementId
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementKind
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -67,6 +68,7 @@ internal data class MedicationRow(
     val reminderPolicy: String?,
     val primaryCaregiverId: String?,
     val stoppedAt: String?,
+    val reviewOn: String? = null,
     val patientName: String,
     val patientEscalationDelayMinutes: Long,
     val patientMissedWindowMinutes: Long,
@@ -113,14 +115,20 @@ internal data class MedicationRow(
             lowStockThresholdDays = lowStockThresholdDays.toInt(),
             reminderPolicy = policy,
             primaryCaregiverId = primaryCaregiverId,
-            // A non-blank value that does not parse is still a stop (the old SQL
-            // counted any non-null `stopped_at`): treat it as stopped long ago,
-            // never as "not stopped", which would keep reminding for it.
-            stoppedAt = when {
-                stoppedAt.isNullOrBlank() -> null
-                else -> parseServerInstant(stoppedAt)?.toJavaInstant() ?: java.time.Instant.EPOCH
-            },
+            stoppedAt = stoppedInstant(),
+            reviewOn = parseDate(reviewOn),
         )
+    }
+
+    /**
+     * When the medication stopped, or null. A non-blank value that does not
+     * parse is still a stop (the old SQL counted any non-null `stopped_at`):
+     * treat it as stopped long ago, never as "not stopped", which would keep
+     * reminding for it.
+     */
+    fun stoppedInstant(): Instant? = when {
+        stoppedAt.isNullOrBlank() -> null
+        else -> parseServerInstant(stoppedAt)?.toJavaInstant() ?: Instant.EPOCH
     }
 
     /** The settings dose status needs, read from the patient row of the join. */
@@ -134,8 +142,9 @@ internal data class MedicationRow(
 
 /**
  * One `regimens` row, before it becomes a domain [Regimen]. A row with an
- * unknown schedule, zone or malformed `times` is skipped by [toRegimen]: its
- * slots cannot be computed, so it must not look like an active schedule.
+ * unknown schedule, zone or malformed `times` is refused by [toRegimen]: its
+ * slots cannot be computed, so it must not look like an active schedule. It
+ * becomes an [UnreadableRegimen] instead.
  */
 internal data class RegimenRow(
     val id: String,
@@ -148,6 +157,7 @@ internal data class RegimenRow(
     val timeZone: String,
     val times: String,
     val firstDoseAt: String? = null,
+    val lastDoseAt: String? = null,
 ) {
 
     fun toRegimen(): Regimen? {
@@ -171,8 +181,11 @@ internal data class RegimenRow(
             weekdays = weekdays?.toInt(),
             intervalDays = intervalDays?.toInt(),
             firstDoseAt = firstDoseAt?.let { parseServerInstant(it)?.toJavaInstant() },
+            lastDoseAt = lastDoseAt?.let { parseServerInstant(it)?.toJavaInstant() },
         )
     }
+
+    fun toUnreadable() = UnreadableRegimen(startDate = parseDate(startDate), endDate = parseDate(endDate))
 }
 
 /** Reads one joined row of any `SELECT_*_MEDICATIONS` query. */
@@ -199,6 +212,7 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
         reminderPolicy = getStringOptional("reminder_policy"),
         primaryCaregiverId = getStringOptional("primary_caregiver_id"),
         stoppedAt = getStringOptional("stopped_at"),
+        reviewOn = getStringOptional("review_on"),
         patientName = getString("patient_display_name"),
         patientEscalationDelayMinutes = getLong("escalation_delay_minutes"),
         patientMissedWindowMinutes = getLong("missed_window_minutes"),
@@ -216,6 +230,7 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
                 timeZone = getString("time_zone"),
                 times = getString("times"),
                 firstDoseAt = getStringOptional("first_dose_at"),
+                lastDoseAt = getStringOptional("last_dose_at"),
             )
         },
     )
@@ -226,8 +241,9 @@ internal fun SqlCursor.toMedicationRow(): MedicationRow {
  * keeping the query's order.
  *
  * The join duplicates the medication for every regimen version; a medication
- * whose own columns cannot be read is dropped whole, while one unreadable
- * regimen version only loses that version.
+ * whose own columns cannot be read is dropped whole, while an unreadable
+ * regimen version is kept apart ([MedicationWithRegimens.unreadable]).
+ * [toUnreadableMedicines] lists both, so neither goes unnoticed.
  */
 internal fun List<MedicationRow>.toMedicationWithRegimens(): List<MedicationWithRegimens> =
     groupBy { it.id }.values.mapNotNull { rows ->
@@ -238,8 +254,37 @@ internal fun List<MedicationRow>.toMedicationWithRegimens(): List<MedicationWith
             medication = medication,
             regimens = rows.mapNotNull { it.regimen?.toRegimen() },
             patient = first.toPatient(),
+            unreadable = rows.mapNotNull { it.regimen }
+                .filter { it.toRegimen() == null }
+                .map { it.toUnreadable() },
         )
     }
+
+/**
+ * The medicines with doses still to come at [at] that this app cannot work out
+ * (D42): an unreadable regimen version, or an unreadable medication with any
+ * version that has not ended. Stopped ones are left out.
+ */
+internal fun List<MedicationRow>.toUnreadableMedicines(at: Instant, zone: ZoneId): List<UnreadableMedicine> {
+    val today = at.atZone(zone).toLocalDate()
+    return groupBy { it.id }.values.mapNotNull { rows ->
+        val first = rows.first()
+        val medication = first.toMedication()
+        val open = rows.mapNotNull { it.regimen }
+            .any { (medication == null || it.toRegimen() == null) && it.toUnreadable().mayApplyFrom(today) }
+        val stopped = first.stoppedInstant()?.let { !it.isAfter(at) } == true
+        if (!open || stopped) return@mapNotNull null
+
+        UnreadableMedicine(
+            id = MedicationId(first.id),
+            patientId = PatientId(first.patientId),
+            patientName = first.patientName,
+            name = first.name,
+            strength = first.strength,
+            medication = medication,
+        )
+    }
+}
 
 /** One `dose_log` row, before it becomes a domain [DoseLogEntry]. */
 internal data class DoseLogRow(

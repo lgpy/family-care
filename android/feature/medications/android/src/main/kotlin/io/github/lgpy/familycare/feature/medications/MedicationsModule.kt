@@ -2,6 +2,7 @@ package io.github.lgpy.familycare.feature.medications
 
 import android.util.Log
 import io.github.lgpy.familycare.core.data.DataLayer
+import io.github.lgpy.familycare.feature.medications.dashboard.AppVersionsViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.DosesTodayViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.LowStockViewModel
 import io.github.lgpy.familycare.feature.medications.dashboard.NeedsAttentionViewModel
@@ -15,7 +16,9 @@ import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailView
 import io.github.lgpy.familycare.feature.medications.doses.DoseSlotViewModel
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesViewModel
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillViewModel
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerGroupsViewModel
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupViewModel
+import io.github.lgpy.familycare.feature.medications.organizer.compartmentNames
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormViewModel
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsViewModel
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenViewModel
@@ -69,21 +72,40 @@ val medicationsModule: Module = module {
             doseLogRepository = get(),
             medicationRepository = get(),
             careCircleRepository = get(),
+            patientRepository = get(),
         )
     }
 
     viewModel { ReminderHealthViewModel(checker = get()) }
+
+    // D42: what an out-of-date phone would miss.
+    viewModel {
+        AppVersionsViewModel(
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+            appInstallRepository = get(),
+        )
+    }
 
     viewModel {
         MissedDosesViewModel(
             doseLogRepository = get(),
             medicationRepository = get(),
             careCircleRepository = get(),
+            patientRepository = get(),
         )
     }
 
     // M5/D28: the Today card that digests the low-stock list.
-    viewModel { LowStockViewModel(stockRepository = get()) }
+    viewModel {
+        LowStockViewModel(
+            stockRepository = get(),
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+        )
+    }
 
     viewModel { (patientId: String, scheduledLocal: String) ->
         DoseSlotViewModel(
@@ -114,6 +136,18 @@ val medicationsModule: Module = module {
             stockRepository = get(),
             patientRepository = get(),
             careCircleRepository = get(),
+            compartmentNames = { compartmentNames(androidContext(), it) },
+        )
+    }
+
+    viewModel { (patientId: String) ->
+        OrganizerGroupsViewModel(
+            patientId = patientId,
+            pillOrganizerRepository = get(),
+            medicationRepository = get(),
+            patientRepository = get(),
+            careCircleRepository = get(),
+            compartmentNames = { compartmentNames(androidContext(), it) },
         )
     }
 
@@ -145,6 +179,7 @@ val medicationsModule: Module = module {
             medicationId = medicationId,
             medicationRepository = get(),
             careCircleRepository = get(),
+            doseLogRepository = get(),
         )
     }
 

@@ -1,17 +1,24 @@
 package io.github.lgpy.familycare.feature.appointments.profile
 
 import io.github.lgpy.familycare.core.domain.circle.PatientId
+import io.github.lgpy.familycare.core.domain.session.Session
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.patient.TimelineEntry
+import io.github.lgpy.familycare.core.ui.patient.TimelineKind
 import io.github.lgpy.familycare.core.ui.patient.TimelineSource
 import io.github.lgpy.familycare.core.ui.patient.TimelineText
 import io.github.lgpy.familycare.feature.appointments.AppointmentsRoutes
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
 import io.github.lgpy.familycare.feature.appointments.domain.Appointment
+import io.github.lgpy.familycare.feature.appointments.sessions.movedFromDay
+import io.github.lgpy.familycare.feature.appointments.ui.formatAppointmentTime
 import io.github.lgpy.familycare.feature.appointments.ui.labelRes
 import io.github.lgpy.familycare.feature.appointments.ui.timelineKind
+import java.time.LocalDate
+import java.util.Locale
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 
 /**
  * The appointments module's contribution to the patient's History tab
@@ -27,13 +34,41 @@ import kotlinx.coroutines.flow.map
  */
 class AppointmentsTimelineSource(
     private val appointmentRepository: AppointmentRepository,
+    private val sessionRepository: SessionRepository,
     private val text: TimelineText,
+    private val today: () -> LocalDate = { LocalDate.now() },
+    private val locale: () -> Locale = { Locale.getDefault() },
 ) : TimelineSource {
 
     override fun entries(patientId: PatientId): Flow<List<TimelineEntry>> =
-        appointmentRepository.observeForPatient(patientId).map { appointments ->
-            appointments.map { entryFor(it) }.sortedByDescending { it.at }
+        combine(
+            appointmentRepository.observeForPatient(patientId),
+            sessionRepository.plans,
+        ) { appointments, plans ->
+            val sessions = plans
+                .filter { it.series.patientId == patientId }
+                .flatMap { it.sessions(today().minusYears(HISTORY_YEARS), today().plusYears(1)) }
+                .filter { it.isChanged }
+            (appointments.map { entryFor(it) } + sessions.map { entryFor(it) }).sortedByDescending { it.at }
         }
+
+    /** A session that was moved, did not happen or was extra; the usual ones are not events. */
+    private fun entryFor(session: Session) = TimelineEntry(
+        id = "session:${session.id}",
+        at = session.startInstant(),
+        title = session.series.name,
+        detail = listOfNotNull(
+            text.get(R.string.sessions_extra).takeIf { session.extra },
+            text.get(
+                R.string.sessions_moved_from_day,
+                movedFromDay(session, locale()),
+                formatAppointmentTime(session.original.toLocalTime()),
+            ).takeIf { session.isMoved },
+            text.get(R.string.sessions_not_happening).takeIf { session.cancelled },
+        ).joinToString(DETAIL_SEPARATOR),
+        kind = TimelineKind.APPOINTMENT_OTHER,
+        route = AppointmentsRoutes.AGENDA,
+    )
 
     private fun entryFor(appointment: Appointment): TimelineEntry {
         val title = appointment.title ?: text.get(appointment.kind.labelRes())
@@ -58,5 +93,6 @@ class AppointmentsTimelineSource(
     private companion object {
         /** The separator the other timeline sources use between two facts. */
         const val DETAIL_SEPARATOR = " · "
+        const val HISTORY_YEARS = 5L
     }
 }

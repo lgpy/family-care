@@ -65,6 +65,23 @@ class UploadTransactionTest {
     }
 
     @Test
+    fun `a refused app version completes without telling the user`() = runTest {
+        val rejections = UploadRejections()
+        val completed = mutableListOf<String>()
+
+        uploadTransaction(
+            writes = listOf(write(APP_INSTALLS_TABLE)),
+            uploader = FailingUploader(IOException("no such table")),
+            rejections = rejections,
+            complete = { completed += "done" },
+            failureOf = { UploadFailure(statusCode = 404, postgresCode = "PGRST205") },
+        )
+
+        assertNull(rejections.state.value)
+        assertEquals(listOf("done"), completed)
+    }
+
+    @Test
     fun `each uploadable table maps to what the user sees`() = runTest {
         assertEquals(RejectedChange.PATIENT, refusalOf(PATIENTS_TABLE).change)
         assertEquals(RejectedChange.PROFILE, refusalOf(PROFILES_TABLE).change)

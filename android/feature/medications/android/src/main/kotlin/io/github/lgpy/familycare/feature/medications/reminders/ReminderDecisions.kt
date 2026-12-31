@@ -4,6 +4,7 @@ import io.github.lgpy.familycare.core.domain.auth.AuthState
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.domain.MissedDoseAlert
 import io.github.lgpy.familycare.feature.medications.domain.ReminderGroup
+import io.github.lgpy.familycare.feature.medications.domain.ReviewReminder
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -83,12 +84,14 @@ internal object ReminderDecisions {
 
         /**
          * [planned] is the forward plan, [open] the due-but-unconfirmed groups
-         * and [alerts] the missed-dose checks for other people's reminders.
+         * [alerts] the missed-dose checks for other people's reminders and
+         * [reviews] the review questions of this phone.
          */
         data class Ready(
             val planned: List<ReminderGroup>,
             val open: List<ReminderGroup>,
             val alerts: List<MissedDoseAlert> = emptyList(),
+            val reviews: List<ReviewReminder> = emptyList(),
         ) : PlanRead
 
         /** Signed out, or no circle or role: nothing may stay scheduled. */

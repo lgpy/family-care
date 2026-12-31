@@ -55,9 +55,9 @@ fun ScheduleFields(
     onAddTime: () -> Unit,
     onRemoveTime: (Int) -> Unit,
     onStartDateChanged: (String) -> Unit,
-    onEndDateChanged: (String) -> Unit,
     showDates: Boolean = true,
     showTimes: Boolean = true,
+    stockUnit: String = "",
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -192,7 +192,7 @@ fun ScheduleFields(
                 }
                 Text(
                     text = stringResource(R.string.meds_quantity_label) + ": " +
-                        formatQuantity(entry.quantity),
+                        amountWithUnit(entry.quantity, stockUnit),
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
@@ -224,20 +224,6 @@ fun ScheduleFields(
             FieldError(
                 visible = MedicationField.REGIMEN_START_DATE in errors,
                 message = R.string.meds_error_start,
-            )
-            OutlinedTextField(
-                value = state.endDate,
-                onValueChange = onEndDateChanged,
-                label = { Text(text = stringResource(R.string.meds_end_date_label)) },
-                supportingText = { Text(text = stringResource(R.string.meds_date_helper)) },
-                enabled = enabled,
-                singleLine = true,
-                isError = MedicationField.REGIMEN_END_DATE in errors,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            FieldError(
-                visible = MedicationField.REGIMEN_END_DATE in errors,
-                message = R.string.meds_error_end,
             )
             FieldError(
                 visible = MedicationField.REGIMEN_OVERLAP in errors,

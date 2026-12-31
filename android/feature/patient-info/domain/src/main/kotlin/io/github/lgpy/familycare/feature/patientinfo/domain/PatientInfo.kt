@@ -23,7 +23,10 @@ data class EmergencyContact(
  * upload queue (where it could only be reported as a permanent error).
  *
  * @param allergies The allergy list shown as a banner on the profile (≤ 30
- *   entries of 1..100 characters). Empty means "not recorded", never "none".
+ *   entries of 1..100 characters). Empty means "not recorded" unless
+ *   [noKnownAllergies] says otherwise.
+ * @param noKnownAllergies Somebody answered that there are none known. A recorded
+ *   allergy always wins over it, here and on the server.
  * @param conditions The conditions list under the banner (≤ 30 entries of 1..200).
  * @param snsNumber The Portuguese SNS user number: null or exactly 9 digits.
  * @param familyDoctor The family doctor's name, null when not recorded.
@@ -34,6 +37,7 @@ data class EmergencyContact(
  */
 data class PatientInfo(
     val allergies: List<String> = emptyList(),
+    val noKnownAllergies: Boolean = false,
     val conditions: List<String> = emptyList(),
     val snsNumber: String? = null,
     val familyDoctor: String? = null,
@@ -46,6 +50,7 @@ data class PatientInfo(
     /** Whether no field carries a value (the empty state of the Info tab). */
     val isEmpty: Boolean
         get() = allergies.isEmpty() &&
+            !noKnownAllergies &&
             conditions.isEmpty() &&
             snsNumber.isNullOrBlank() &&
             familyDoctor.isNullOrBlank() &&
@@ -61,6 +66,7 @@ data class PatientInfo(
      */
     fun normalized(): PatientInfo = copy(
         allergies = allergies.map(PatientInfoRules::normalizeText),
+        noKnownAllergies = noKnownAllergies && allergies.isEmpty(),
         conditions = conditions.map(PatientInfoRules::normalizeText),
         snsNumber = PatientInfoRules.normalizeOptional(snsNumber),
         familyDoctor = PatientInfoRules.normalizeOptional(familyDoctor),

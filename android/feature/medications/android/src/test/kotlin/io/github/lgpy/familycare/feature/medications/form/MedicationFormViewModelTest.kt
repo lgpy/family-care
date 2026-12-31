@@ -19,9 +19,13 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationSuggestion
 import io.github.lgpy.familycare.feature.medications.medication
 import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.testPatientId
+import io.github.lgpy.familycare.feature.medications.ui.LengthFormState
+import io.github.lgpy.familycare.feature.medications.ui.LengthMode
 import io.github.lgpy.familycare.feature.medications.withRegimens
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +57,7 @@ class MedicationFormViewModelTest {
     private lateinit var catalog: FakeMedicationCatalogRepository
 
     private val lisbon = ZoneId.of("Europe/Lisbon")
+    private val now = LocalDateTime.of(2026, 11, 13, 12, 0).atZone(lisbon)
 
     @Before
     fun setUp() {
@@ -79,6 +84,7 @@ class MedicationFormViewModelTest {
         catalogRepository = catalog,
         newId = { "generated-id" },
         timeZone = lisbon,
+        now = { now.toInstant() },
     )
 
     @Test
@@ -877,6 +883,77 @@ class MedicationFormViewModelTest {
 
             viewModel.onLowStockThresholdChanged("10")
             assertTrue(viewModel.uiState.value.isDirty)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `seven days three times a day is 21 doses from the next dose on`() = runTest {
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            awaitWhere { it.loaded }
+            viewModel.onNameChanged("Medicine A")
+            viewModel.onStartDateChanged("2026-11-13")
+            viewModel.onCustomTimeAdded(0, 0)
+            viewModel.onCustomTimeAdded(16, 0)
+            viewModel.onLengthChanged(viewModel.uiState.value.length.withMode(LengthMode.DAYS, now.toLocalDate()))
+
+            val course = checkNotNull(viewModel.uiState.value.course(now.toInstant(), lisbon))
+            assertEquals(21, course.count)
+            assertEquals(LocalDateTime.of(2026, 11, 13, 16, 0), course.first.scheduledLocal)
+            viewModel.save()
+
+            val regimen = meds.created.single().regimen
+            assertEquals(Instant.parse("2026-11-20T08:00:00Z"), regimen.lastDoseAt)
+            assertEquals(LocalDate.of(2026, 11, 20), regimen.endDate)
+            assertNull(meds.created.single().medication.reviewOn)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `not sure yet stores a review date and no end`() = runTest {
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            awaitWhere { it.loaded }
+            viewModel.onNameChanged("Medicine A")
+            viewModel.onLengthChanged(viewModel.uiState.value.length.withMode(LengthMode.NOT_SURE, now.toLocalDate()))
+            viewModel.save()
+
+            val call = meds.created.single()
+            assertEquals(LocalDate.of(2026, 11, 27), call.medication.reviewOn)
+            assertNull(call.regimen.endDate)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a last day before the first dose is refused`() = runTest {
+        val viewModel = viewModel()
+        viewModel.uiState.test {
+            awaitWhere { it.loaded }
+            viewModel.onNameChanged("Medicine A")
+            viewModel.onStartDateChanged("2026-11-13")
+            viewModel.onLengthChanged(
+                LengthFormState(mode = LengthMode.UNTIL_DATE, lastDay = LocalDate.of(2026, 11, 13)),
+            )
+            viewModel.save()
+
+            // 08:00 has passed, so that day has no dose left.
+            assertEquals(setOf(MedicationField.REGIMEN_END_DATE), viewModel.uiState.value.errors)
+            assertTrue(meds.created.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `editing the details keeps the review date`() = runTest {
+        meds.setMedication(withRegimens(medication().copy(reviewOn = LocalDate.of(2026, 11, 27))))
+        val viewModel = viewModel(medicationId = "med-1")
+        viewModel.uiState.test {
+            awaitWhere { it.loaded }
+            viewModel.save()
+            assertEquals(LocalDate.of(2026, 11, 27), meds.updated.single().reviewOn)
             cancelAndIgnoreRemainingEvents()
         }
     }

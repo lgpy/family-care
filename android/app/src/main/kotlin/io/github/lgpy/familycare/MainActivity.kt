@@ -16,6 +16,7 @@ import io.github.lgpy.familycare.navigation.FamilyCareApp
 import io.github.lgpy.familycare.ui.AuthGate
 import io.github.lgpy.familycare.ui.OrderedPatientColors
 import io.github.lgpy.familycare.ui.circle.CircleGate
+import io.github.lgpy.familycare.ui.circle.RecordAppOpened
 import io.github.lgpy.familycare.ui.profile.ProfileLanguageSync
 
 /** Pending values are merged, rather than cleared by an unrelated intent. */
@@ -94,6 +95,8 @@ class MainActivity : ComponentActivity() {
                         // D8: a new phone follows the account's language until
                         // the user chooses one here.
                         ProfileLanguageSync()
+                        // D42: the circle sees which version this phone runs.
+                        RecordAppOpened()
                         CircleGate {
                             FamilyCareApp(
                                 initialRoute = pendingRoute,

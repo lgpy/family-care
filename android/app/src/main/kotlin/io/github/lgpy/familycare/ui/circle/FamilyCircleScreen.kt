@@ -6,25 +6,26 @@ import android.content.Context
 import android.content.Intent
 import android.text.format.DateFormat
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -39,11 +40,16 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
@@ -53,17 +59,23 @@ import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.CapsuleCatLoader
+import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.InitialAvatar
+import io.github.lgpy.familycare.core.ui.components.PushedScreenHeader
+import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 import java.util.Date
 import kotlin.time.Instant
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * More → Family circle: the circle's name and members, and — for the owner —
+ * More → Circle members: the circle's name and members, and — for the owner —
  * the invitations (docs/ux/screens.md §7).
  *
- * Members come from the local database. The pending-invitation list is an online
- * read, so it is fetched on entry and can be refreshed; every online action shows
- * its failure ("no connection") instead of failing silently.
+ * Members come from the local database. The list of people waiting to join is an
+ * online read, fetched on entry; when that fails it says so and offers to try
+ * again. Every other online action shows its failure too.
  *
  * [focusInviteEmail] is set by More → "Invite someone": the same screen opens
  * with the invite email field focused and its keyboard up, so the row lands
@@ -96,134 +108,102 @@ fun FamilyCircleScreen(
         }
     }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
+    Column(modifier = modifier.fillMaxSize()) {
+        PushedScreenHeader(title = stringResource(R.string.more_circle_members), onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            if (!uiState.loaded) {
+                CapsuleCatLoader()
             }
-            Text(
-                text = stringResource(R.string.family_circle_title),
-                style = MaterialTheme.typography.headlineMedium,
+
+            SectionTitle(
+                uiState.circleName.ifEmpty { stringResource(R.string.family_circle_members_title) },
             )
-        }
-
-        if (!uiState.loaded) {
-            CapsuleCatLoader()
-        }
-
-        if (uiState.circleName.isNotEmpty()) {
-            Text(
-                text = uiState.circleName,
-                style = MaterialTheme.typography.titleLarge,
-            )
-        }
-
-        uiState.actionError?.let { error ->
-            ErrorText(text = stringResource(error.messageRes()))
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-        Text(
-            text = stringResource(R.string.family_circle_members_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        uiState.members.forEach { member ->
-            MemberRow(
-                member = member,
-                canRemove = uiState.isOwner && !member.isMe,
-                onRemove = { viewModel.requestRemoveMember(member) },
-            )
-        }
-
-        if (uiState.isOwner) {
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            Text(
-                text = stringResource(R.string.family_circle_invite_title),
-                style = MaterialTheme.typography.titleMedium,
-            )
-            Text(
-                text = stringResource(R.string.family_circle_invite_body),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            OutlinedTextField(
-                value = email,
-                onValueChange = {
-                    email = it
-                    viewModel.dismissError()
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .focusRequester(inviteFocus),
-                enabled = !uiState.inviteBusy,
-                singleLine = true,
-                label = { Text(text = stringResource(R.string.family_circle_invite_email_label)) },
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    keyboardType = KeyboardType.Email,
-                    imeAction = ImeAction.Done,
-                ),
-            )
-            uiState.inviteError?.let { error ->
+            uiState.actionError?.let { error ->
                 ErrorText(text = stringResource(error.messageRes()))
             }
-            Button(
-                onClick = { viewModel.invite(email) },
-                enabled = !uiState.inviteBusy,
-            ) {
-                Text(text = stringResource(R.string.family_circle_invite_action))
+            uiState.members.forEach { member ->
+                MemberRow(
+                    member = member,
+                    version = uiState.versions[member.userId],
+                    canRemove = uiState.isOwner && !member.isMe,
+                    onRemove = { viewModel.requestRemoveMember(member) },
+                )
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            if (uiState.isOwner) {
+                SectionTitle(R.string.family_circle_invite_title)
                 Text(
-                    text = stringResource(R.string.family_circle_pending_title),
-                    style = MaterialTheme.typography.titleMedium,
+                    text = stringResource(R.string.family_circle_invite_body),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                TextButton(
-                    onClick = viewModel::refreshInvitations,
-                    enabled = !uiState.invitationsLoading,
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = {
+                        email = it
+                        viewModel.dismissError()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .focusRequester(inviteFocus),
+                    enabled = !uiState.inviteBusy,
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.family_circle_invite_email_label)) },
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        keyboardType = KeyboardType.Email,
+                        imeAction = ImeAction.Done,
+                    ),
+                )
+                uiState.inviteError?.let { error ->
+                    ErrorText(text = stringResource(error.messageRes()))
+                }
+                Button(
+                    onClick = { viewModel.invite(email) },
+                    enabled = !uiState.inviteBusy,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) {
-                    Text(text = stringResource(R.string.family_circle_pending_refresh))
+                    Text(text = stringResource(R.string.family_circle_invite_action))
+                }
+
+                SectionTitle(R.string.family_circle_pending_title)
+                uiState.invitations.forEach { invitation ->
+                    InvitationRow(
+                        invitation = invitation,
+                        onRevoke = { viewModel.requestRevoke(invitation) },
+                    )
+                }
+                // One message at a time: an unread list is not an empty one.
+                when {
+                    uiState.invitationsLoading -> CircularProgressIndicator()
+                    uiState.invitationsError != null -> CircleCard {
+                        Text(
+                            text = stringResource(R.string.family_circle_pending_error),
+                            style = MaterialTheme.typography.bodyLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        FilledTonalButton(onClick = viewModel::refreshInvitations) {
+                            Text(text = stringResource(R.string.family_circle_pending_retry))
+                        }
+                    }
+
+                    uiState.invitationsLoaded && uiState.invitations.isEmpty() -> Text(
+                        text = stringResource(R.string.family_circle_pending_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
-
-            if (uiState.invitationsLoading) {
-                CircularProgressIndicator()
-            }
-            uiState.invitationsError?.let { error ->
-                ErrorText(text = stringResource(error.messageRes()))
-            }
-            if (uiState.invitationsLoaded && uiState.invitations.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.family_circle_pending_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-            uiState.invitations.forEach { invitation ->
-                InvitationRow(
-                    invitation = invitation,
-                    onRevoke = { viewModel.requestRevoke(invitation) },
-                )
-            }
         }
-
-        Spacer(modifier = Modifier.height(24.dp))
     }
 
     uiState.shownInvite?.let { invite ->
@@ -348,11 +328,52 @@ fun FamilyCircleScreen(
 }
 
 @Composable
+private fun SectionTitle(@StringRes text: Int) {
+    SectionTitle(stringResource(text))
+}
+
+@Composable
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier
+            .padding(top = 12.dp)
+            .semantics { heading() },
+    )
+}
+
+/** One rounded row, the look of a member and of an invitation. */
+@Composable
+private fun CircleCard(content: @Composable RowScope.() -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .heightIn(min = 56.dp)
+            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content,
+    )
+}
+
+/**
+ * The member's name, then "Owner · app up to date". A phone that is behind says
+ * so in amber on its own line, with the day it was last opened: that tells an old
+ * phone in use from one put away. A phone from before D42 cannot say its version,
+ * so the line says what to do.
+ */
+@Composable
 private fun MemberRow(
     member: CircleMember,
+    version: MemberVersion?,
     canRemove: Boolean,
     onRemove: () -> Unit,
 ) {
+    val scheme = MaterialTheme.colorScheme
     val rawName = member.displayName
         ?: stringResource(R.string.family_circle_member_unnamed)
     val name = if (member.isMe) {
@@ -360,25 +381,72 @@ private fun MemberRow(
     } else {
         rawName
     }
+    val role = stringResource(member.role.labelRes())
+    val upToDate = version != null && !version.needsUpdate
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    CircleCard {
+        // Not a patient's colour: a member is not one of the people cared for.
+        InitialAvatar(name = rawName, color = if (member.isMe) scheme.primary else scheme.tertiary)
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = name, style = MaterialTheme.typography.bodyLarge)
             Text(
-                text = stringResource(member.role.labelRes()),
-                style = MaterialTheme.typography.bodyMedium,
+                text = name,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
             )
+            Text(
+                text = if (upToDate) {
+                    stringResource(R.string.family_circle_role_up_to_date, role)
+                } else {
+                    role
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+            if (!upToDate) OldVersionLines(name = rawName, version = version)
         }
         if (canRemove) {
             TextButton(onClick = onRemove) {
                 Text(text = stringResource(R.string.family_circle_remove))
             }
         }
+    }
+}
+
+@Composable
+private fun OldVersionLines(name: String, version: MemberVersion?) {
+    val accent = FamilyCareTheme.colors.attentionAccent
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = FcIcons.ErrorFilled,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            text = version?.let { stringResource(R.string.family_circle_version_old, it.versionName) }
+                ?: stringResource(R.string.family_circle_version_unknown),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = accent,
+        )
+    }
+    Text(
+        text = version?.let { stringResource(R.string.family_circle_last_opened, dayAndMonth(it.lastOpenedOn)) }
+            ?: stringResource(R.string.family_circle_version_ask, name),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+/** "26 Dec", in the locale's own order. */
+@Composable
+private fun dayAndMonth(date: LocalDate): String {
+    val locale = LocalConfiguration.current.locales[0]
+    return remember(date, locale) {
+        date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, "dMMM"), locale))
     }
 }
 
@@ -390,12 +458,7 @@ private fun InvitationRow(
     val context = LocalContext.current
     val expires = invitation.expiresAt?.let { formatDate(context, it) }
 
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    CircleCard {
         Column(modifier = Modifier.weight(1f)) {
             Text(text = invitation.email, style = MaterialTheme.typography.bodyLarge)
             if (expires != null) {

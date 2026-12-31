@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +27,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -43,41 +45,50 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
-import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.StockMeter
+import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.stockMeterFraction
+import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.data.MedicationWithRegimens
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
+import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.domain.StockSummary
-import io.github.lgpy.familycare.feature.medications.ui.PrescriptionState
 import io.github.lgpy.familycare.feature.medications.ui.FieldError
 import io.github.lgpy.familycare.feature.medications.ui.MedsInstructionsItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
-import io.github.lgpy.familycare.feature.medications.ui.MedsTimeChip
 import io.github.lgpy.familycare.feature.medications.ui.PillLookSheet
+import io.github.lgpy.familycare.feature.medications.ui.PrescriptionState
+import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
+import io.github.lgpy.familycare.feature.medications.ui.amountWithUnit
+import io.github.lgpy.familycare.feature.medications.ui.enoughToFinishText
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
 import io.github.lgpy.familycare.feature.medications.ui.localizedDate
 import io.github.lgpy.familycare.feature.medications.ui.localizedMonthYear
+import io.github.lgpy.familycare.feature.medications.ui.localizedShortDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import io.github.lgpy.familycare.feature.medications.ui.prescriptionState
+import io.github.lgpy.familycare.feature.medications.ui.regimenDaysText
+import io.github.lgpy.familycare.feature.medications.ui.regimenDoseLines
 import io.github.lgpy.familycare.feature.medications.ui.regimenSummary
 import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import java.math.BigDecimal
@@ -130,6 +141,7 @@ fun MedicationDetailScreen(
             canWrite = uiState.canWrite,
             stopped = stopped,
             canDiscard = uiState.stock != null,
+            scheduleUnreadable = uiState.medication?.scheduleUnreadable == true,
             onBack = onBack,
             onEdit = onEdit,
             onChangeSchedule = onChangeSchedule,
@@ -173,9 +185,35 @@ fun MedicationDetailScreen(
                     onOpenLook = viewModel::requestPillLook,
                 )
 
+                if (uiState.reviewDue && canAct) {
+                    ReviewCard(
+                        patientName = item.patient.displayName,
+                        saving = uiState.savingCourse,
+                        onKeepGoing = viewModel::keepGoing,
+                        onStop = viewModel::requestStop,
+                        onLater = viewModel::reviewTomorrow,
+                    )
+                }
+                uiState.course?.takeIf { !medication.isStoppedAt(now) }?.let { course ->
+                    CourseSection(
+                        course = course,
+                        extension = uiState.extension,
+                        canExtend = uiState.canExtend,
+                        saving = uiState.savingCourse,
+                        onExtend = viewModel::requestExtension,
+                        onDaysChanged = viewModel::onExtensionDaysChanged,
+                        onDaysStep = viewModel::onExtensionDaysStep,
+                        onConfirm = viewModel::confirmExtension,
+                        onCancel = viewModel::dismissExtension,
+                    )
+                }
+
                 WhenSection(
                     regimen = item.currentRegimen,
+                    stockUnit = medication.stockUnit,
+                    unreadable = item.scheduleUnreadable,
                     foodNote = medication.instructions,
+                    reviewOn = medication.reviewOn?.takeIf { !uiState.reviewDue && medication.stoppedAt == null },
                     canEdit = canAct && item.currentRegimen != null,
                     onChange = onChangeSchedule,
                 )
@@ -187,7 +225,9 @@ fun MedicationDetailScreen(
                     if (overview.tracked || canAct) {
                         StockSection(
                             summary = overview.summary,
+                            adding = uiState.extension?.added?.quantity ?: BigDecimal.ZERO,
                             tracked = overview.tracked,
+                            scheduleUnreadable = item.scheduleUnreadable,
                             stockUnit = medication.stockUnit,
                             canWrite = canAct,
                             onRefill = viewModel::requestRefill,
@@ -201,7 +241,7 @@ fun MedicationDetailScreen(
                 }
 
                 if (uiState.history.isNotEmpty()) {
-                    HistorySection(history = uiState.history)
+                    HistorySection(history = uiState.history, stockUnit = medication.stockUnit)
                 }
 
                 LogSection(entries = uiState.recentEntries)
@@ -235,9 +275,23 @@ fun MedicationDetailScreen(
     }
 
     uiState.stockAction?.let { action ->
+        val medicine = uiState.medication?.medication
+        if (action == StockAction.REFILL && medicine != null) {
+            RefillSheet(
+                medicine = listOfNotNull(medicine.name, medicine.strength).joinToString(" "),
+                stockUnit = medicine.stockUnit,
+                current = uiState.stock?.takeIf { it.tracked }?.summary?.displayStock,
+                saving = uiState.recordingStock,
+                errors = uiState.stockErrors,
+                onQuantityChanged = viewModel::onStockQuantityChanged,
+                onDismiss = viewModel::dismissStock,
+                onConfirm = viewModel::confirmStock,
+            )
+            return@let
+        }
         StockDialog(
             uiState = uiState,
-            action = action,
+            discard = action == StockAction.DISCARD,
             onDismiss = viewModel::dismissStock,
             onQuantityChanged = viewModel::onStockQuantityChanged,
             onReasonChanged = viewModel::onStockReasonChanged,
@@ -255,6 +309,8 @@ private fun DetailTopBar(
     canWrite: Boolean,
     stopped: Boolean,
     canDiscard: Boolean,
+    /** A schedule this app cannot read cannot be changed or stopped here (D42). */
+    scheduleUnreadable: Boolean,
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onChangeSchedule: () -> Unit,
@@ -262,7 +318,8 @@ private fun DetailTopBar(
     onStop: () -> Unit,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
-    val hasMenu = canWrite && (!stopped || canDiscard)
+    val canChangeSchedule = !stopped && !scheduleUnreadable
+    val hasMenu = canWrite && (canChangeSchedule || canDiscard)
 
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) {
@@ -289,7 +346,7 @@ private fun DetailTopBar(
                     )
                 }
                 DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                    if (!stopped) {
+                    if (canChangeSchedule) {
                         DropdownMenuItem(
                             text = { Text(text = stringResource(R.string.meds_detail_change)) },
                             leadingIcon = { Icon(imageVector = FcIcons.Schedule, contentDescription = null) },
@@ -302,28 +359,19 @@ private fun DetailTopBar(
                     if (canDiscard) {
                         DropdownMenuItem(
                             text = { Text(text = stringResource(R.string.meds_stock_discard)) },
-                            leadingIcon = { Icon(imageVector = FcIcons.Tally3, contentDescription = null) },
+                            leadingIcon = { Icon(imageVector = FcIcons.Inventory2, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onDiscard()
                             },
                         )
                     }
-                    if (!stopped) {
+                    if (canChangeSchedule) {
+                        // Apart from the others, so it is not pressed for one of them.
+                        HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
                         DropdownMenuItem(
-                            text = {
-                                Text(
-                                    text = stringResource(R.string.meds_detail_stop),
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = FcIcons.Error,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                            },
+                            text = { Text(text = stringResource(R.string.meds_detail_stop)) },
+                            leadingIcon = { Icon(imageVector = FcIcons.Warning, contentDescription = null) },
                             onClick = {
                                 menuOpen = false
                                 onStop()
@@ -338,7 +386,8 @@ private fun DetailTopBar(
 
 /**
  * The large pill tile with its palette badge, then the name with the strength
- * as one title, and the meta row: the patient (avatar, 18 dp) and the form.
+ * as one title, and the meta row: the patient (avatar, 18 dp), and the form when
+ * the amounts below do not already say it ("1 tablet").
  *
  * The badge is a 30 dp circle inside a 48 dp target, so it is comfortable to
  * tap without growing the tile. The title never truncates: a long name wraps
@@ -422,25 +471,29 @@ private fun MedicationHero(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                MedsMetaItem(
-                    icon = FcIcons.Pill,
-                    text = stringResource(medication.form.labelRes()),
-                )
+                val formToken = medication.form.name.lowercase().removeSuffix("s")
+                if (formToken != medication.stockUnit.trim().lowercase()) {
+                    MedsMetaItem(
+                        icon = FcIcons.Pill,
+                        text = stringResource(medication.form.labelRes()),
+                    )
+                }
             }
         }
     }
 }
 
 /**
- * **When**: the current schedule as a summary plus one chip per dose time with
- * its time-of-day icon and amount, and the food note when the medication has
- * instructions. The whole row opens the existing change-regimen screen.
+ * **When**: the amount and times, then the days, each said once, and the food
+ * note when the medication has instructions. The whole row opens the existing change-regimen screen.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun WhenSection(
     regimen: Regimen?,
+    stockUnit: String,
+    unreadable: Boolean,
     foodNote: String?,
+    reviewOn: LocalDate?,
     canEdit: Boolean,
     onChange: () -> Unit,
 ) {
@@ -458,27 +511,35 @@ private fun WhenSection(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                Text(
-                    text = regimen?.let { regimenSummary(it) }
-                        ?: stringResource(R.string.meds_stock_no_schedule),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                )
-                if (regimen != null) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        regimen.sortedTimes().forEach { doseTime ->
-                            MedsTimeChip(
-                                time = doseTime.time,
-                                quantity = doseTime.quantity,
-                                icon = FcIcons.Schedule,
-                            )
-                        }
+                if (regimen == null) {
+                    Text(
+                        text = stringResource(
+                            if (unreadable) R.string.meds_unreadable_body else R.string.meds_stock_no_schedule,
+                        ),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold,
+                    )
+                } else {
+                    regimenDoseLines(regimen, stockUnit).forEach { line ->
+                        Text(
+                            text = line,
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
+                    Text(
+                        text = regimenDaysText(regimen),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 foodNote?.let { note -> MedsInstructionsItem(note) }
+                reviewOn?.let {
+                    MedsMetaItem(
+                        icon = FcIcons.Event,
+                        text = stringResource(R.string.meds_review_on, localizedShortDate(it)),
+                    )
+                }
             }
             if (canEdit) {
                 Icon(
@@ -500,12 +561,19 @@ private fun WhenSection(
  * domain starts an uncounted ledger at 0, which would read as "0 tablets,
  * 0 days left", but the app was never told what is in the box. The buttons
  * stay, since they are how tracking starts.
+ *
+ * For a treatment that ends, the line says whether the stock covers the doses
+ * left, [adding] included while "Add more days" is open; the days left only
+ * matter when it does not.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun StockSection(
     summary: StockSummary,
+    adding: BigDecimal,
     tracked: Boolean,
+    /** How long the stock lasts is then unknown: only the count is shown (D42). */
+    scheduleUnreadable: Boolean,
     stockUnit: String,
     canWrite: Boolean,
     onRefill: () -> Unit,
@@ -538,13 +606,25 @@ private fun StockSection(
                 )
             }
 
-            if (days != null) {
+            val needed = summary.neededToFinish?.plus(adding).takeUnless { scheduleUnreadable }
+            val covered = needed != null && summary.displayStock >= needed
+            // Nothing left to take and nothing left over needs no line.
+            if (needed != null && (needed.signum() > 0 || summary.displayStock.signum() > 0)) {
+                Text(
+                    text = enoughToFinishText(summary.displayStock, needed, stockUnit),
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = if (covered) null else FontWeight.Bold,
+                )
+            }
+            if (scheduleUnreadable) {
+                Unit
+            } else if (days != null && !covered) {
                 StockMeter(
                     daysLeft = pluralStringResource(R.plurals.meds_stock_days_left, days, days),
                     fraction = stockMeterFraction(days),
                     low = summary.low,
                 )
-            } else {
+            } else if (needed == null) {
                 Text(
                     text = stringResource(R.string.meds_stock_no_schedule),
                     style = MaterialTheme.typography.bodyMedium,
@@ -638,7 +718,7 @@ private fun PrescriptionSection(medication: Medication) {
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                     color = when (state) {
-                        PrescriptionState.NEEDED -> MaterialTheme.colorScheme.error
+                        PrescriptionState.NEEDED -> FamilyCareTheme.colors.attentionAccent
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                 )
@@ -656,7 +736,7 @@ private fun PrescriptionSection(medication: Medication) {
 
 /** **Earlier schedules**, oldest first; the history is kept when a version ends. */
 @Composable
-private fun HistorySection(history: List<Regimen>) {
+private fun HistorySection(history: List<Regimen>, stockUnit: String) {
     MedsSectionTitle(
         icon = FcIcons.History,
         title = stringResource(R.string.meds_detail_history),
@@ -664,7 +744,7 @@ private fun HistorySection(history: List<Regimen>) {
     SectionCard {
         history.forEach { regimen ->
             Text(
-                text = historyLine(regimen),
+                text = historyLine(regimen, stockUnit),
                 style = MaterialTheme.typography.bodyMedium,
             )
         }
@@ -689,7 +769,10 @@ private fun LogSection(entries: List<DoseLogEntry>) {
             val whenText = localizedDate(entry.scheduledLocal.toLocalDate()) +
                 stringResource(R.string.meds_list_separator) +
                 formatTime(entry.scheduledLocal.toLocalTime())
-            val what = stringResource(
+            val what = if (entry.skipReason == SkipReason.NOT_RECORDED) {
+                // Cleared from the missed list: nobody said it was skipped (D40).
+                stringResource(R.string.meds_log_not_recorded)
+            } else stringResource(
                 if (entry.outcome == DoseOutcome.TAKEN) {
                     R.string.meds_status_taken
                 } else {
@@ -718,7 +801,7 @@ private fun LogSection(entries: List<DoseLogEntry>) {
  * a plain container and its content owns any interaction.
  */
 @Composable
-private fun SectionCard(
+internal fun SectionCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -752,10 +835,10 @@ private fun SectionCard(
     }
 }
 
-/** "1 at 08:00, daily until 3 Mar 2027" / "… since 10 Mar 2027". */
+/** "1 tablet at 08:00, every day until 3 Mar 2027" / "… since 10 Mar 2027". */
 @Composable
-private fun historyLine(regimen: Regimen): String {
-    val summary = regimenSummary(regimen)
+private fun historyLine(regimen: Regimen, stockUnit: String): String {
+    val summary = regimenSummary(regimen, stockUnit)
     val end = regimen.endDate
     return if (end == null) {
         stringResource(R.string.meds_history_since, summary, localizedDate(regimen.startDate))
@@ -764,59 +847,74 @@ private fun historyLine(regimen: Regimen): String {
     }
 }
 
-/** Refill, recount and discard: one quantity, plus a reason for a discard. */
+/** Recount and discard: one quantity, plus a reason for a discard. A refill is [RefillSheet]. */
 @Composable
 private fun StockDialog(
     uiState: MedicationDetailUiState,
-    action: StockAction,
+    discard: Boolean,
     onDismiss: () -> Unit,
     onQuantityChanged: (String) -> Unit,
     onReasonChanged: (String) -> Unit,
     onConfirm: () -> Unit,
 ) {
+    val stockUnit = uiState.medication?.medication?.stockUnit.orEmpty()
+    val current = uiState.stock?.takeIf { it.tracked }?.summary?.displayStock
+    val largeText = LocalDensity.current.fontScale > 1.3f
     AlertDialog(
         onDismissRequest = onDismiss,
         title = {
             Text(
                 text = stringResource(
-                    when (action) {
-                        StockAction.REFILL -> R.string.meds_stock_refill_title
-                        StockAction.RECOUNT -> R.string.meds_stock_recount_title
-                        StockAction.DISCARD -> R.string.meds_stock_discard_title
-                    },
+                    if (discard) R.string.meds_stock_discard_title else R.string.meds_stock_recount_title,
                 ),
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = when (action) {
-                        StockAction.REFILL -> stringResource(R.string.meds_stock_refill_body)
-                        StockAction.RECOUNT -> stringResource(
-                            R.string.meds_stock_count_label,
-                            uiState.medication?.medication?.stockUnit.orEmpty(),
+                    text = when {
+                        discard -> stringResource(R.string.meds_stock_discard_body)
+                        current != null -> stringResource(
+                            R.string.meds_stock_recount_body,
+                            amountWithUnit(current, stockUnit),
                         )
 
-                        StockAction.DISCARD -> stringResource(R.string.meds_stock_discard_body)
+                        else -> stringResource(R.string.meds_stock_recount_uncounted)
                     },
                 )
                 OutlinedTextField(
                     value = uiState.stockQuantity,
                     onValueChange = onQuantityChanged,
                     label = { Text(text = stringResource(R.string.meds_stock_quantity_label)) },
+                    // Large text leaves no room for the unit inside the field.
+                    trailingIcon = if (largeText) {
+                        null
+                    } else {
+                        {
+                            Text(
+                                text = stockUnitLabel(stockUnit, 2),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .widthIn(max = 140.dp)
+                                    .padding(horizontal = 12.dp),
+                            )
+                        }
+                    },
+                    supportingText = if (largeText) {
+                        { Text(text = stockUnitLabel(stockUnit, 2)) }
+                    } else {
+                        null
+                    },
                     isError = MedicationField.STOCK_QUANTITY in uiState.stockErrors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                 )
                 FieldError(
                     MedicationField.STOCK_QUANTITY in uiState.stockErrors,
-                    if (action == StockAction.RECOUNT) {
-                        R.string.meds_error_stock_quantity
-                    } else {
-                        R.string.meds_error_stock_quantity_positive
-                    },
+                    if (discard) R.string.meds_error_stock_quantity_positive else R.string.meds_error_stock_quantity,
                 )
-                if (action == StockAction.DISCARD) {
+                if (discard) {
                     OutlinedTextField(
                         value = uiState.stockReason,
                         onValueChange = onReasonChanged,
@@ -835,11 +933,7 @@ private fun StockDialog(
             TextButton(onClick = onConfirm, enabled = !uiState.recordingStock) {
                 Text(
                     text = stringResource(
-                        when (action) {
-                            StockAction.REFILL -> R.string.meds_stock_refill_action
-                            StockAction.RECOUNT -> R.string.meds_stock_recount_action
-                            StockAction.DISCARD -> R.string.meds_stock_discard_action
-                        },
+                        if (discard) R.string.meds_stock_discard_action else R.string.meds_stock_recount_action,
                     ),
                 )
             }

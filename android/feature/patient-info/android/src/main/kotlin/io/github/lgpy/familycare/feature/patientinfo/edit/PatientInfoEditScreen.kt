@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -142,6 +143,15 @@ fun PatientInfoEditScreen(
                             otherLabel = stringResource(R.string.patient_info_other),
                             error = uiState.hasError(PatientInfoField.ALLERGIES),
                             errorText = stringResource(R.string.patient_info_error_allergies),
+                            none = if (uiState.allergies.isEmpty()) {
+                                NoneChoice(
+                                    label = stringResource(R.string.patient_allergies_none),
+                                    chosen = uiState.noKnownAllergies,
+                                    onToggle = viewModel::toggleNoKnownAllergies,
+                                )
+                            } else {
+                                null
+                            },
                             onRemove = viewModel::removeAllergy,
                             onAdd = viewModel::addAllergyEntry,
                             onOther = {
@@ -381,6 +391,7 @@ private fun TagListEditor(
     onRemove: (Int) -> Unit,
     onAdd: (String) -> Unit,
     onOther: () -> Unit,
+    none: NoneChoice? = null,
 ) {
     val available = suggestions.filterNot { suggestion ->
         selected.any { it.equals(suggestion, ignoreCase = true) }
@@ -428,6 +439,16 @@ private fun TagListEditor(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
+            none?.let { choice ->
+                val scheme = MaterialTheme.colorScheme
+                EntryChip(
+                    label = choice.label,
+                    chosen = choice.chosen,
+                    container = if (choice.chosen) scheme.primaryContainer else Color.Transparent,
+                    content = if (choice.chosen) scheme.onPrimaryContainer else scheme.onSurfaceVariant,
+                    onClick = choice.onToggle,
+                )
+            }
             available.forEach { suggestion ->
                 EntryChip(
                     label = suggestion,
@@ -452,7 +473,13 @@ private fun TagListEditor(
     }
 }
 
-/** One outlined (suggestion) or filled (selected) chip. */
+/** The answer that the list has nothing to hold, offered while it is empty. */
+private class NoneChoice(val label: String, val chosen: Boolean, val onToggle: () -> Unit)
+
+/**
+ * One outlined (suggestion) or filled (selected) chip. [chosen] makes it an
+ * on/off choice, so TalkBack says which it is.
+ */
 @Composable
 private fun EntryChip(
     label: String,
@@ -461,6 +488,7 @@ private fun EntryChip(
     trailingIcon: ImageVector? = null,
     container: Color = Color.Transparent,
     content: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    chosen: Boolean? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
     val borderColor = if (container == Color.Transparent) {
@@ -480,7 +508,13 @@ private fun EntryChip(
                     Modifier
                 },
             )
-            .clickable(role = Role.Button, onClick = onClick)
+            .then(
+                if (chosen == null) {
+                    Modifier.clickable(role = Role.Button, onClick = onClick)
+                } else {
+                    Modifier.toggleable(value = chosen, role = Role.Checkbox) { onClick() }
+                },
+            )
             .heightIn(min = 40.dp)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,

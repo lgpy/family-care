@@ -13,7 +13,15 @@ import java.time.temporal.ChronoUnit
  * mapped onto [DAILY], because that would silently change when doses are due:
  * [fromServer] returns null.
  */
-enum class ScheduleType(val serverValue: String) {
+enum class ScheduleType(
+    val serverValue: String,
+    /**
+     * The oldest app `versionCode` that can read this schedule, 0 when every
+     * version can. A type added later sets the version it ships in, so Today can
+     * name the phones that would miss it (D42).
+     */
+    val minAppVersion: Int = 0,
+) {
     /** Every day at the regimen's times. */
     DAILY("daily"),
 
@@ -79,8 +87,10 @@ object WeekdayMask {
  *
  * A dose change ends the current version on the day before the change and
  * inserts a new version from that day ([RegimenRules.changeRegimen]); history
- * stays accurate ("5 mg until 3 March, 10 mg since"). Only [endDate] may move,
- * and only earlier, when a treatment is stopped ([RegimenRules.stop]).
+ * stays accurate ("5 mg until 3 March, 10 mg since"). Only its length may move
+ * ([endDate] with [lastDoseAt]): earlier when a treatment is stopped
+ * ([RegimenRules.stop]), either way when its end is changed before it is reached
+ * ([RegimenRules.changeLength], D41).
  *
  * Dates are local dates in [timeZone]: a regimen never crosses zones, and the
  * zone is part of the version so a dose computed for a past day keeps its
@@ -97,6 +107,9 @@ object WeekdayMask {
  *   local time. Duplicate times are rejected by [RegimenRules.validate].
  * @param firstDoseAt No slot exists before this instant. Set when a medicine is
  *   added partway through its start day; null means every slot counts.
+ * @param lastDoseAt No slot exists after this instant. Set when the treatment
+ *   lasts a number of days or doses, so it can end partway through [endDate];
+ *   null means every slot on [endDate] counts. Never set without [endDate].
  */
 data class Regimen(
     val id: RegimenId,
@@ -109,6 +122,7 @@ data class Regimen(
     val weekdays: Int? = null,
     val intervalDays: Int? = null,
     val firstDoseAt: Instant? = null,
+    val lastDoseAt: Instant? = null,
 ) {
 
     /** Whether the regimen is still open (no end date yet). */

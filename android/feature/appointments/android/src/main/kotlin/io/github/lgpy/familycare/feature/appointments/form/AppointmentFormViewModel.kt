@@ -59,8 +59,8 @@ class AppointmentFormViewModel(
         AppointmentFormUiState(
             isEdit = appointmentId != null,
             patientId = patientIdArg?.takeIf { it.isNotBlank() },
+            patientFixed = appointmentId != null || followUpOfArg != null || !patientIdArg.isNullOrBlank(),
             followUpOf = followUpOfArg,
-            date = now().atZone(zone).toLocalDate(),
             timeZone = zone.id,
             loaded = appointmentId == null && followUpOfArg == null,
         ),
@@ -135,7 +135,7 @@ class AppointmentFormViewModel(
                                 current.copy(loaded = true)
                             } else {
                                 // "Schedule follow-up" pre-fills a new appointment
-                                // from the earlier one, keeping today's date.
+                                // from the earlier one; the day and time are new.
                                 current.copy(
                                     loaded = true,
                                     prefilled = true,
@@ -162,8 +162,8 @@ class AppointmentFormViewModel(
 
     fun onKind(kind: AppointmentKind) = state.update { it.copy(kind = kind) }
     fun onTitle(value: String) = state.update { it.copy(title = value) }
-    fun onDate(value: LocalDate) = state.update { it.copy(date = value) }
-    fun onTime(value: LocalTime) = state.update { it.copy(time = value) }
+    fun onDate(value: LocalDate) = state.update { it.copy(date = value).withPassedCheck() }
+    fun onTime(value: LocalTime) = state.update { it.copy(time = value).withPassedCheck() }
     fun onDuration(value: String) = state.update { it.copy(durationMinutes = value) }
     fun onPlace(value: String) = state.update { it.copy(place = value) }
     fun onDoctor(value: String) = state.update { it.copy(doctor = value) }
@@ -192,7 +192,9 @@ class AppointmentFormViewModel(
 
     fun save() {
         val current = state.value
-        if (current.saving || !current.canWrite) return
+        if (!current.canSave) return
+        val date = current.date ?: return
+        val time = current.time ?: return
 
         val patientId = current.patientId
         if (patientId == null) {
@@ -211,7 +213,7 @@ class AppointmentFormViewModel(
             id = AppointmentId(appointmentId ?: UUID.randomUUID().toString()),
             patientId = PatientId(patientId),
             kind = current.kind,
-            startsLocal = LocalDateTime.of(current.date, current.time),
+            startsLocal = LocalDateTime.of(date, time),
             timeZone = ZoneId.of(current.timeZone),
             title = current.title.trim().takeIf { it.isNotEmpty() },
             durationMinutes = duration,
@@ -251,6 +253,12 @@ class AppointmentFormViewModel(
             }
         }
     }
+
+    /** Only a day or time chosen here is checked: editing an old visit's notes needs no warning. */
+    private fun AppointmentFormUiState.withPassedCheck(): AppointmentFormUiState = copy(
+        chosenTimePassed = date != null && time != null &&
+            LocalDateTime.of(date, time).atZone(ZoneId.of(timeZone)).toInstant().isBefore(now()),
+    )
 
     /**
      * Refreshes the recently used places: the latest past appointments of the
@@ -296,10 +304,15 @@ data class AppointmentFormUiState(
     /** At least one source row was applied; later emissions must not overwrite edits. */
     val prefilled: Boolean = false,
     val patientId: String? = null,
+    /** The form came from a person, or from an appointment, so the person cannot be changed. */
+    val patientFixed: Boolean = false,
     val kind: AppointmentKind = AppointmentKind.CONSULTATION,
     val title: String = "",
-    val date: LocalDate = LocalDate.MIN,
-    val time: LocalTime = LocalTime.of(9, 0),
+    /** Null until chosen; nothing is filled in on a new appointment. */
+    val date: LocalDate? = null,
+    val time: LocalTime? = null,
+    /** The day and time chosen in this form have already passed. */
+    val chosenTimePassed: Boolean = false,
     val timeZone: String = ZoneId.systemDefault().id,
     val durationMinutes: String = "",
     val place: String = "",
@@ -322,8 +335,8 @@ data class AppointmentFormUiState(
     val saved: Boolean = false,
 ) {
 
-    /** True when the form came from a patient's tab and the patient is fixed. */
-    val patientFixed: Boolean get() = isEdit || followUpOf != null || patientId != null
+    /** Save waits for a day and a time. */
+    val canSave: Boolean get() = canWrite && !saving && date != null && time != null
 }
 
 /** Fills the form from a stored appointment (edit). */

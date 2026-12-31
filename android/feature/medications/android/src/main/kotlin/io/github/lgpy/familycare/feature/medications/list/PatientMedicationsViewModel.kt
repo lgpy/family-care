@@ -20,7 +20,6 @@ import io.github.lgpy.familycare.feature.medications.domain.WeekdayMask
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -84,6 +83,9 @@ sealed interface PatientMedicationGroupTitle {
 
     /** Medicines with no current regimen. */
     data object NoSchedule : PatientMedicationGroupTitle
+
+    /** The schedule needs a newer version of the app (D42). */
+    data object Unreadable : PatientMedicationGroupTitle
 }
 
 /** One dose time in a By-time group, with the quantity the regimen gives then. */
@@ -104,7 +106,6 @@ data class PatientMedicationDoseAtTime(
 data class PatientMedicationTimeEntry(
     val item: PatientMedicationUi,
     val doses: List<PatientMedicationDoseAtTime> = emptyList(),
-    val alsoAt: List<PatientMedicationGroupTitle> = emptyList(),
     val scheduleType: ScheduleType? = null,
     val weekdayMask: Int? = null,
     val weekdays: List<DayOfWeek> = emptyList(),
@@ -138,8 +139,8 @@ data class PatientMedicationGroup(
 data class OrganizerCardState(
     val visible: Boolean = false,
     val setUp: Boolean = false,
-    val filledThrough: LocalDate? = null,
     val fillDays: Int? = null,
+    val compartmentsPerDay: Int = 0,
     val canWrite: Boolean = false,
 ) {
 
@@ -148,9 +149,6 @@ data class OrganizerCardState(
 
     /** "Set up" is offered only to writers before the organizer exists. */
     val showSetUpButton: Boolean get() = !setUp && canWrite
-
-    /** A seven-day organizer fills a week ("Fill week"); anything else "Fill". */
-    val fillIsWeek: Boolean get() = fillDays == 7
 }
 
 /**
@@ -302,8 +300,8 @@ internal fun organizerCardState(organizer: PillOrganizer?, canWrite: Boolean): O
     return OrganizerCardState(
         visible = canWrite || setUp,
         setUp = setUp,
-        filledThrough = organizer?.filledThrough,
         fillDays = organizer?.days,
+        compartmentsPerDay = organizer?.compartments?.size ?: 0,
         canWrite = canWrite,
     )
 }
@@ -362,9 +360,6 @@ internal fun buildByTimeGroups(
             byCompartment.getOrPut(index) { mutableListOf() } += PatientMedicationTimeEntry(
                 item = item,
                 doses = doses,
-                alsoAt = indices
-                    .filter { it != index }
-                    .map { compartmentTitle(compartments, it) },
                 scheduleType = regimen.scheduleType,
                 weekdayMask = mask,
                 weekdays = weekdays,
@@ -392,12 +387,16 @@ internal fun buildByTimeGroups(
             entries = sorted,
         )
     }
-    if (unscheduled.isNotEmpty()) {
+    val (unreadable, none) = unscheduled.partition { it.item.item.scheduleUnreadable }
+    listOf(
+        PatientMedicationGroupTitle.Unreadable to unreadable,
+        PatientMedicationGroupTitle.NoSchedule to none,
+    ).filter { (_, entries) -> entries.isNotEmpty() }.forEach { (title, entries) ->
         groups += PatientMedicationGroup(
-            title = PatientMedicationGroupTitle.NoSchedule,
+            title = title,
             compartmentIndex = null,
             times = emptyList(),
-            entries = unscheduled.sortedWith(
+            entries = entries.sortedWith(
                 compareBy(
                     { it.medication.name.lowercase() },
                     { it.medication.id.value },

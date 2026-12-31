@@ -36,6 +36,7 @@ internal fun medicationParameters(medication: Medication): List<Any?> = listOf(
     medication.reminderPolicy?.serverValue,
     medication.primaryCaregiverId,
     medication.stoppedAt?.toString(),
+    medication.reviewOn?.let(::formatDate),
 )
 
 /** Parameters of [UPDATE_MEDICATION]: the insert's, less id and patient, plus the filter id. */
@@ -54,6 +55,7 @@ internal fun regimenParameters(regimen: Regimen): List<Any?> = listOf(
     regimen.timeZone.id,
     formatTimes(regimen.times),
     regimen.firstDoseAt?.toString(),
+    regimen.lastDoseAt?.toString(),
 )
 
 /** Parameters of [INSERT_DOSE_LOG], in column order. */

@@ -48,6 +48,7 @@ private const val MEDICATION_SELECT = """
            m.reminder_policy AS reminder_policy,
            m.primary_caregiver_id AS primary_caregiver_id,
            m.stopped_at AS stopped_at,
+           m.review_on AS review_on,
            p.display_name AS patient_display_name,
            p.escalation_delay_minutes AS escalation_delay_minutes,
            p.missed_window_minutes AS missed_window_minutes,
@@ -60,7 +61,8 @@ private const val MEDICATION_SELECT = """
            r.end_date AS end_date,
            r.time_zone AS time_zone,
            r.times AS times,
-           r.first_dose_at AS first_dose_at
+           r.first_dose_at AS first_dose_at,
+           r.last_dose_at AS last_dose_at
     FROM medications m
     JOIN patients p ON p.id = m.patient_id
     LEFT JOIN regimens r ON r.medication_id = m.id
@@ -135,8 +137,8 @@ internal const val INSERT_MEDICATION = """
         id, patient_id, name, active_ingredient, strength, form, stock_unit, instructions,
         requires_prescription, prescription_valid_until, pill_shape, pill_color, pill_color2,
         pill_score, pill_size, low_stock_threshold_days, reminder_policy,
-        primary_caregiver_id, stopped_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        primary_caregiver_id, stopped_at, review_on
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 /**
@@ -162,7 +164,8 @@ internal const val UPDATE_MEDICATION = """
         low_stock_threshold_days = ?,
         reminder_policy = ?,
         primary_caregiver_id = ?,
-        stopped_at = ?
+        stopped_at = ?,
+        review_on = ?
     WHERE id = ?
 """
 
@@ -170,16 +173,29 @@ internal const val UPDATE_MEDICATION = """
 internal const val INSERT_REGIMEN = """
     INSERT INTO regimens (
         id, medication_id, schedule_type, weekdays, interval_days,
-        start_date, end_date, time_zone, times, first_dose_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        start_date, end_date, time_zone, times, first_dose_at, last_dose_at
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+"""
+
+/** Ends a regimen version, when it is stopped or replaced (D9). */
+internal const val UPDATE_REGIMEN_END_DATE = """
+    UPDATE regimens SET end_date = ? WHERE id = ?
 """
 
 /**
- * Ends a regimen version. `end_date` is the only column a regimen may ever
- * change (D9), and the upload policy sends exactly this column.
+ * Moves the end of a regimen version. These two columns are the only ones a
+ * regimen may ever change (D9, D41), and the only ones the upload policy sends.
  */
-internal const val UPDATE_REGIMEN_END_DATE = """
-    UPDATE regimens SET end_date = ? WHERE id = ?
+internal const val UPDATE_REGIMEN_LENGTH = """
+    UPDATE regimens SET end_date = ?, last_dose_at = ? WHERE id = ?
+"""
+
+/**
+ * Sets or clears the day to ask whether to keep taking a medication. The date is
+ * passed twice, so writing the same one again is not a change.
+ */
+internal const val UPDATE_MEDICATION_REVIEW_ON = """
+    UPDATE medications SET review_on = ? WHERE id = ? AND review_on IS NOT ?
 """
 
 /** Marks a medication stopped; its history stays. */

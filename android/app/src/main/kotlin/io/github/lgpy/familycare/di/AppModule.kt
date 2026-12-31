@@ -11,9 +11,11 @@ import io.github.lgpy.familycare.core.data.backend.BackendSettings
 import io.github.lgpy.familycare.core.data.backend.AndroidBackendStorage
 import io.github.lgpy.familycare.core.data.backend.SharedPreferencesBackendConfigStore
 import io.github.lgpy.familycare.core.data.sync.SyncService
+import io.github.lgpy.familycare.core.domain.circle.AppInstallRepository
 import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
 import io.github.lgpy.familycare.core.domain.circle.PatientRepository
 import io.github.lgpy.familycare.core.domain.circle.ProfileRepository
+import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCards
 import io.github.lgpy.familycare.core.ui.export.PatientExportFiles
@@ -47,6 +49,7 @@ import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentRemin
 import io.github.lgpy.familycare.feature.appointments.reminders.AppointmentRemindersStore
 import io.github.lgpy.familycare.feature.medications.dashboard.MedicationsDashboardCard
 import io.github.lgpy.familycare.feature.medications.dashboard.NeedsAttentionDashboardCard
+import io.github.lgpy.familycare.feature.medications.dashboard.UnreadableMedicinesDashboardCard
 import io.github.lgpy.familycare.feature.medications.data.DoseLogRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.MedicationsData
@@ -84,6 +87,7 @@ import io.github.lgpy.familycare.ui.patients.export.AppointmentsExportSource
 import io.github.lgpy.familycare.ui.patients.export.DoseLogExportSource
 import io.github.lgpy.familycare.ui.patients.export.MedicationsExportSource
 import io.github.lgpy.familycare.ui.patients.export.PatientInfoExportSource
+import io.github.lgpy.familycare.ui.patients.export.SessionsExportSource
 import io.github.lgpy.familycare.ui.profile.YourNameViewModel
 import io.github.lgpy.familycare.ui.sync.UploadRejectionViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -140,6 +144,8 @@ val appModule: Module = module {
             supabaseUrl = config.supabaseUrl,
             publishableKey = config.supabasePublishableKey,
             powerSyncUrl = config.powerSyncUrl,
+            appVersionCode = BuildConfig.VERSION_CODE,
+            appVersionName = BuildConfig.VERSION_NAME,
             storageScope = if (settings.isCustom) config.storageKey else null,
             featureTables = listOf(
                 MedicationsData.syncedTables,
@@ -156,6 +162,8 @@ val appModule: Module = module {
     single<CareCircleRepository> { get<DataLayer>().careCircleRepository }
     single<PatientRepository> { get<DataLayer>().patientRepository }
     single<ProfileRepository> { get<DataLayer>().profileRepository }
+    single<AppInstallRepository> { get<DataLayer>().appInstallRepository }
+    single<SessionRepository> { get<DataLayer>().sessionRepository }
     // D30: the owner-only activity feed; online, because the audit log is not synced.
     single<ActivityRepository> { get<DataLayer>().activityRepository }
 
@@ -200,6 +208,8 @@ val appModule: Module = module {
     // One attention card: unconfirmed doses, low stock and reminder health, in
     // that order (mockup `const today`).
     single<DashboardCard>(named("NeedsAttentionDashboardCard")) { NeedsAttentionDashboardCard() }
+    // D42: medicines whose schedule needs a newer version of the app.
+    single<DashboardCard>(named("UnreadableMedicinesDashboardCard")) { UnreadableMedicinesDashboardCard() }
     // M6: upcoming appointments across patients in the next seven days.
     single<DashboardCard>(named("NextSevenDaysDashboardCard")) { NextSevenDaysDashboardCard() }
     single { DashboardCards(getAll<DashboardCard>()) }
@@ -219,7 +229,7 @@ val appModule: Module = module {
         MedicationsTimelineSource(medicationRepository = get(), text = get())
     }
     single<TimelineSource>(named("AppointmentsTimelineSource")) {
-        AppointmentsTimelineSource(appointmentRepository = get(), text = get())
+        AppointmentsTimelineSource(appointmentRepository = get(), sessionRepository = get(), text = get())
     }
     single { PatientHeaders(getAll<PatientHeader>()) }
     single { PatientTabs(getAll<PatientTab>()) }
@@ -258,6 +268,12 @@ val appModule: Module = module {
     single<PatientExportSource>(named("AppointmentsExportSource")) {
         AppointmentsExportSource(
             appointmentRepository = get(),
+            resources = androidContext().resources,
+        )
+    }
+    single<PatientExportSource>(named("SessionsExportSource")) {
+        SessionsExportSource(
+            sessionRepository = get(),
             resources = androidContext().resources,
         )
     }
@@ -414,7 +430,7 @@ val appModule: Module = module {
             exporter = get(),
         )
     }
-    viewModel { FamilyCircleViewModel(careCircleRepository = get()) }
+    viewModel { FamilyCircleViewModel(careCircleRepository = get(), appInstallRepository = get()) }
     viewModel { YourNameViewModel(profileRepository = get()) }
     viewModel { MoreViewModel(profileRepository = get(), statusSource = get()) }
     viewModel { ActivityViewModel(activityRepository = get(), careCircleRepository = get()) }

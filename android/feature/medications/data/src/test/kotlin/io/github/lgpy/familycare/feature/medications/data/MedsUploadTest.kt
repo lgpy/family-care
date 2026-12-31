@@ -17,7 +17,7 @@ import org.junit.Test
  * table without `deleteAllowed` drops every DELETE. What this test pins is that
  * the module declares exactly those policies, so a `dose_log` PATCH or DELETE and
  * a `regimens` DELETE can never reach the queue, and that a regimen update can
- * only ever carry `end_date`.
+ * only ever carry its end.
  *
  * The behaviour against real queued rows (a real PowerSync queue, real PostgREST
  * requests) is in `:feature:medications:data:jvmtests`, where the core's
@@ -67,10 +67,10 @@ class MedsUploadTest {
     }
 
     @Test
-    fun `a regimen is versioned, so an update only ever carries end_date`() {
+    fun `a regimen is versioned, so an update only ever carries its end`() {
         val policy = tables.getValue(REGIMENS_TABLE).upload
 
-        assertEquals(setOf("end_date"), policy.updateColumns)
+        assertEquals(setOf("end_date", "last_dose_at"), policy.updateColumns)
         // A stopped treatment is an end date, not a missing row, and the server
         // grants no DELETE.
         assertFalse(policy.deleteAllowed)
@@ -136,6 +136,7 @@ class MedsUploadTest {
         assertTrue(policy.insertColumns.contains("filled_through"))
         assertTrue(policy.insertColumns.contains("filled_at"))
         assertTrue(policy.insertColumns.contains("filled_by"))
+        assertTrue(policy.insertColumns.contains("fill_groups"))
         // The row belongs to its patient: the server check/trigger refuses a move.
         assertFalse(policy.updateColumns.contains("patient_id"))
         assertEquals(policy.insertColumns - "patient_id", policy.updateColumns)
@@ -154,7 +155,7 @@ class MedsUploadTest {
     fun `organizer compartments are sent as a json value, not as text`() {
         val policy = tables.getValue(PILL_ORGANIZERS_TABLE).upload
 
-        assertEquals(setOf("compartments"), policy.jsonColumns)
+        assertEquals(setOf("compartments", "fill_groups"), policy.jsonColumns)
         assertTrue(policy.decimalColumns.isEmpty())
         assertTrue(policy.booleanColumns.isEmpty())
     }

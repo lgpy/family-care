@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- A square patch with its medicated middle, like the drawn patches in PillImage. -->
+    <path
+        android:pathData="M7,4H17A3,3 0,0 1,20 7V17A3,3 0,0 1,17 20H7A3,3 0,0 1,4 17V7A3,3 0,0 1,7 4Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="2"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M10,9H14A1,1 0,0 1,15 10V14A1,1 0,0 1,14 15H10A1,1 0,0 1,9 14V10A1,1 0,0 1,10 9Z"
+        android:strokeColor="#000000"
+        android:strokeWidth="1.5"
+        android:strokeLineJoin="round" />
+</vector>

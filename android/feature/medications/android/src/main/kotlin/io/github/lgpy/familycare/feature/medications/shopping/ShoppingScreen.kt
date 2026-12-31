@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -27,7 +25,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,7 +40,6 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.R
@@ -53,11 +49,8 @@ import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
-import io.github.lgpy.familycare.feature.medications.domain.MedicationField
-import io.github.lgpy.familycare.feature.medications.ui.FieldError
-import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
-import io.github.lgpy.familycare.feature.medications.ui.localizedDate
+import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import java.time.Instant
 import java.time.LocalDate
@@ -68,8 +61,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * The shopping list (docs/ux/screens.md §5): two icon-headed groups, "Ask for a prescription first" and
  * "Ready to buy". Every row has the medicine's pill picture, its name and
  * strength, the patient (18 dp avatar) and the days left — amber with the error
- * icon, since a line only appears here when it is low — and its prescription
- * state.
+ * icon, since a line only appears here when it is low. The group's heading says
+ * whether a prescription is needed, so the rows do not.
  *
  * Writers get one tonal action per line ("Got prescription" on the first group,
  * "Bought" on the second) plus the secondary "Bought" on a line that still
@@ -167,9 +160,12 @@ fun ShoppingScreen(
     }
 
     uiState.buy?.let { item ->
-        BuyDialog(
-            uiState = uiState,
-            item = item,
+        RefillSheet(
+            medicine = listOfNotNull(item.medication.name, item.strength).joinToString(" "),
+            stockUnit = item.stockUnit,
+            current = item.displayStock,
+            saving = uiState.recording,
+            errors = uiState.buyErrors,
             onQuantityChanged = viewModel::onBuyQuantityChanged,
             onDismiss = viewModel::dismissBuy,
             onConfirm = viewModel::confirmBuy,
@@ -199,7 +195,7 @@ private fun GroupTitle(icon: ImageVector, @StringRes titleRes: Int) {
 
 /**
  * One line: the pill picture, the medicine, the patient's avatar with the days
- * left, and the prescription state. The text block opens the detail screen;
+ * left. The text block opens the detail screen;
  * the actions sit below it so a tap on the body never buys by accident.
  *
  * The first group leads with "Got prescription" and keeps "Bought" as its
@@ -293,11 +289,6 @@ private fun ShoppingRow(
                             }
                         }
                     }
-
-                    MedsMetaItem(
-                        icon = FcIcons.ReceiptLong,
-                        text = prescriptionLine(item),
-                    )
                 }
 
                 if (canWrite) {
@@ -309,6 +300,8 @@ private fun ShoppingRow(
                             FilledTonalButton(
                                 onClick = onPrescription,
                                 modifier = Modifier.heightIn(min = 48.dp),
+                                // Tighter than usual, so both actions fit on one line.
+                                contentPadding = PaddingValues(horizontal = 16.dp),
                             ) {
                                 Icon(
                                     imageVector = FcIcons.ReceiptLong,
@@ -321,6 +314,7 @@ private fun ShoppingRow(
                             TextButton(
                                 onClick = onBought,
                                 modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
                             ) {
                                 Icon(
                                     imageVector = FcIcons.AddShoppingCart,
@@ -349,69 +343,6 @@ private fun ShoppingRow(
             }
         }
     }
-}
-
-/**
- * "Prescription missing" / "Prescription expired on <date>" for a line that
- * needs one, "Prescription valid until <date>" for a line that is ready to buy
- * and has a date, and "No prescription needed" when it has none.
- */
-@Composable
-private fun prescriptionLine(item: ShoppingItem): String = when {
-    item.needsPrescription && item.prescriptionMissing ->
-        stringResource(R.string.shopping_prescription_missing)
-
-    item.needsPrescription -> item.prescriptionValidUntil?.let {
-        stringResource(R.string.shopping_prescription_expired, localizedDate(it))
-    } ?: stringResource(R.string.shopping_prescription_missing)
-
-    item.prescriptionValidUntil != null -> stringResource(
-        R.string.meds_detail_prescription,
-        localizedDate(item.prescriptionValidUntil!!),
-    )
-
-    else -> stringResource(R.string.meds_detail_no_prescription)
-}
-
-/** "How many tablet did you buy?", one quantity — the same refill as the detail. */
-@Composable
-private fun BuyDialog(
-    uiState: ShoppingUiState,
-    item: ShoppingItem,
-    onQuantityChanged: (String) -> Unit,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(text = stringResource(R.string.shopping_buy_title, item.stockUnit)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = uiState.buyQuantity,
-                    onValueChange = onQuantityChanged,
-                    label = { Text(text = stringResource(R.string.meds_stock_quantity_label)) },
-                    isError = MedicationField.STOCK_QUANTITY in uiState.buyErrors,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                    singleLine = true,
-                )
-                FieldError(
-                    MedicationField.STOCK_QUANTITY in uiState.buyErrors,
-                    R.string.meds_error_stock_quantity_positive,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onConfirm, enabled = !uiState.recording) {
-                Text(text = stringResource(R.string.meds_stock_refill_action))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = stringResource(R.string.cancel))
-            }
-        },
-    )
 }
 
 /** The new prescription's last valid day, as a Material date picker. */

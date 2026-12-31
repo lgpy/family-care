@@ -47,6 +47,18 @@ object AppointmentsRoutes {
     const val APPOINTMENT_EDIT: String = "appointments/{$APPOINTMENT_ID_ARG}/edit"
     const val APPOINTMENT_FOLLOW_UP: String = "appointments/{$APPOINTMENT_ID_ARG}/follow-up"
 
+    /** Navigation argument holding the regular sessions being changed. */
+    const val SERIES_ID_ARG: String = "seriesId"
+
+    /** The form that sets up regular sessions (D43). */
+    const val SESSIONS_NEW: String = "sessions/new"
+
+    /** The same form, changing the days or times of existing sessions. */
+    const val SESSIONS_CHANGE: String = "sessions/{$SERIES_ID_ARG}/change"
+
+    /** The route that changes the regular sessions [seriesId]. */
+    fun changeSessions(seriesId: String): String = "sessions/$seriesId/change"
+
     /** The route of the new-appointment form, for [patientId] or (null) for any. */
     fun newAppointment(patientId: String? = null): String =
         "appointments/new?$PATIENT_ID_ARG=${patientId.orEmpty()}"

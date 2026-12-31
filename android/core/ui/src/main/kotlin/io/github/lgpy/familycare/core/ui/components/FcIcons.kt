@@ -51,16 +51,20 @@ object FcIcons {
     val ExpandMore: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_expand_more)
     val MoreVert: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_more_vert)
     val MoreHoriz: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_more_horiz)
+    val Repeat: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_repeat)
     val Close: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_close)
     val Add: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add)
     val AddCircle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_add_circle)
     val Remove: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_remove)
+    val Backspace: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_backspace)
     val Check: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_check)
     val Cancel: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_cancel)
     val Search: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_search)
     val FilterList: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_filter_list)
     val Tune: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_tune)
     val SortByAlpha: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_sort_by_alpha)
+    val DragHandle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_drag_handle)
+    val SwapVert: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_swap_vert)
     val Edit: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_edit)
     val ContentCopy: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_content_copy)
     val IosShare: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_ios_share)
@@ -95,7 +99,7 @@ object FcIcons {
     val Bottle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_bottle)
     val Vaccines: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_vaccines)
     val Inhaler: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_inhaler)
-    val Healing: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_healing)
+    val Patch: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_patch)
     val Tube: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_tube)
     val Prescriptions: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_prescriptions)
     val Inventory2: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_inventory_2)
@@ -216,7 +220,7 @@ object FcIcons {
         "Bottle" to Bottle,
         "Vaccines" to Vaccines,
         "Inhaler" to Inhaler,
-        "Healing" to Healing,
+        "Patch" to Patch,
         "Tube" to Tube,
         "Prescriptions" to Prescriptions,
         "Inventory2" to Inventory2,

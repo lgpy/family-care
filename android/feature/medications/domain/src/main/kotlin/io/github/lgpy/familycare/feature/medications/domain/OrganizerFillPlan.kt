@@ -2,7 +2,6 @@ package io.github.lgpy.familycare.feature.medications.domain
 
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -18,9 +17,9 @@ data class OrganizerSource(
     val regimens: List<Regimen>,
 )
 
-/** The identity of one cell of the fill grid: a local [date] and a compartment. */
+/** The identity of one cell of the box: a column, 0-based, and a compartment. */
 data class OrganizerCellKey(
-    val date: LocalDate,
+    val day: Int,
     val compartmentIndex: Int,
 )
 
@@ -31,148 +30,188 @@ data class OrganizerFillEntry(
 )
 
 /**
- * One cell of the fill grid.
+ * One cell of the box.
  *
  * [entries] holds the medications that go in the cell, merged per medication
- * (two doses of the same medicine in one compartment add up). [short] is true
- * when at least one dose that should be in this cell is short for lack of
- * stock: the grid then draws a dashed placeholder there.
+ * (two doses of the same medicine in one compartment add up). [short] holds the
+ * medicines with a dose that belongs here but is not in stock: the box then
+ * draws a dashed placeholder.
  */
 data class OrganizerFillCell(
-    val date: LocalDate,
+    val day: Int,
     val compartmentIndex: Int,
     val entries: List<OrganizerFillEntry>,
-    val short: Boolean,
+    val short: List<Medication>,
 ) {
 
     /** This cell's map key. */
-    val key: OrganizerCellKey get() = OrganizerCellKey(date, compartmentIndex)
-
-    /** The quantity of [medication] in this cell, or null when it has none here. */
-    fun quantityOf(medication: Medication): BigDecimal? =
-        entries.firstOrNull { it.medication.id == medication.id }?.quantity
+    val key: OrganizerCellKey get() = OrganizerCellKey(day, compartmentIndex)
 }
 
 /**
- * One dose slot of a medication in the fill range.
+ * One dose slot of a medication in the box.
+ *
+ * [day] is its column in the box. [date] is only for naming its weekday; no
+ * date is shown (D39).
  *
  * [short] is true when the slot is beyond the medication's tracked stock (the
- * plan walks slots chronologically); a short slot is left out of the cells and
- * listed in the shortage warnings instead.
+ * plan fills the box from its first column); a short slot is left out of the
+ * cells and listed in the shortage warning instead.
+ *
+ * [compartmentIndex] is where it goes; [timeCompartmentIndex] is where its time
+ * belongs. They differ when the user's filling group has its own space (D38).
  */
 data class OrganizerDose(
     val medication: Medication,
+    val day: Int,
     val date: LocalDate,
     val compartmentIndex: Int,
     val scheduledTime: LocalTime,
     val quantity: BigDecimal,
     val short: Boolean,
+    val timeCompartmentIndex: Int = compartmentIndex,
 ) {
 
     /** The cell this dose belongs to. */
-    val key: OrganizerCellKey get() = OrganizerCellKey(date, compartmentIndex)
+    val key: OrganizerCellKey get() = OrganizerCellKey(day, compartmentIndex)
+
+    /** The row of the filling groups this dose is part of. */
+    val item: OrganizerFillItem get() = OrganizerFillItem(medication.id, timeCompartmentIndex)
 }
 
 /**
- * One medication's totals for the fill range.
+ * One medication's totals for the whole box.
  *
- * [totalQuantity] is what goes into the organizer (the sum of filled, non-short
- * doses), matching the checklist quantity; [neededQuantity] includes the short
- * slots too, so a shortage banner can say "Needs 7, only 4 in stock".
- * [tabletsToSplit] is `ceil(sum of fractional parts)` of the filled doses when
- * any dose is fractional, else 0. [compartments] and [dates] describe the
- * filled doses only; [doses] has every slot in the range (filled and short)
- * chronologically.
+ * [totalQuantity] is what stock allows into the box (the sum of the filled
+ * doses); [neededQuantity] is what a full box takes, and [shortQuantity] how
+ * much of that is missing. [tabletsToSplit] is `ceil(sum of fractional parts)`
+ * of the filled doses when any dose is fractional, else 0. [doses] has every
+ * slot, filled and short, in the order of the box.
+ *
+ * [repeatEveryDays] is 1 for a daily medicine, 7 for a weekly one, N for every
+ * N days, or null when no single number says it (Mon, Wed and Fri).
  */
 data class OrganizerMedicationPlan(
     val medication: Medication,
     val doses: List<OrganizerDose>,
     val totalQuantity: BigDecimal,
     val neededQuantity: BigDecimal,
+    val shortQuantity: BigDecimal,
     val tabletsToSplit: Int,
-    val compartments: List<Int>,
-    val dates: List<LocalDate>,
+    val repeatEveryDays: Int?,
 ) {
 
-    /** Doses placed in cells, in chronological order. */
+    /** Doses placed in cells, in the order of the box. */
     val filledDoses: List<OrganizerDose> get() = doses.filterNot { it.short }
 
-    /** Doses left out for lack of stock, in chronological order. */
-    val shortDoses: List<OrganizerDose> get() = doses.filter { it.short }
+    /** The compartments it belongs in, filled or short. */
+    val compartments: List<Int> get() = doses.map { it.compartmentIndex }.distinct().sorted()
 
-    /** How many slots are short. */
-    val shortCount: Int get() = shortDoses.size
-
-    /** Distinct dates with a short slot, ascending ("Fri, Sat, Sun"). */
-    val shortDates: List<LocalDate> get() = shortDoses.map { it.date }.distinct().sorted()
+    /** The columns it belongs in, filled or short. */
+    val days: List<Int> get() = doses.map { it.day }.distinct().sorted()
 
     /** Whether any slot of this medicine is short. */
     val hasShortage: Boolean get() = doses.any { it.short }
 
     /** Whether the medicine has at least one filled dose. */
     val isFilled: Boolean get() = doses.any { !it.short }
+
+    /** Whether a cut tablet leaves half over at the end of the box. */
+    val leavesSpareHalf: Boolean get() = totalQuantity.remainder(BigDecimal.ONE).signum() != 0
+
+    /**
+     * What to put where: one entry per different quantity and set of columns,
+     * so 1 in the morning and ½ at night are two, and the same dose in two
+     * compartments is one. Short doses are left out.
+     */
+    val placements: List<OrganizerPlacement>
+        get() = filledDoses
+            .groupBy { it.compartmentIndex }
+            .toSortedMap()
+            .flatMap { (compartment, inCompartment) ->
+                inCompartment
+                    .groupBy { it.day }
+                    .mapValues { (_, sameDay) ->
+                        QuantityRules.normalize(
+                            sameDay.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
+                        )
+                    }
+                    .entries
+                    .groupBy({ it.value }, { it.key })
+                    .map { (quantity, days) -> Triple(quantity, days.sorted(), compartment) }
+            }
+            .groupBy({ it.first to it.second }, { it.third })
+            .map { (key, compartments) -> OrganizerPlacement(key.first, compartments, key.second) }
 }
 
+/** Put [quantity] in each of [compartments] in each of the columns [days]. */
+data class OrganizerPlacement(
+    val quantity: BigDecimal,
+    val compartments: List<Int>,
+    val days: List<Int>,
+)
+
 /**
- * The pill organizer's fill plan for one range: what goes in every cell, the
- * per-medication checklist totals, the shortage slots and the medicines kept out
- * of the organizer (forms other than tablets and capsules).
+ * What goes in every cell of the box, the per-medication totals, what is short
+ * and the medicines kept out of the organizer (forms other than tablets and
+ * capsules).
  *
- * [cells] is keyed by (date, compartment index) and holds only cells that have
- * at least one filled entry or at least one short dose. [medications] lists the
- * eligible medicines with doses in the range, and [keptOut] the non-eligible
- * ones with doses in the range.
+ * [cells] is keyed by (column, compartment index) and holds only cells that
+ * have at least one filled entry or at least one short dose. [medications]
+ * lists the eligible medicines with doses in the box, and [keptOut] the
+ * non-eligible ones. [groups] are the filling groups, some possibly empty (D38).
+ *
+ * [firstDay] is the first day planned for; it is never shown. [startsTomorrow]
+ * is true when the box is not whole weeks and something in it is not taken
+ * every day, so the user must know which day the first column is.
  */
 data class OrganizerFillPlan(
     val organizer: PillOrganizer,
-    val from: LocalDate,
-    val through: LocalDate,
+    val firstDay: LocalDate,
     val cells: Map<OrganizerCellKey, OrganizerFillCell>,
     val medications: List<OrganizerMedicationPlan>,
     val keptOut: List<Medication>,
+    val groups: List<OrganizerArrangedGroup> = emptyList(),
+    val startsTomorrow: Boolean = false,
 ) {
 
-    /** The cell at ([date], [compartmentIndex]), or null when nothing goes there. */
-    fun cell(date: LocalDate, compartmentIndex: Int): OrganizerFillCell? =
-        cells[OrganizerCellKey(date, compartmentIndex)]
+    /** The cell at ([day], [compartmentIndex]), or null when nothing goes there. */
+    fun cell(day: Int, compartmentIndex: Int): OrganizerFillCell? =
+        cells[OrganizerCellKey(day, compartmentIndex)]
 
-    /** Cells with at least one short dose. */
-    val shortCells: Set<OrganizerCellKey>
-        get() = cells.filterValues { it.short }.keys
-
-    /** Every short dose in the range, grouped by medication order. */
-    val shortDoses: List<OrganizerDose>
-        get() = medications.flatMap { it.shortDoses }
-
-    /** Whether any eligible medicine is short of stock in this range. */
+    /** Whether any eligible medicine is short of stock for a full box. */
     val hasShortage: Boolean get() = medications.any { it.hasShortage }
+
+    /** Whether [medPlan] goes in every column of the box. */
+    fun isEveryDay(medPlan: OrganizerMedicationPlan): Boolean = medPlan.days.size == organizer.days
 }
 
 /**
  * Computes an [OrganizerFillPlan] from the organizer, the patient's medications
- * with their regimen versions, the range and the stock on hand.
+ * with their regimen versions and the stock on hand.
  *
  * Deliberately mirrors [ReminderPlanning]: pure Kotlin, takes [OrganizerSource]s
  * instead of the data layer's `MedicationWithRegimens`, and leaves time and
  * stock to the caller.
  *
  * ### Schedule
- * Slots come from [DoseSlotRules.doseSlots] over [from]..[from]+`days`-1, so a
- * regimen version change or a stop mid-range keeps the right doses for each
- * day. A medication stopped before [from] is skipped entirely. A stop takes
- * effect at [Medication.stoppedAt]: doses after it are never planned, even if a
- * regimen row was not ended. Only tablets and capsules are placed; other forms
- * with doses in the range are listed in [OrganizerFillPlan.keptOut].
+ * The box holds the next `days` days from `firstDay`, so a course about to end
+ * or a changed dose is right without the user choosing a range. A box of whole
+ * weeks puts each day in its own weekday's column, Monday first
+ * ([PillOrganizer.columnOf]). A stop takes effect at [Medication.stoppedAt]:
+ * doses after it are never planned, even if a regimen row was not ended. Only
+ * tablets and capsules are placed; other forms with doses in these days are
+ * listed in [OrganizerFillPlan.keptOut].
+ *
+ * ### Compartments
+ * A dose goes in the compartment its time belongs to, unless its filling group
+ * has a space of its own (D38, [OrganizerGrouping]).
  *
  * ### Stock
  * [stock] holds the tracked current quantity of each medication (the caller
  * takes it from `StockOverview.summary.stock` where `StockOverview.tracked`
- * is true; an absent id means untracked and is never short). For a tracked
- * medication, `available = current stock - quantity of this medication's slots
- * with instant >= now and local date < from` (doses still due before the range
- * starts). Slots are walked chronologically and those beyond `available` are
- * marked short; they leave a short cell/placeholder and are counted in
- * [OrganizerMedicationPlan.shortDoses] instead of being placed.
+ * is true; an absent id means untracked and is never short). The box is filled
+ * from its first column, and the doses beyond the stock are marked short.
  */
 object OrganizerPlanning {
 
@@ -180,162 +219,162 @@ object OrganizerPlanning {
      * @param stock Tracked current stock by medication id; missing means
      *   untracked (never short). Values may be negative; everything is short
      *   in that case.
+     * @param compartmentNames The compartments' names on screen, by index, for
+     *   groups that use the compartment they are named after.
      */
     fun fillPlan(
         organizer: PillOrganizer,
         sources: List<OrganizerSource>,
-        from: LocalDate,
-        now: Instant,
+        firstDay: LocalDate,
         stock: Map<MedicationId, BigDecimal> = emptyMap(),
+        compartmentNames: List<String> = organizer.compartments.map { it.label.orEmpty() },
     ): OrganizerFillPlan {
         require(organizer.compartments.isNotEmpty()) {
             "An organizer needs at least one compartment"
         }
-        val through = organizer.fillThrough(from)
-        val medicationPlans = mutableListOf<OrganizerMedicationPlan>()
+        val lastDay = firstDay.plusDays(organizer.days - 1L)
+        val dosesByTime = mutableListOf<List<OrganizerDose>>()
+        val repeats = mutableMapOf<MedicationId, Int?>()
         val keptOut = mutableListOf<Medication>()
         val cellBuilders = linkedMapOf<OrganizerCellKey, CellBuilder>()
+        var notDaily = false
 
         sources.forEach { source ->
             val medication = source.medication
             val regimens = source.regimens
-            if (regimens.isEmpty()) return@forEach
-
             val stoppedAt = medication.stoppedAt
-            val latestZone = regimens
-                .maxWithOrNull(compareBy({ it.startDate }, { it.id.value }))
-                ?.timeZone
-                ?: return@forEach
-            if (stoppedAt != null && stoppedAt.isBefore(from.atStartOfDay(latestZone).toInstant())) {
-                // Stopped before the range begins: no doses, nowhere to show it.
-                return@forEach
+            if (stoppedAt == null && medication.form.isOrganizerEligible) {
+                notDaily = notDaily || regimens.any {
+                    it.scheduleType != ScheduleType.DAILY && it.endDate?.isBefore(firstDay) != true
+                }
             }
 
-            val rangeSlots = DoseSlotRules.doseSlots(regimens, from, through)
+            val slots = DoseSlotRules.doseSlots(regimens, firstDay, lastDay)
                 .filter { slot ->
                     slot.medicationId == medication.id &&
                         (stoppedAt == null || !slot.instant.isAfter(stoppedAt))
                 }
-            if (rangeSlots.isEmpty()) return@forEach
+            if (slots.isEmpty()) return@forEach
 
             if (!medication.form.isOrganizerEligible) {
                 keptOut += medication
                 return@forEach
             }
 
-            val currentStock = stock[medication.id]
-            val available = currentStock?.let { current ->
-                current - quantityDueBeforeFrom(regimens, medication.id, from, now, stoppedAt)
-            }
+            val used = slots.map { it.regimenId }.toSet()
+            repeats[medication.id] = regimens.filter { it.id in used }
+                .map(::repeatEveryDays)
+                .distinct()
+                .singleOrNull()
 
-            var cumulativeDue = BigDecimal.ZERO
-            val doses = rangeSlots.map { slot ->
-                val quantity = QuantityRules.normalize(slot.quantity)
-                cumulativeDue = QuantityRules.normalize(cumulativeDue + quantity)
-                val short = available != null && cumulativeDue > available
-                val compartmentIndex = organizer.compartmentIndexFor(slot.localTime)
-                OrganizerDose(
-                    medication = medication,
-                    date = slot.localDate,
-                    compartmentIndex = compartmentIndex,
-                    scheduledTime = slot.localTime,
-                    quantity = quantity,
-                    short = short,
-                )
-            }
+            val available = stock[medication.id]
+            var cumulative = BigDecimal.ZERO
+            dosesByTime += slots
+                .map { slot -> organizer.columnOf(firstDay, slot.localDate) to slot }
+                .sortedWith(compareBy({ it.first }, { it.second.localTime }))
+                .map { (day, slot) ->
+                    val quantity = QuantityRules.normalize(slot.quantity)
+                    cumulative = QuantityRules.normalize(cumulative + quantity)
+                    OrganizerDose(
+                        medication = medication,
+                        day = day,
+                        date = slot.localDate,
+                        compartmentIndex = organizer.compartmentIndexFor(slot.localTime),
+                        scheduledTime = slot.localTime,
+                        quantity = quantity,
+                        short = available != null && cumulative > available,
+                    )
+                }
+        }
 
+        dosesByTime.sortWith(
+            compareBy({ it.first().medication.name.lowercase() }, { it.first().medication.id.value }),
+        )
+        val groups = OrganizerGrouping.arrange(
+            available = dosesByTime.flatMap { doses ->
+                doses.map { it.item }.distinct().sortedBy { it.compartmentIndex }
+            },
+            groups = organizer.fillGroups,
+            compartmentNames = compartmentNames,
+        )
+        val compartmentOf = groups
+            .flatMap { group -> group.items.map { it to group.compartmentOf(it) } }
+            .toMap()
+
+        val medicationPlans = dosesByTime.map { byTime ->
+            val medication = byTime.first().medication
+            val doses = byTime.map { it.copy(compartmentIndex = compartmentOf.getValue(it.item)) }
             val filledDoses = doses.filterNot { it.short }
-            val totalQuantity = QuantityRules.normalize(
-                filledDoses.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
-            )
-            val neededQuantity = QuantityRules.normalize(
-                doses.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
-            )
+            val neededQuantity = doses.total()
             val fractionalSum = filledDoses.fold(BigDecimal.ZERO) { sum, dose ->
                 sum + dose.quantity.remainder(BigDecimal.ONE)
-            }
-            val tabletsToSplit = if (fractionalSum.signum() > 0) {
-                fractionalSum.setScale(0, RoundingMode.CEILING).toInt()
-            } else {
-                0
             }
 
             doses.forEach { dose ->
                 val builder = cellBuilders.getOrPut(dose.key) { CellBuilder() }
                 if (dose.short) {
-                    builder.short = true
+                    builder.short += dose.medication
                 } else {
                     builder.add(dose.medication, dose.quantity)
                 }
             }
 
-            medicationPlans += OrganizerMedicationPlan(
+            OrganizerMedicationPlan(
                 medication = medication,
                 doses = doses,
-                totalQuantity = totalQuantity,
+                totalQuantity = filledDoses.total(),
                 neededQuantity = neededQuantity,
-                tabletsToSplit = tabletsToSplit,
-                compartments = filledDoses.map { it.compartmentIndex }.distinct().sorted(),
-                dates = filledDoses.map { it.date }.distinct().sorted(),
+                shortQuantity = stock[medication.id]
+                    ?.let { (neededQuantity - it.max(BigDecimal.ZERO)).max(BigDecimal.ZERO) }
+                    ?.let(QuantityRules::normalize)
+                    ?: BigDecimal.ZERO,
+                tabletsToSplit = fractionalSum.setScale(0, RoundingMode.CEILING).toInt(),
+                repeatEveryDays = repeats[medication.id],
             )
         }
 
-        medicationPlans.sortWith(MEDICATION_ORDER)
         keptOut.sortWith(KEPT_OUT_ORDER)
 
         val cells = linkedMapOf<OrganizerCellKey, OrganizerFillCell>()
         cellBuilders.entries
-            .sortedWith(compareBy({ it.key.date }, { it.key.compartmentIndex }))
+            .sortedWith(compareBy({ it.key.day }, { it.key.compartmentIndex }))
             .forEach { (key, builder) ->
                 cells[key] = OrganizerFillCell(
-                    date = key.date,
+                    day = key.day,
                     compartmentIndex = key.compartmentIndex,
                     entries = builder.entries(),
-                    short = builder.short,
+                    short = builder.short.toList(),
                 )
             }
 
         return OrganizerFillPlan(
             organizer = organizer,
-            from = from,
-            through = through,
+            firstDay = firstDay,
             cells = cells,
             medications = medicationPlans,
             keptOut = keptOut,
+            groups = groups,
+            startsTomorrow = !organizer.isWholeWeeks &&
+                (notDaily || medicationPlans.any { it.days.size != organizer.days }),
         )
     }
 
-    /**
-     * The medication's slots due on or after [now] whose local date is before
-     * [from]: they consume current stock before the fill range starts.
-     */
-    private fun quantityDueBeforeFrom(
-        regimens: List<Regimen>,
-        medicationId: MedicationId,
-        from: LocalDate,
-        now: Instant,
-        stoppedAt: Instant?,
-    ): BigDecimal {
-        val lastDate = from.minusDays(1)
-        return regimens.fold(BigDecimal.ZERO) { total, regimen ->
-            val firstDate = now.atZone(regimen.timeZone).toLocalDate()
-            if (lastDate.isBefore(firstDate)) return@fold total
-            val slots = DoseSlotRules.doseSlots(listOf(regimen), firstDate, lastDate)
-                .filter { slot ->
-                    slot.medicationId == medicationId &&
-                        !slot.instant.isBefore(now) &&
-                        slot.localDate.isBefore(from) &&
-                        (stoppedAt == null || !slot.instant.isAfter(stoppedAt))
-                }
-            total + slots.fold(BigDecimal.ZERO) { sum, slot -> sum + slot.quantity }
+    /** See [OrganizerMedicationPlan.repeatEveryDays]. */
+    private fun repeatEveryDays(regimen: Regimen): Int? = when (regimen.scheduleType) {
+        ScheduleType.DAILY -> 1
+        ScheduleType.WEEKDAYS -> when (regimen.weekdays?.let(WeekdayMask::days)?.size) {
+            1 -> 7
+            7 -> 1
+            else -> null
         }
+        ScheduleType.EVERY_N_DAYS -> regimen.intervalDays
     }
 
-    /** Accumulates one cell's merged entries and short flag. */
+    /** Accumulates one cell's merged entries and short medicines. */
     private class CellBuilder {
         private val entries = linkedMapOf<MedicationId, OrganizerFillEntry>()
 
-        var short: Boolean = false
+        val short = linkedSetOf<Medication>()
 
         fun add(medication: Medication, quantity: BigDecimal) {
             val existing = entries[medication.id]
@@ -350,12 +389,9 @@ object OrganizerPlanning {
     }
 }
 
-/** Applied, then medication name (case-insensitive), then id. */
-private val MEDICATION_ORDER: Comparator<OrganizerMedicationPlan> = compareBy(
-    { it.medication.name.lowercase() },
-    { it.medication.id.value },
-)
-
+/** The quantity of all these doses together. */
+internal fun List<OrganizerDose>.total(): BigDecimal =
+    QuantityRules.normalize(fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity })
 private val KEPT_OUT_ORDER: Comparator<Medication> = compareBy(
     { it.name.lowercase() },
     { it.id.value },

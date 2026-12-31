@@ -272,17 +272,65 @@ class MedsRowsTest {
     }
 
     @Test
-    fun `an unreadable version only loses that version, not the medication`() {
-        val rows = listOf(
-            medicationRow(regimen = regimenRow(id = "regimen-1")),
-            medicationRow(regimen = regimenRow(id = "regimen-2", scheduleType = "hourly")),
-        )
+    fun `an unreadable newest version hides no medicine and is never replaced by the older one`() {
+        val item = listOf(
+            medicationRow(regimen = regimenRow(id = "regimen-1").copy(endDate = "2026-11-19")),
+            medicationRow(
+                regimen = regimenRow(id = "regimen-2", scheduleType = "session", startDate = "2026-11-20"),
+            ),
+        ).toMedicationWithRegimens().single()
 
-        val medications = rows.toMedicationWithRegimens()
-
-        assertEquals(1, medications.size)
-        assertEquals(listOf("regimen-1"), medications.single().regimens.map { it.id.value })
+        assertEquals(listOf("regimen-1"), item.regimens.map { it.id.value })
+        assertTrue(item.scheduleUnreadable)
+        assertNull(item.currentRegimen)
+        assertEquals(listOf("regimen-1"), item.history.map { it.id.value })
     }
+
+    @Test
+    fun `an unreadable version followed by a readable one leaves the current schedule alone`() {
+        val item = listOf(
+            medicationRow(
+                regimen = regimenRow(id = "regimen-1", scheduleType = "session").copy(endDate = "2026-11-19"),
+            ),
+            medicationRow(regimen = regimenRow(id = "regimen-2", startDate = "2026-11-20")),
+        ).toMedicationWithRegimens().single()
+
+        assertFalse(item.scheduleUnreadable)
+        assertEquals("regimen-2", item.currentRegimen?.id?.value)
+    }
+
+    @Test
+    fun `medicines with unreadable doses still to come are listed`() {
+        val session = regimenRow(scheduleType = "session")
+
+        assertEquals(listOf("med-1"), unreadableIds(medicationRow(regimen = session)))
+        assertEquals(listOf("med-1"), unreadableIds(medicationRow(regimen = session.copy(endDate = "2026-11-19"))))
+        // An end this app cannot read may be any day: warn rather than stay silent.
+        assertEquals(listOf("med-1"), unreadableIds(medicationRow(regimen = session.copy(endDate = "someday"))))
+        // The medicine itself cannot be read, though its schedule can.
+        assertEquals(listOf("med-1"), unreadableIds(medicationRow(form = "lollipop", regimen = regimenRow())))
+    }
+
+    @Test
+    fun `finished, stopped and readable medicines are not listed as unreadable`() {
+        val session = regimenRow(scheduleType = "session")
+
+        assertEquals(emptyList<String>(), unreadableIds(medicationRow(regimen = regimenRow())))
+        assertEquals(emptyList<String>(), unreadableIds(medicationRow(regimen = null)))
+        assertEquals(emptyList<String>(), unreadableIds(medicationRow(regimen = session.copy(endDate = "2026-11-18"))))
+        assertEquals(
+            emptyList<String>(),
+            unreadableIds(medicationRow(stoppedAt = "2026-11-18T10:00:00Z", regimen = session)),
+        )
+        assertEquals(
+            listOf("med-1"),
+            unreadableIds(medicationRow(stoppedAt = "2026-11-20T23:59:59Z", regimen = session)),
+        )
+    }
+
+    private fun unreadableIds(vararg rows: MedicationRow) = rows.toList()
+        .toUnreadableMedicines(Instant.parse("2026-11-19T12:00:00Z"), ZoneId.of("Europe/Lisbon"))
+        .map { it.id.value }
 
     // --- Dose-log rows ------------------------------------------------------
 

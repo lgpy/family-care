@@ -15,12 +15,14 @@ import io.github.lgpy.familycare.feature.medications.domain.MedicationId
 import io.github.lgpy.familycare.feature.medications.domain.Regimen
 import io.github.lgpy.familycare.feature.medications.domain.RegimenChange
 import io.github.lgpy.familycare.feature.medications.domain.RegimenId
+import io.github.lgpy.familycare.feature.medications.domain.RegimenLengthChange
 import io.github.lgpy.familycare.feature.medications.domain.RegimenRules
 import io.github.lgpy.familycare.feature.medications.domain.RegimenStop
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
 import io.github.lgpy.familycare.feature.medications.domain.StockMovement
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementId
 import io.github.lgpy.familycare.feature.medications.domain.StockMovementKind
+import io.github.lgpy.familycare.feature.medications.domain.TreatmentLength
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -90,6 +92,17 @@ internal class PowerSyncMedicationRepository(
                     val at = now()
                     rows.toMedicationWithRegimens().filterNot { it.medication.isStoppedAt(at) }
                 }
+            }
+        }
+
+    override val unreadableMedicines: Flow<List<UnreadableMedicine>> =
+        signedInUserId.flatMapLatest { userId ->
+            if (userId == null) {
+                flowOf(emptyList())
+            } else {
+                database.watch(SELECT_CIRCLE_MEDICATIONS, listOf(userId)) { cursor ->
+                    cursor.toMedicationRow()
+                }.map { rows -> rows.toUnreadableMedicines(now(), ZoneId.systemDefault()) }
             }
         }
 
@@ -178,6 +191,7 @@ internal class PowerSyncMedicationRepository(
         weekdays: Int?,
         intervalDays: Int?,
         timeZone: ZoneId,
+        length: TreatmentLength?,
     ): MedsResult<RegimenId> {
         val change = RegimenRules.changeRegimen(
             current = current,
@@ -188,23 +202,70 @@ internal class PowerSyncMedicationRepository(
             weekdays = weekdays,
             intervalDays = intervalDays,
             timeZone = timeZone,
+            length = length,
         )
         val changed = when (change) {
             is RegimenChange.Rejected -> return MedsResult.Failure(MedsError.Invalid(change.errors))
             is RegimenChange.Changed -> change
         }
 
-        val access = writerAccess() ?: return denied()
-        val owner = database.regimenOwner(current.id) ?: return MedsResult.Failure(MedsError.NotFound)
-        if (owner.second != access.circleId.value || owner.first != current.medicationId.value) {
-            return MedsResult.Failure(MedsError.NotAllowed)
-        }
+        refusalFor(current, current.medicationId)?.let { return it }
 
         val lastDay = changed.ended.endDate ?: return MedsResult.Failure(MedsError.Unknown)
 
         return writeInOneTransaction(changed.started.id) { tx ->
             tx.execute(UPDATE_REGIMEN_END_DATE, listOf(formatDate(lastDay), current.id.value))
             tx.execute(INSERT_REGIMEN, regimenParameters(changed.started))
+            if (length != null) {
+                tx.setReviewOn(current.medicationId, length.reviewOn)
+            }
+        }
+    }
+
+    override suspend fun changeLength(
+        medicationId: MedicationId,
+        regimen: Regimen,
+        length: TreatmentLength,
+    ): MedsResult<Unit> {
+        val today = now().atZone(regimen.timeZone).toLocalDate()
+        val changed = when (val result = RegimenRules.changeLength(regimen, length, today)) {
+            is RegimenLengthChange.Rejected -> return MedsResult.Failure(MedsError.Invalid(result.errors))
+            is RegimenLengthChange.Changed -> result.regimen
+        }
+        refusalFor(regimen, medicationId)?.let { return it }
+
+        return writeInOneTransaction(Unit) { tx ->
+            tx.execute(
+                UPDATE_REGIMEN_LENGTH,
+                listOf(changed.endDate?.let(::formatDate), changed.lastDoseAt?.toString(), regimen.id.value),
+            )
+            tx.setReviewOn(medicationId, length.reviewOn)
+        }
+    }
+
+    override suspend fun startAgain(finished: Regimen, started: Regimen): MedsResult<RegimenId> {
+        val errors = started.validate().errors +
+            RegimenRules.validateNoOverlap(listOf(finished, started)).errors +
+            if (started.medicationId != finished.medicationId) {
+                setOf(MedicationField.REGIMEN_SCHEDULE)
+            } else {
+                emptySet()
+            }
+        if (errors.isNotEmpty()) return MedsResult.Failure(MedsError.Invalid(errors))
+        refusalFor(finished, finished.medicationId)?.let { return it }
+
+        return writeInOneTransaction(started.id) { tx ->
+            tx.execute(INSERT_REGIMEN, regimenParameters(started))
+        }
+    }
+
+    override suspend fun setReview(medicationId: MedicationId, reviewOn: LocalDate?): MedsResult<Unit> {
+        val access = writerAccess() ?: return denied()
+        val owner = database.medicationOwner(medicationId) ?: return MedsResult.Failure(MedsError.NotFound)
+        if (owner != access.circleId.value) return MedsResult.Failure(MedsError.NotAllowed)
+
+        return writeInOneTransaction(Unit) { tx ->
+            tx.setReviewOn(medicationId, reviewOn)
         }
     }
 
@@ -219,11 +280,7 @@ internal class PowerSyncMedicationRepository(
         }
         val endDate = stopped.endDate ?: return MedsResult.Failure(MedsError.Unknown)
 
-        val access = writerAccess() ?: return denied()
-        val owner = database.regimenOwner(regimen.id) ?: return MedsResult.Failure(MedsError.NotFound)
-        if (owner.second != access.circleId.value || owner.first != medication.id.value) {
-            return MedsResult.Failure(MedsError.NotAllowed)
-        }
+        refusalFor(regimen, medication.id)?.let { return it }
 
         // Doses continue through the last day, so the stop takes effect at the
         // end of it: its last second. Both "today" and that second are taken in
@@ -253,6 +310,22 @@ internal class PowerSyncMedicationRepository(
         val userId = signedInUserId.first() ?: return null
         val access = database.circleAccess(userId) ?: return null
         return access.takeIf { it.role.canWrite }
+    }
+
+    /** Why the signed-in user may not write to [regimen] of [medicationId], or null when they may. */
+    private suspend fun refusalFor(regimen: Regimen, medicationId: MedicationId): MedsResult.Failure? {
+        val access = writerAccess() ?: return denied()
+        val (owner, circle) = database.regimenOwner(regimen.id) ?: return MedsResult.Failure(MedsError.NotFound)
+        return MedsResult.Failure(MedsError.NotAllowed)
+            .takeIf { circle != access.circleId.value || owner != medicationId.value }
+    }
+
+    private fun com.powersync.db.internal.PowerSyncTransaction.setReviewOn(
+        medicationId: MedicationId,
+        reviewOn: LocalDate?,
+    ) {
+        val date = reviewOn?.let(::formatDate)
+        execute(UPDATE_MEDICATION_REVIEW_ON, listOf(date, medicationId.value, date))
     }
 
     /** Distinguishes "no circle" from "a role that may not write". */

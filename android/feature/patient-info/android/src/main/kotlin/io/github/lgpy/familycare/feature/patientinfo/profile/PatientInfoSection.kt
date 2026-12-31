@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.feature.patientinfo.domain.EmergencyContact
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
@@ -81,21 +82,20 @@ fun PatientInfoSection(
             return@LazyColumn
         }
 
-        if (!uiState.isEmpty && !uiState.hasDetails) {
+        if (!uiState.showsAllergies) {
+            item {
+                AllergiesAnswer(
+                    noneKnown = uiState.noKnownAllergies,
+                    conditionsMissing = !uiState.showsConditions,
+                )
+            }
+        } else if (!uiState.hasDetails) {
             // Allergies and conditions live in the header above the tabs, so
             // this tab can have nothing else: say so instead of showing only
             // "Edit".
             item {
                 Text(
                     text = stringResource(R.string.patient_info_no_details),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        } else if (uiState.isEmpty) {
-            item {
-                Text(
-                    text = stringResource(R.string.patient_info_empty),
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -195,6 +195,47 @@ fun PatientInfoSection(
                         modifier = Modifier.padding(start = 8.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/**
+ * What is known when no allergy is recorded, so "we checked, there are none"
+ * never looks like "nobody asked". Recorded ones are in the header above.
+ */
+@Composable
+private fun AllergiesAnswer(noneKnown: Boolean, conditionsMissing: Boolean) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(
+            imageVector = if (noneKnown) FcIcons.Check else FcIcons.Badge,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.bodyLarge, factor = 1.5f, max = 40.dp)),
+        )
+        Column {
+            Text(
+                text = stringResource(
+                    if (noneKnown) {
+                        R.string.patient_info_no_known_allergies
+                    } else {
+                        R.string.patient_info_allergies_not_recorded
+                    },
+                ),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            if (conditionsMissing) {
+                Text(
+                    text = stringResource(R.string.patient_info_conditions_not_recorded),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

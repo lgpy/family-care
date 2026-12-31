@@ -165,6 +165,35 @@ internal class PowerSyncDoseLogRepository(
         }
     }
 
+    override suspend fun clearMissed(slots: List<DoseSlot>): MedsResult<Unit> {
+        val userId = writableUserId() ?: return denied()
+
+        val access = database.circleAccess(userId) ?: return denied()
+        if (!slots.all { database.medicationInCircle(it.medicationId, access.circleId.value) }) {
+            return MedsResult.Failure(MedsError.NotAllowed)
+        }
+
+        val entries = slots.map { slot ->
+            DoseLogEntry(
+                id = DoseLogEntryId(newId()),
+                regimenId = slot.regimenId,
+                medicationId = slot.medicationId,
+                scheduledLocal = slot.scheduledLocal,
+                outcome = DoseOutcome.SKIPPED,
+                actualAt = slot.instant,
+                confirmedBy = userId,
+                skipReason = SkipReason.NOT_RECORDED,
+            ).normalized()
+        }
+
+        val errors = entries.flatMap { it.validate().errors }.toSet()
+        if (errors.isNotEmpty()) return MedsResult.Failure(MedsError.Invalid(errors))
+
+        return writeInOneTransaction(Unit) { tx ->
+            entries.forEach { tx.execute(INSERT_DOSE_LOG, doseLogParameters(it)) }
+        }
+    }
+
     override suspend fun correct(
         entry: DoseLogEntry,
         outcome: DoseOutcome,

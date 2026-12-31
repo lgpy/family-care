@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.navigation
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -41,13 +42,16 @@ import io.github.lgpy.familycare.feature.appointments.AppointmentsRoutes
 import io.github.lgpy.familycare.feature.appointments.agenda.AgendaScreen
 import io.github.lgpy.familycare.feature.appointments.detail.AppointmentDetailScreen
 import io.github.lgpy.familycare.feature.appointments.form.AppointmentFormScreen
+import io.github.lgpy.familycare.feature.appointments.sessions.SessionFormScreen
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
+import io.github.lgpy.familycare.feature.medications.dashboard.OpenDosesScreen
 import io.github.lgpy.familycare.feature.medications.detail.MedicationDetailScreen
 import io.github.lgpy.familycare.feature.medications.doses.DoseSlotScreen
 import io.github.lgpy.familycare.feature.medications.form.MedicationFormScreen
 import io.github.lgpy.familycare.feature.medications.list.PatientMedicationsScreen
 import io.github.lgpy.familycare.feature.medications.missed.MissedDosesScreen
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerFillScreen
+import io.github.lgpy.familycare.feature.medications.organizer.OrganizerGroupsScreen
 import io.github.lgpy.familycare.feature.medications.organizer.OrganizerSetupScreen
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderSetupPromptHost
 import io.github.lgpy.familycare.feature.medications.regimen.ChangeRegimenScreen
@@ -62,8 +66,10 @@ import io.github.lgpy.familycare.ui.circle.FamilyCircleScreen
 import io.github.lgpy.familycare.ui.patients.PatientFormScreen
 import io.github.lgpy.familycare.ui.patients.PatientProfileScreen
 import io.github.lgpy.familycare.ui.patients.PatientsScreen
+import io.github.lgpy.familycare.ui.patients.PersonRemindersScreen
 import io.github.lgpy.familycare.ui.patients.WhoGetsRemindedScreen
 import io.github.lgpy.familycare.ui.profile.YourNameScreen
+import io.github.lgpy.familycare.ui.reminders.ReminderStepsScreen
 import io.github.lgpy.familycare.ui.reminders.RemindersScreen
 import io.github.lgpy.familycare.ui.sync.UploadRejectionBanner
 
@@ -164,7 +170,11 @@ fun FamilyCareApp(
         NavHost(
             navController = navController,
             startDestination = Destination.Today.route,
-            modifier = Modifier.padding(padding),
+            // Consumed too, so a screen with its own Scaffold does not add the
+            // system bars a second time.
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding),
         ) {
             composable(Destination.Today.route) {
                 TodayScreen(
@@ -172,6 +182,7 @@ fun FamilyCareApp(
                     // The first-run card on Today starts the same Add patient
                     // flow as the Patients tab (D5: the shell wires the route).
                     onAddPatient = { navController.navigate(Destination.PatientNew.route) },
+                    onOpenFamilyCircle = { navController.navigate(Destination.FamilyCircle.route) },
                 )
             }
             composable(Destination.Patients.route) {
@@ -198,6 +209,10 @@ fun FamilyCareApp(
                     },
                     onNewAppointment = {
                         navController.navigate(AppointmentsRoutes.newAppointment())
+                    },
+                    onNewSessions = { navController.navigate(AppointmentsRoutes.SESSIONS_NEW) },
+                    onChangeSessions = { seriesId ->
+                        navController.navigate(AppointmentsRoutes.changeSessions(seriesId))
                     },
                 )
             }
@@ -276,15 +291,30 @@ fun FamilyCareApp(
                 WhoGetsRemindedScreen(
                     onBack = { navController.popBackStack() },
                     onOpenPatient = { patientId ->
-                        navController.navigate(Destination.patientEditRoute(patientId))
+                        navController.navigate(Destination.personRemindersRoute(patientId))
                     },
+                )
+            }
+            composable(
+                route = Destination.PersonReminders.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                PersonRemindersScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(Destination.Activity.route) {
                 ActivityScreen(onBack = { navController.popBackStack() })
             }
             composable(Destination.Reminders.route) {
-                RemindersScreen(onBack = { navController.popBackStack() })
+                RemindersScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenSteps = { navController.navigate(Destination.ReminderSteps.route) },
+                )
+            }
+            composable(Destination.ReminderSteps.route) {
+                ReminderStepsScreen(onBack = { navController.popBackStack() })
             }
             composable(Destination.YourName.route) {
                 YourNameScreen(onBack = { navController.popBackStack() })
@@ -336,6 +366,18 @@ fun FamilyCareApp(
                     onChangeOrganizer = {
                         navController.navigate(MedicationsRoutes.organizerSetup(patientId))
                     },
+                    onEditGroups = {
+                        navController.navigate(MedicationsRoutes.organizerGroups(patientId))
+                    },
+                )
+            }
+            composable(
+                route = Destination.OrganizerGroups.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                OrganizerGroupsScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
                 )
             }
             composable(
@@ -407,6 +449,16 @@ fun FamilyCareApp(
                     onBack = { navController.popBackStack() },
                 )
             }
+            composable(
+                route = Destination.OpenDoses.route,
+                arguments = listOf(navArgument(PATIENT_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                OpenDosesScreen(
+                    patientId = entry.arguments?.getString(PATIENT_ID_ARG).orEmpty(),
+                    onBack = { navController.popBackStack() },
+                    onNavigate = { route -> navController.navigate(route) },
+                )
+            }
             composable(route = Destination.MissedDoses.route) {
                 MissedDosesScreen(
                     onBack = { navController.popBackStack() },
@@ -432,6 +484,23 @@ fun FamilyCareApp(
                         onBack = { navController.popBackStack() },
                     )
                 }
+            }
+            composable(AppointmentsRoutes.SESSIONS_NEW) {
+                SessionFormScreen(
+                    seriesId = null,
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
+            }
+            composable(
+                route = AppointmentsRoutes.SESSIONS_CHANGE,
+                arguments = listOf(navArgument(AppointmentsRoutes.SERIES_ID_ARG) { type = NavType.StringType }),
+            ) { entry ->
+                SessionFormScreen(
+                    seriesId = entry.arguments?.getString(AppointmentsRoutes.SERIES_ID_ARG),
+                    onBack = { navController.popBackStack() },
+                    onSaved = { navController.popBackStack() },
+                )
             }
             composable(
                 route = AppointmentsRoutes.APPOINTMENT_NEW,

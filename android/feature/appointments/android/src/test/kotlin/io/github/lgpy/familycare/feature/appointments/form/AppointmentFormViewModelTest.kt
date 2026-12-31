@@ -69,9 +69,15 @@ class AppointmentFormViewModelTest {
         now = { testNow },
     )
 
+    /** With a day and a time chosen, which Save waits for. */
+    private fun AppointmentFormViewModel.withTime() = apply {
+        onDate(testToday.plusDays(2))
+        onTime(LocalTime.of(9, 0))
+    }
+
     @Test
     fun `saving without a patient marks the patient field`() = runTest {
-        val viewModel = viewModel()
+        val viewModel = viewModel().withTime()
         viewModel.onTitle("Cardiologia")
 
         viewModel.save()
@@ -82,7 +88,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `a duration that is not a number is refused before writing`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onDuration("half an hour")
 
         viewModel.save()
@@ -93,7 +99,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `a duration outside the server's range is refused`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onDuration("0")
 
         viewModel.save()
@@ -104,7 +110,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `a valid form creates the appointment with the entered fields`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onKind(AppointmentKind.BLOOD_TEST)
         viewModel.onTitle("  Análises  ")
         viewModel.onDate(testToday.plusDays(2))
@@ -133,11 +139,56 @@ class AppointmentFormViewModelTest {
     }
 
     @Test
-    fun `the form defaults to the device zone and today`() = runTest {
-        val state = viewModel().uiState.value
+    fun `a new form has no day or time, and Save waits for both`() = runTest {
+        val viewModel = viewModel(patientId = grandpaId.value)
+        assertEquals("Europe/Lisbon", viewModel.uiState.value.timeZone)
+        assertNull(viewModel.uiState.value.date)
+        assertNull(viewModel.uiState.value.time)
 
-        assertEquals("Europe/Lisbon", state.timeZone)
-        assertEquals(testToday, state.date)
+        viewModel.onDate(testToday)
+        assertFalse(viewModel.uiState.value.canSave)
+        viewModel.save()
+        assertTrue(appointments.created.isEmpty())
+
+        viewModel.onTime(LocalTime.of(11, 0))
+        assertTrue(viewModel.uiState.value.canSave)
+    }
+
+    @Test
+    fun `a time that has passed is noted, and can still be saved`() = runTest {
+        val viewModel = viewModel(patientId = grandpaId.value)
+        viewModel.onDate(testToday)
+        assertFalse(viewModel.uiState.value.chosenTimePassed)
+
+        viewModel.onTime(LocalTime.of(9, 0))
+        assertTrue(viewModel.uiState.value.chosenTimePassed)
+
+        viewModel.onTime(LocalTime.of(11, 0))
+        assertFalse(viewModel.uiState.value.chosenTimePassed)
+
+        viewModel.onDate(testToday.minusDays(1))
+        assertTrue(viewModel.uiState.value.chosenTimePassed)
+        viewModel.save()
+        assertEquals(1, appointments.created.size)
+    }
+
+    @Test
+    fun `editing an old appointment does not say its time has passed`() = runTest {
+        appointments.setAppointment(appointment(id = "old", startsLocal = LocalDateTime.of(2026, 11, 1, 9, 0)))
+
+        val prefilled = viewModel(appointmentId = "old").uiState.first { it.prefilled }
+
+        assertFalse(prefilled.chosenTimePassed)
+        assertTrue(prefilled.canSave)
+    }
+
+    @Test
+    fun `a person chosen in the form can be changed again`() = runTest {
+        val viewModel = viewModel()
+
+        viewModel.onPatient(grandpaId.value)
+
+        assertFalse(viewModel.uiState.value.patientFixed)
     }
 
     @Test
@@ -181,9 +232,10 @@ class AppointmentFormViewModelTest {
         assertEquals("Hospital", prefilled.place)
         assertEquals("Dra. Silva", prefilled.doctor)
         assertEquals("earlier", prefilled.followUpOf)
-        assertEquals(testToday, prefilled.date)
+        assertNull(prefilled.date)
+        assertNull(prefilled.time)
 
-        viewModel.save()
+        viewModel.withTime().save()
 
         val created = appointments.created.single()
         assertEquals("earlier", created.followUpOf?.value)
@@ -193,7 +245,7 @@ class AppointmentFormViewModelTest {
     @Test
     fun `a viewer cannot save`() = runTest {
         circles.roleFlow.value = MemberRole.VIEWER
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onTitle("Cardiologia")
 
         viewModel.save()
@@ -205,7 +257,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `the date and time pickers are the stored local date-time`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
 
         viewModel.onDate(LocalDate.of(2027, 1, 4))
         viewModel.onTime(LocalTime.of(7, 5))
@@ -227,7 +279,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `English preparation chips compose one string and read back`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onPreparationTagToggled(PreparationTag.FASTING, "Fasting")
         viewModel.onPreparationTagToggled(PreparationTag.RESULTS, "Bring results")
 
@@ -246,7 +298,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `Portuguese preparation chips compose one string and read back`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onPreparationTagToggled(PreparationTag.FASTING, "Jejum")
         viewModel.onPreparationTagToggled(PreparationTag.SNS_CARD, "Cartão SNS")
         viewModel.onPreparationText("trazer a receita")
@@ -278,7 +330,7 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun `toggling a selected chip off removes its phrase`() = runTest {
-        val viewModel = viewModel(patientId = grandpaId.value)
+        val viewModel = viewModel(patientId = grandpaId.value).withTime()
         viewModel.onPreparationTagToggled(PreparationTag.FASTING, "Jejum")
         viewModel.onPreparationTagToggled(PreparationTag.FASTING, "Jejum")
 

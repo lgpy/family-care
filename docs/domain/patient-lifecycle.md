@@ -23,8 +23,8 @@ Decision: D30. Core feature (patients, audit) — no feature module owns it, but
 - **Who:** owners and caregivers. Viewers cannot.
 - **Where:** the phone, from the local synced data (all of that patient's rows in `patients`, `patient_info`, `medications`, `regimens`, `dose_log`, `stock_movements`, `appointments`). The audit log is not part of a patient export.
 - **Formats** (one action, user picks):
-  - **JSON** — `{"format":"family-care-patient-export","version":1,"exported_at","patient":{…},"patient_info":{…},"medications":[{…,"regimens":[…],"stock_movements":[…]}],"dose_log":[…],"appointments":[…]}`, column names as in the database.
-  - **PDF** — a readable summary for a doctor: name, allergies (prominent), conditions, SNS number, family doctor, emergency contacts; active medications with schedule and current stock; stopped medications; upcoming and last 12 months of appointments; dose log of the last 90 days (date, time, medication, taken/skipped). Generated with Android's `PdfDocument`, A4, in the app's language.
+  - **JSON** — `{"format":"family-care-patient-export","version":1,"exported_at","patient":{…},"patient_info":{…},"medications":[{…,"regimens":[…],"stock_movements":[…]}],"dose_log":[…],"appointments":[…],"sessions":[{…,"timetables":[…],"changes":[…]}]}`, column names as in the database.
+  - **PDF** — a readable summary for a doctor: name, allergies (prominent) or "No known allergies", conditions, SNS number, family doctor, emergency contacts; active medications with schedule and current stock; stopped medications; upcoming and last 12 months of appointments; regular sessions and the ones that were changed; dose log of the last 90 days (date, time, medication, taken/skipped). Generated with Android's `PdfDocument`, A4, in the app's language.
 - Files are written to the app's cache (`cache/exports/`), shared through a `FileProvider` with `ACTION_SEND`, and deleted the next time an export starts or the app starts.
 - **Logged** (security-and-privacy §5): before generating, the app calls `core.log_patient_export(p_patient_id uuid, p_format text)` (`'json'|'pdf'`), which writes a `security` audit row (`action = 'patient.exported'`, `new_data = {"format": …}`, no health data). Export therefore needs a connection; offline the app says so.
 
@@ -33,7 +33,7 @@ Decision: D30. Core feature (patients, audit) — no feature module owns it, but
 - `core.circle_activity(p_circle_id uuid, p_before timestamptz default null, p_limit int default 50)` returns rows `(id, occurred_at, event_kind, action, table_name, record_id, actor_id, actor_name, patient_id, patient_name, label)`, newest first, `occurred_at < p_before` for paging, `p_limit` capped at 200. Owner of the circle only (`core.can_circle(p_circle_id, 'manage')`), else error `42501`.
   - Includes the circle's audit rows **and** the security events (`auth.sign_in`, `auth.session_ended`) of the circle's current members (those rows have no `circle_id`).
   - `label` is a short, non-clinical identifier derived server-side: medication name, appointment title or kind, patient display name, member name — never doses, notes, allergies or other field values. `old_data`/`new_data` are never returned.
-- The app maps `(table_name, action)` to localized sentences: "Rita added medication Metformin for Avó", "Mãe signed in", "Rita exported Avó's data (PDF)", "Rita erased a patient".
+- The app maps `(table_name, action)` to a short localized title, with the person and who did it on a second line: "Added Metformin" / "Avó · by Rita", "Signed in" / "Mãe". An appointment without a title is named by its type in words. The schedule and stock rows written while adding a medicine are left out, so it is one line.
 
 ## Account
 - More → Account gets **"Sign out of all devices"** (Supabase global sign-out: revokes every refresh token of the user). Account deletion stays out of the MVP (an owner removes a member instead).

@@ -21,6 +21,7 @@ import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.todayGroup
 import io.github.lgpy.familycare.feature.medications.withRegimens
 import java.time.LocalDateTime
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -52,6 +53,9 @@ class DoseSlotViewModelTest {
     private val firstSlot = slot(firstRegimen, scheduled)
     private val secondSlot = slot(secondRegimen, scheduled)
 
+    /** 10:00 on the slot's day. */
+    private val now = firstSlot.instant.plusSeconds(2 * 60 * 60)
+
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
@@ -78,6 +82,7 @@ class DoseSlotViewModelTest {
         medicationRepository = meds,
         patientRepository = patients,
         careCircleRepository = circles,
+        now = { now },
     )
 
     @Test
@@ -371,7 +376,7 @@ class DoseSlotViewModelTest {
     }
 
     @Test
-    fun `a catch-up of an earlier day is recorded at the scheduled time`() = runTest {
+    fun `a missed slot of an earlier day is recorded at the scheduled time`() = runTest {
         doses.recentFlow.value = listOf(
             todayGroup(
                 slots = listOf(firstSlot, secondSlot),
@@ -383,7 +388,8 @@ class DoseSlotViewModelTest {
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded && it.items.size == 2 }
             assertTrue(state.backfill)
-            assertEquals(scheduled.toLocalTime(), state.backfillTime)
+            assertFalse(state.canBeNow)
+            assertEquals(GivenWhen.Scheduled, state.givenWhen)
             viewModel.save()
 
             assertEquals(firstSlot.instant, doses.confirmations.single().actualAt)
@@ -392,35 +398,72 @@ class DoseSlotViewModelTest {
     }
 
     @Test
-    fun `a catch-up can say when it was really given`() = runTest {
-        doses.recentFlow.value = listOf(todayGroup(listOf(firstSlot)))
+    fun `last night's dose that is late but not missed can be given now`() = runTest {
+        doses.recentFlow.value = listOf(
+            todayGroup(listOf(firstSlot), listOf(status(firstSlot, DoseState.OVERDUE))),
+        )
         val viewModel = viewModel()
 
         viewModel.uiState.test {
-            awaitWhere { it.loaded && it.items.size == 1 }
-            viewModel.onGivenAt(java.time.LocalTime.of(9, 30))
-            assertEquals(java.time.LocalTime.of(9, 30), viewModel.uiState.value.backfillTime)
+            val state = awaitWhere { it.loaded && it.items.size == 1 }
+            assertTrue(state.backfill)
+            assertEquals(GivenWhen.Now, state.givenWhen)
             viewModel.save()
 
-            assertEquals(
-                firstSlot.instant.plusSeconds(90 * 60),
-                doses.confirmations.single().actualAt,
-            )
+            assertEquals(null, doses.confirmations.single().actualAt)
             cancelAndIgnoreRemainingEvents()
         }
     }
 
     @Test
-    fun `today's doses are still recorded as given now`() = runTest {
+    fun `today's doses are recorded as given now unless another time is picked`() = runTest {
         doses.todayFlow.value = listOf(todayGroup(listOf(firstSlot)))
         val viewModel = viewModel()
 
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded && it.items.size == 1 }
-            assertFalse(state.backfill)
+            assertEquals(GivenWhen.Now, state.givenWhen)
+            assertTrue(state.scheduledHasCome(now))
+            assertFalse(state.scheduledHasCome(firstSlot.instant.minusSeconds(1)))
             viewModel.save()
 
             assertEquals(null, doses.confirmations.single().actualAt)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `today's doses can be recorded at the scheduled time`() = runTest {
+        doses.todayFlow.value = listOf(todayGroup(listOf(firstSlot)))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.items.size == 1 }
+            viewModel.onGivenAtScheduled()
+            viewModel.save()
+
+            assertEquals(firstSlot.instant, doses.confirmations.single().actualAt)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `another time is recorded, but not one that has not come yet`() = runTest {
+        doses.todayFlow.value = listOf(todayGroup(listOf(firstSlot)))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.items.size == 1 }
+            viewModel.onGivenAt(LocalTime.of(9, 30))
+            assertEquals(GivenWhen.At(LocalTime.of(9, 30)), viewModel.uiState.value.givenWhen)
+
+            // It is 10:00: 11:00 is refused and 09:30 stays highlighted.
+            viewModel.onGivenAt(LocalTime.of(11, 0))
+            assertTrue(viewModel.uiState.value.timeNotCome)
+            assertEquals(GivenWhen.At(LocalTime.of(9, 30)), viewModel.uiState.value.givenWhen)
+            viewModel.save()
+
+            assertEquals(firstSlot.instant.plusSeconds(90 * 60), doses.confirmations.single().actualAt)
             cancelAndIgnoreRemainingEvents()
         }
     }

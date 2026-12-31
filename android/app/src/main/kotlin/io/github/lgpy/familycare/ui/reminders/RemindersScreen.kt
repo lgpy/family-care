@@ -6,24 +6,30 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateFormat
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,20 +39,30 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
-import io.github.lgpy.familycare.core.ui.components.HeadlineMediumTitleTopPadding
-import io.github.lgpy.familycare.core.ui.components.ScreenHeader
+import io.github.lgpy.familycare.core.ui.components.PushedScreenHeader
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.reminders.DoseReminderScheduler
+import io.github.lgpy.familycare.feature.medications.reminders.ReminderContract
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealth
 import io.github.lgpy.familycare.feature.medications.reminders.ReminderHealthChecker
+import io.github.lgpy.familycare.feature.medications.reminders.ReminderProblem
 import io.github.lgpy.familycare.feature.medications.reminders.rememberNotificationPermissionRequester
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
@@ -74,10 +90,10 @@ enum class PhoneBrand {
 /**
  * More → Reminders: "Make reminders reliable" (docs/build-plan.md §8, D19).
  *
- * The app verifies what Android lets it verify — notifications, the channel,
- * exact alarms, battery optimisation and whether the scheduled alarms match the
- * plan — and shows a ✓/✗ for each. Brand-specific steps that only a person can
- * do are checkboxes stored on this phone.
+ * The app checks what Android lets it check. What is wrong comes first, one card
+ * per problem with what it means for the family and a Fix button; what works is
+ * a short ticked list. The steps only a person can do, which differ per phone
+ * maker, are on [ReminderStepsScreen].
  *
  * Every settings intent is wrapped: when a vendor activity is missing or
  * disabled, the app falls back to the system app-details screen instead of
@@ -86,17 +102,15 @@ enum class PhoneBrand {
 @Composable
 fun RemindersScreen(
     onBack: () -> Unit,
+    onOpenSteps: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val checker = koinInject<ReminderHealthChecker>()
     val scheduler = koinInject<DoseReminderScheduler>()
     val scope = rememberCoroutineScope()
-    val brand = remember { PhoneBrand.detect(Build.MANUFACTURER.orEmpty()) }
-    val checklist = remember { ReminderChecklist(context) }
 
     var health by remember { mutableStateOf<ReminderHealth?>(null) }
-    var manual by remember { mutableStateOf(checklist.read()) }
 
     fun refresh(reschedule: Boolean = false) {
         scope.launch {
@@ -114,238 +128,335 @@ fun RemindersScreen(
 
     val requestNotifications = rememberNotificationPermissionRequester { refresh() }
 
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(verticalAlignment = Alignment.Top) {
-            IconButton(onClick = onBack) {
-                Icon(
-                    imageVector = FcIcons.ArrowBack,
-                    contentDescription = stringResource(R.string.back),
-                )
-            }
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(top = HeadlineMediumTitleTopPadding),
-            ) {
-                ScreenHeader(title = stringResource(R.string.reminders_title))
-            }
-        }
-        Text(
-            text = stringResource(R.string.reminders_intro),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        Text(
-            text = stringResource(R.string.reminders_checks_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        val current = health
-        if (current == null) {
-            Text(text = stringResource(R.string.loading), style = MaterialTheme.typography.bodyMedium)
+    fun fix(problem: ReminderProblem) = when (problem) {
+        ReminderProblem.NOTIFICATIONS -> if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            requestNotifications()
         } else {
-            CheckRow(
-                statusOn = stringResource(R.string.reminders_check_notifications_on),
-                statusOff = stringResource(R.string.reminders_check_notifications_off),
-                ok = current.notificationsAllowed,
-            ) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    requestNotifications()
-                } else {
-                    openNotificationSettings(context)
+            openNotificationSettings(context)
+        }
+
+        ReminderProblem.CHANNEL -> openChannelSettings(context, ReminderContract.CHANNEL_ID)
+        ReminderProblem.EXACT_ALARMS -> requestExactAlarms(context)
+        ReminderProblem.BATTERY_OPTIMISATION -> requestIgnoreBatteryOptimisation(context)
+        ReminderProblem.ALARMS -> refresh(reschedule = true)
+        ReminderProblem.MISSED_DOSE_ALERTS ->
+            openChannelSettings(context, ReminderContract.ALERT_CHANNEL_ID)
+    }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        PushedScreenHeader(title = stringResource(R.string.reminders_title), onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val current = health
+            if (current == null) {
+                Text(
+                    text = stringResource(R.string.loading),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            } else {
+                if (current.problems.isNotEmpty()) {
+                    SectionTitle(
+                        pluralStringResource(
+                            R.plurals.more_reminders_problems,
+                            current.problems.size,
+                            current.problems.size,
+                        ),
+                    )
+                    current.problems.forEach { problem ->
+                        ProblemCard(health = current, problem = problem, onFix = { fix(problem) })
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                val working = workingLines(current)
+                if (working.isNotEmpty()) {
+                    SectionTitle(stringResource(R.string.reminders_working))
+                    working.forEach { line -> WorkingRow(line) }
                 }
             }
-            CheckRow(
-                statusOn = stringResource(R.string.reminders_check_channel_on),
-                statusOff = stringResource(R.string.reminders_check_channel_off),
-                ok = current.channelEnabled,
-            ) { openNotificationSettings(context) }
-            CheckRow(
-                statusOn = stringResource(R.string.reminders_check_exact_alarms_on),
-                statusOff = stringResource(R.string.reminders_check_exact_alarms_off),
-                ok = current.exactAlarmsAllowed,
-            ) { requestExactAlarms(context) }
-            CheckRow(
-                statusOn = stringResource(R.string.reminders_check_battery_on),
-                statusOff = stringResource(R.string.reminders_check_battery_off),
-                ok = current.batteryOptimisationIgnored,
-            ) { requestIgnoreBatteryOptimisation(context) }
-            CheckRow(
-                statusOn = stringResource(
-                    R.string.reminders_check_alarms_on,
-                    current.plannedCount,
-                ),
-                statusOff = stringResource(
-                    R.string.reminders_check_alarms_off,
-                    current.scheduledCount,
-                    current.plannedCount,
-                ),
-                ok = current.alarmsInSync,
-            ) { refresh(reschedule = true) }
-            CheckRow(
-                statusOn = stringResource(R.string.reminders_check_missed_on),
-                statusOff = stringResource(R.string.reminders_check_missed_off),
-                ok = current.missedDoseAlertsOn,
-            ) { openNotificationSettings(context) }
-            Text(
-                text = current.nextAlarmAt?.let { nextAlarmText(context, it) }
-                    ?: stringResource(R.string.reminders_no_next_alarm),
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            if (current.isHealthy) {
-                Text(
-                    text = stringResource(R.string.reminders_all_good),
-                    style = MaterialTheme.typography.bodyLarge,
-                )
-            }
-        }
 
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-        Text(
-            text = stringResource(
-                when (brand) {
-                    PhoneBrand.HONOR -> R.string.reminders_honor_title
-                    PhoneBrand.SAMSUNG -> R.string.reminders_samsung_title
-                    PhoneBrand.OTHER -> R.string.reminders_other_title
-                },
-            ),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(
-                when (brand) {
-                    PhoneBrand.HONOR -> R.string.reminders_honor_steps
-                    PhoneBrand.SAMSUNG -> R.string.reminders_samsung_steps
-                    PhoneBrand.OTHER -> R.string.reminders_other_steps
-                },
-            ),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-
-        when (brand) {
-            PhoneBrand.HONOR -> TextButton(onClick = { openHonorStartup(context) }) {
-                Text(text = stringResource(R.string.reminders_open_startup_settings))
-            }
-
-            PhoneBrand.SAMSUNG -> TextButton(onClick = { openSamsungBattery(context) }) {
-                Text(text = stringResource(R.string.reminders_open_battery_settings))
-            }
-
-            else -> Unit
-        }
-        TextButton(onClick = { openAppDetails(context) }) {
-            Text(text = stringResource(R.string.reminders_open_app_details))
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-
-        Text(
-            text = stringResource(R.string.reminders_manual_title),
-            style = MaterialTheme.typography.titleMedium,
-        )
-        Text(
-            text = stringResource(R.string.reminders_manual_hint),
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        manualSteps(brand).forEach { step ->
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .toggleable(
-                        value = manual[step] == true,
-                        onValueChange = { checked ->
-                            manual = checklist.set(step, checked)
-                        },
-                    )
-                    .padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Checkbox(checked = manual[step] == true, onCheckedChange = null)
-                Text(
-                    text = stringResource(step),
-                    style = MaterialTheme.typography.bodyMedium,
-                    modifier = Modifier.padding(start = 8.dp),
-                )
-            }
-        }
-
-        HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
-        TextButton(onClick = { refresh(reschedule = true) }) {
-            Text(text = stringResource(R.string.reminders_refresh))
+            StepsCard(onClick = onOpenSteps, modifier = Modifier.padding(top = 8.dp))
         }
     }
 }
 
 @Composable
-private fun CheckRow(
-    statusOn: String,
-    statusOff: String,
-    ok: Boolean,
-    onFix: (() -> Unit)? = null,
-) {
+private fun SectionTitle(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.semantics { heading() },
+    )
+}
+
+/** Amber, not red: red means allergies only (design-system.md). */
+@Composable
+private fun ProblemCard(health: ReminderHealth, problem: ReminderProblem, onFix: () -> Unit) {
+    val title = when (problem) {
+        ReminderProblem.NOTIFICATIONS -> stringResource(R.string.reminders_problem_notifications)
+        ReminderProblem.CHANNEL -> stringResource(R.string.reminders_problem_channel)
+        ReminderProblem.EXACT_ALARMS -> stringResource(R.string.reminders_problem_exact)
+        ReminderProblem.BATTERY_OPTIMISATION -> stringResource(R.string.reminders_problem_battery)
+        ReminderProblem.ALARMS -> stringResource(
+            R.string.reminders_problem_alarms,
+            health.scheduledCount,
+            health.plannedCount,
+        )
+
+        ReminderProblem.MISSED_DOSE_ALERTS -> stringResource(R.string.reminders_problem_missed)
+    }
+    val body = stringResource(
+        when (problem) {
+            ReminderProblem.NOTIFICATIONS -> R.string.reminders_problem_notifications_body
+            ReminderProblem.CHANNEL -> R.string.reminders_problem_channel_body
+            ReminderProblem.EXACT_ALARMS -> R.string.reminders_problem_exact_body
+            ReminderProblem.BATTERY_OPTIMISATION -> R.string.reminders_problem_battery_body
+            ReminderProblem.ALARMS -> R.string.reminders_problem_alarms_body
+            ReminderProblem.MISSED_DOSE_ALERTS -> R.string.reminders_problem_missed_body
+        },
+    )
+    val colors = FamilyCareTheme.colors
+    val fixLabel = stringResource(R.string.reminders_fix)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(colors.attentionContainer)
+            .padding(start = 14.dp, end = 12.dp, top = 12.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                color = colors.onAttentionContainer,
+            )
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onAttentionContainer,
+            )
+        }
+        Button(
+            onClick = onFix,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .semantics { contentDescription = "$fixLabel: $title" },
+        ) {
+            Text(text = fixLabel)
+        }
+    }
+}
+
+/** What works, in the order the problems would be listed. */
+@Composable
+private fun workingLines(health: ReminderHealth): List<String> = buildList {
+    // With notifications off nothing below them reaches anyone, so a tick beside
+    // "missed-dose alerts are on" would mislead.
+    if (health.notificationsAllowed) {
+        if (health.channelEnabled) add(stringResource(R.string.reminders_ok_notifications))
+        if (health.missedDoseAlertsOn) add(stringResource(R.string.reminders_ok_missed))
+    }
+    if (health.exactAlarmsAllowed) add(stringResource(R.string.reminders_ok_exact))
+    if (health.batteryOptimisationIgnored) add(stringResource(R.string.reminders_ok_battery))
+    if (health.alarmsInSync) {
+        add(
+            if (health.plannedCount == 0) {
+                stringResource(R.string.reminders_none_planned)
+            } else {
+                pluralStringResource(
+                    R.plurals.reminders_ok_alarms,
+                    health.plannedCount,
+                    health.plannedCount,
+                )
+            },
+        )
+        if (health.plannedCount > 0) health.nextAlarmAt?.let { add(nextReminderText(it)) }
+    }
+}
+
+@Composable
+private fun WorkingRow(text: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            text = if (ok) "✓" else "✗",
-            style = MaterialTheme.typography.titleMedium,
-            color = if (ok) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                // Amber, not red: red means allergies only (design-system.md).
-                FamilyCareTheme.colors.attentionAccent
-            },
+        Icon(
+            imageVector = FcIcons.Check,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp),
         )
-        Text(
-            text = if (ok) statusOn else statusOff,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (ok) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                // Amber, not red: red means allergies only (design-system.md).
-                FamilyCareTheme.colors.attentionAccent
-            },
-            modifier = Modifier.weight(1f),
+        Text(text = text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
+
+@Composable
+private fun StepsCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(scheme.surfaceContainerLow)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.reminders_steps_title),
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+            )
+            Text(
+                text = stringResource(R.string.reminders_steps_body),
+                style = MaterialTheme.typography.bodyMedium,
+                color = scheme.onSurfaceVariant,
+            )
+        }
+        Icon(
+            imageVector = FcIcons.ChevronRight,
+            contentDescription = null,
+            tint = scheme.onSurfaceVariant,
         )
-        if (!ok && onFix != null) {
-            FilledTonalButton(
-                onClick = onFix,
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) {
-                Text(text = stringResource(R.string.reminders_fix))
+    }
+}
+
+/** "Next one: today at 20:00". */
+@Composable
+private fun nextReminderText(at: Instant): String {
+    val locale = LocalConfiguration.current.locales[0]
+    val local = at.atZone(ZoneId.systemDefault())
+    val time = local.format(DateTimeFormatter.ofPattern("HH:mm"))
+    val today = LocalDate.now()
+    return when (val date = local.toLocalDate()) {
+        today -> stringResource(R.string.reminders_next_today, time)
+        today.plusDays(1) -> stringResource(R.string.reminders_next_tomorrow, time)
+        else -> stringResource(
+            R.string.reminders_next_day,
+            date.format(
+                DateTimeFormatter.ofPattern(
+                    DateFormat.getBestDateTimePattern(locale, "EEEdMMM"),
+                    locale,
+                ),
+            ),
+            time,
+        )
+    }
+}
+
+/**
+ * The steps Android gives no way to check, for this phone's maker: tick boxes
+ * stored on this phone, and shortcuts to the settings they are about.
+ */
+@Composable
+fun ReminderStepsScreen(
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val brand = remember { PhoneBrand.detect(Build.MANUFACTURER.orEmpty()) }
+    val checklist = remember { ReminderChecklist(context) }
+    var done by remember { mutableStateOf(checklist.read()) }
+
+    Column(modifier = modifier.fillMaxSize()) {
+        PushedScreenHeader(title = stringResource(R.string.reminders_steps_title), onBack = onBack)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.reminders_manual_hint),
+                style = MaterialTheme.typography.bodyLarge,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+            brand.steps().forEach { step ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .toggleable(
+                            value = step.key in done,
+                            role = Role.Checkbox,
+                            onValueChange = { checked -> done = checklist.set(step, checked) },
+                        ),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Checkbox(checked = step.key in done, onCheckedChange = null)
+                    Text(
+                        text = stringResource(step.text),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
+                }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            when (brand) {
+                PhoneBrand.HONOR -> SettingsButton(R.string.reminders_open_startup_settings) {
+                    openHonorStartup(context)
+                }
+
+                PhoneBrand.SAMSUNG -> SettingsButton(R.string.reminders_open_battery_settings) {
+                    openSamsungBattery(context)
+                }
+
+                PhoneBrand.OTHER -> Unit
+            }
+            SettingsButton(R.string.reminders_open_app_details) { openAppDetails(context) }
         }
     }
 }
 
 @Composable
-private fun manualSteps(brand: PhoneBrand): List<Int> = when (brand) {
+private fun SettingsButton(@StringRes label: Int, onClick: () -> Unit) {
+    FilledTonalButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+    ) {
+        Text(text = stringResource(label))
+    }
+}
+
+/** One step done by hand; [key] is what the phone stores, so it must not change. */
+private enum class ManualStep(val key: String, @StringRes val text: Int) {
+    LAUNCH("launch", R.string.reminders_manual_launch),
+    BACKGROUND("background", R.string.reminders_manual_background),
+    NEVER_SLEEPING("never_sleeping", R.string.reminders_manual_never_sleeping),
+    UNUSED_APPS("unused_apps", R.string.reminders_manual_unused_apps),
+    LOCK_SCREEN("lock_screen", R.string.reminders_manual_lockscreen),
+}
+
+private fun PhoneBrand.steps(): List<ManualStep> = when (this) {
     PhoneBrand.HONOR -> listOf(
-        R.string.reminders_manual_launch,
-        R.string.reminders_manual_background,
-        R.string.reminders_manual_battery,
-        R.string.reminders_manual_lockscreen,
+        ManualStep.LAUNCH,
+        ManualStep.BACKGROUND,
+        ManualStep.LOCK_SCREEN,
     )
 
     PhoneBrand.SAMSUNG -> listOf(
-        R.string.reminders_manual_battery,
-        R.string.reminders_manual_never_sleeping,
-        R.string.reminders_manual_unused_apps,
-        R.string.reminders_manual_lockscreen,
+        ManualStep.NEVER_SLEEPING,
+        ManualStep.UNUSED_APPS,
+        ManualStep.LOCK_SCREEN,
     )
 
-    PhoneBrand.OTHER -> listOf(
-        R.string.reminders_manual_battery,
-        R.string.reminders_manual_lockscreen,
-    )
+    PhoneBrand.OTHER -> listOf(ManualStep.LOCK_SCREEN)
 }
 
 /** The manual checklist, stored on this phone only (no sync, no backup). */
@@ -354,14 +465,11 @@ private class ReminderChecklist(context: Context) {
     private val preferences = context.applicationContext
         .getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
-    fun read(): Map<Int, Boolean> =
-        preferences.all.mapNotNull { (key, value) ->
-            val id = key.toIntOrNull() ?: return@mapNotNull null
-            id to (value as? Boolean ?: false)
-        }.toMap()
+    /** The keys of the ticked steps. */
+    fun read(): Set<String> = preferences.all.filterValues { it == true }.keys.toSet()
 
-    fun set(step: Int, checked: Boolean): Map<Int, Boolean> {
-        preferences.edit().putBoolean(step.toString(), checked).apply()
+    fun set(step: ManualStep, checked: Boolean): Set<String> {
+        preferences.edit().putBoolean(step.key, checked).apply()
         return read()
     }
 
@@ -370,14 +478,13 @@ private class ReminderChecklist(context: Context) {
     }
 }
 
-private fun nextAlarmText(context: Context, at: Instant): String {
-    val formatter = DateTimeFormatter.ofPattern("EEE HH:mm")
-    val local = at.atZone(ZoneId.systemDefault()).format(formatter)
-    return context.getString(R.string.reminders_next_alarm, local)
-}
-
 // --- Settings intents, every one with a safe fallback. -----------------------
 
+private fun openChannelSettings(context: Context, channelId: String) = guarded(context) {
+    Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        .putExtra(Settings.EXTRA_CHANNEL_ID, channelId)
+}
 private fun openNotificationSettings(context: Context) = guarded(context) {
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
         .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)

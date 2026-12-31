@@ -7,8 +7,10 @@ import io.github.lgpy.familycare.feature.appointments.FakePatientRepository
 import io.github.lgpy.familycare.feature.appointments.appointment
 import io.github.lgpy.familycare.feature.appointments.patient
 import io.github.lgpy.familycare.feature.appointments.testNow
+import io.github.lgpy.familycare.feature.appointments.testToday
 import io.github.lgpy.familycare.feature.appointments.ui.AppointmentsUiError
 import java.time.LocalDateTime
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -53,18 +55,11 @@ class AppointmentDetailViewModelTest {
         patientRepository = patients,
         careCircleRepository = circles,
         clock = { testNow },
+        zone = ZoneId.of("Europe/Lisbon"),
     )
 
-    private fun seedAppointment(past: Boolean = false) {
-        appointments.setAppointment(
-            appointment(
-                startsLocal = if (past) {
-                    LocalDateTime.of(2026, 11, 1, 9, 0)
-                } else {
-                    LocalDateTime.of(2026, 11, 20, 9, 0)
-                },
-            ),
-        )
+    private fun seedAppointment() {
+        appointments.setAppointment(appointment(startsLocal = LocalDateTime.of(2026, 11, 20, 9, 0)))
         patients.setPatient(patient())
     }
 
@@ -95,12 +90,12 @@ class AppointmentDetailViewModelTest {
     }
 
     @Test
-    fun `a past appointment is marked past`() = runTest {
-        seedAppointment(past = true)
+    fun `today is the phone's date`() = runTest {
+        seedAppointment()
 
         val state = viewModel().uiState.first { it.loaded }
 
-        assertTrue(state.isPast)
+        assertEquals(testToday, state.today)
     }
 
     @Test

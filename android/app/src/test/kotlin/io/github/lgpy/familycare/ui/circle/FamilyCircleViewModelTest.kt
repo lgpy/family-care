@@ -7,12 +7,15 @@ import io.github.lgpy.familycare.core.domain.circle.CoreResult
 import io.github.lgpy.familycare.core.domain.circle.Invitation
 import io.github.lgpy.familycare.core.domain.circle.InvitationId
 import io.github.lgpy.familycare.core.domain.circle.MemberRole
+import io.github.lgpy.familycare.core.domain.circle.AppInstall
+import io.github.lgpy.familycare.ui.FakeAppInstallRepository
 import io.github.lgpy.familycare.ui.FakeCareCircleRepository
 import io.github.lgpy.familycare.ui.TEST_INVITE_CODE
 import io.github.lgpy.familycare.ui.awaitWhere
 import io.github.lgpy.familycare.ui.caregiverMember
 import io.github.lgpy.familycare.ui.ownerMember
 import io.github.lgpy.familycare.ui.testCircle
+import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -36,6 +39,8 @@ class FamilyCircleViewModelTest {
 
     private lateinit var circles: FakeCareCircleRepository
     private lateinit var viewModel: FamilyCircleViewModel
+    private val installs = FakeAppInstallRepository()
+    private val today = LocalDate.of(2026, 12, 28)
 
     @Before
     fun setUp() {
@@ -46,7 +51,7 @@ class FamilyCircleViewModelTest {
             role = MemberRole.OWNER,
             members = listOf(ownerMember, caregiverMember),
         )
-        viewModel = FamilyCircleViewModel(circles)
+        viewModel = FamilyCircleViewModel(circles, installs) { today }
     }
 
     @After
@@ -72,6 +77,34 @@ class FamilyCircleViewModelTest {
             assertEquals("Família", state.circleName)
             assertEquals(listOf(ownerMember, caregiverMember), state.members)
             assertTrue(state.isOwner)
+        }
+    }
+
+    @Test
+    fun eachMemberShowsTheVersionOfTheirPhone() = runTest {
+        installs.installsFlow.value = listOf(
+            AppInstall("1", ownerMember.userId, 15, "0.13.0", today),
+            AppInstall("2", caregiverMember.userId, 14, "0.12.5", today.minusDays(2)),
+        )
+
+        viewModel.uiState.test {
+            assertEquals(
+                mapOf(
+                    ownerMember.userId to MemberVersion("0.13.0", needsUpdate = false, lastOpenedOn = today),
+                    caregiverMember.userId to
+                        MemberVersion("0.12.5", needsUpdate = true, lastOpenedOn = today.minusDays(2)),
+                ),
+                awaitWhere { it.versions.isNotEmpty() }.versions,
+            )
+        }
+    }
+
+    @Test
+    fun aMemberWhosePhoneNeverReportedHasNoVersion() = runTest {
+        installs.installsFlow.value = listOf(AppInstall("1", ownerMember.userId, 15, "0.13.0", today))
+
+        viewModel.uiState.test {
+            assertEquals(setOf(ownerMember.userId), awaitWhere { it.loaded }.versions.keys)
         }
     }
 
@@ -188,10 +221,10 @@ class FamilyCircleViewModelTest {
 
             viewModel.refreshInvitations()
 
-            assertEquals(
-                FamilyCircleError.Offline,
-                awaitWhere { it.invitationsError != null }.invitationsError,
-            )
+            val failed = awaitWhere { it.invitationsError != null }
+            assertEquals(FamilyCircleError.Offline, failed.invitationsError)
+            // Not knowing who is waiting is not the same as nobody waiting.
+            assertFalse(failed.invitationsLoaded)
         }
     }
 

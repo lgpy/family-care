@@ -33,13 +33,11 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -56,18 +54,18 @@ import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.stockMeterFraction
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.medications.domain.ScheduleType
+import io.github.lgpy.familycare.feature.medications.organizer.organizerTypeLabel
 import io.github.lgpy.familycare.feature.medications.ui.MedsInstructionsItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
+import io.github.lgpy.familycare.feature.medications.ui.amountWithUnit
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
+import io.github.lgpy.familycare.feature.medications.ui.pluralLabelRes
 import io.github.lgpy.familycare.feature.medications.ui.regimenAmountTimesSummary
 import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import io.github.lgpy.familycare.feature.medications.ui.weekdaysLabel
 import java.math.BigDecimal
-import java.time.DayOfWeek
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -108,8 +106,9 @@ fun PatientMedicationsScreen(
             if (uiState.canWrite && !uiState.patientMissing) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
+                    // The button hides its own text from TalkBack, so the icon says it.
                     icon = {
-                        Icon(imageVector = FcIcons.Add, contentDescription = null)
+                        Icon(FcIcons.Add, contentDescription = stringResource(R.string.meds_list_add))
                     },
                     text = { Text(text = stringResource(R.string.meds_list_add)) },
                 )
@@ -185,7 +184,7 @@ fun PatientMedicationsSection(
         if (canAdd && uiState.loaded && !uiState.isEmpty) {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                icon = { Icon(imageVector = FcIcons.Add, contentDescription = null) },
+                icon = { Icon(FcIcons.Add, contentDescription = stringResource(R.string.meds_list_add)) },
                 text = { Text(text = stringResource(R.string.meds_list_add)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
@@ -391,9 +390,9 @@ private fun OrderSegment(
 }
 
 /**
- * The organizer card above the By-time groups: the icon and title, when the
- * organizer was last filled ("Filled until Sun 27 Dec" or "Not filled yet"),
- * and for writers the tonal "Set up" or "Fill week"/"Fill" action.
+ * The organizer card above the By-time groups: the icon and title, its
+ * size ("4 days, 4 a day"),
+ * and for writers the tonal "Set up" or "Fill" action.
  */
 @Composable
 private fun OrganizerCard(
@@ -424,14 +423,10 @@ private fun OrganizerCard(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
-                    text = when {
-                        !card.setUp -> stringResource(R.string.meds_by_time_card_set_up_hint)
-                        card.filledThrough != null -> stringResource(
-                            R.string.meds_by_time_card_filled_until,
-                            localizedDayMonth(card.filledThrough),
-                        )
-                        else -> stringResource(R.string.meds_by_time_card_not_filled)
-                    },
+                    text = card.fillDays?.let { days ->
+                        organizerTypeLabel(days, card.compartmentsPerDay)
+                            .replaceFirstChar { it.titlecase() }
+                    } ?: stringResource(R.string.meds_by_time_card_set_up_hint),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -441,24 +436,17 @@ private fun OrganizerCard(
                     onClick = if (card.setUp) onFill else onSetUp,
                 ) {
                     Text(
-                        text = when {
-                            !card.setUp -> stringResource(R.string.meds_by_time_card_set_up)
-                            card.fillIsWeek -> stringResource(R.string.meds_by_time_card_fill_week)
-                            else -> stringResource(R.string.meds_by_time_card_fill)
-                        },
+                        text = stringResource(
+                            if (card.setUp) {
+                                R.string.meds_by_time_card_fill
+                            } else {
+                                R.string.meds_by_time_card_set_up
+                            },
+                        ),
                     )
                 }
             }
         }
-    }
-}
-
-/** "Sun 27 Dec" in the user's language for the "Filled until" line. */
-@Composable
-private fun localizedDayMonth(date: LocalDate): String {
-    val locale = LocalConfiguration.current.locales[0]
-    return remember(date, locale) {
-        date.format(DateTimeFormatter.ofPattern("EEE d MMM", locale))
     }
 }
 
@@ -569,7 +557,7 @@ private fun TimeEntryChips(entry: PatientMedicationTimeEntry) {
         if (!entry.inOrganizer) {
             MetaChip(stringResource(entry.medication.form.labelRes()))
         }
-        if (entry.scheduleType == ScheduleType.WEEKDAYS && entry.weekdays.isNotEmpty()) {
+        if (entry.scheduleType == ScheduleType.WEEKDAYS && entry.weekdays.size in 1..6) {
             if (entry.weekly) {
                 MetaChip(stringResource(R.string.meds_by_time_weekly_chip))
             } else {
@@ -598,9 +586,9 @@ private fun MetaChip(text: String) {
 }
 
 /**
- * "1 · 07:30 · before breakfast · Mon, Wed, Fri · also at dinner ·
+ * "1 tablet · 07:30 · before breakfast · Mon, Wed, Fri ·
  * not in the organizer": the dose lines first, then instructions, the schedule
- * wording, the other compartments the medicine is in and (when an organizer
+ * wording and (when an organizer
  * is set) the kept-out note for non-tablet/capsule forms.
  */
 @Composable
@@ -612,27 +600,22 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
     if (entry.doses.isNotEmpty()) {
         val doseTexts = mutableListOf<String>()
         for (dose in entry.doses) {
-            val amount = if (entry.inOrganizer) {
-                formatQuantity(dose.quantity)
-            } else {
-                val count = if (dose.quantity > BigDecimal.ONE) 2 else 1
-                formatQuantity(dose.quantity) + " " +
-                    stockUnitLabel(entry.medication.stockUnit, count)
-            }
+            val amount = amountWithUnit(dose.quantity, entry.medication.stockUnit)
             doseTexts += amount + separator + formatTime(dose.time)
         }
         parts += doseTexts.joinToString(comma)
     }
 
+    if (entry.item.item.scheduleUnreadable) parts += stringResource(R.string.meds_unreadable_body)
     entry.medication.instructions?.let { parts += it }
 
     when (entry.scheduleType) {
         ScheduleType.WEEKDAYS -> {
             if (entry.weekly) {
                 entry.weekdays.firstOrNull()?.let { day ->
-                    parts += stringResource(day.dayPluralLabelRes())
+                    parts += stringResource(day.pluralLabelRes())
                 }
-            } else {
+            } else if (entry.weekdays.size < 7) {
                 entry.weekdayMask?.let { parts += weekdaysLabel(it) }
             }
         }
@@ -642,20 +625,6 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
         }
 
         else -> Unit
-    }
-
-    if (entry.alsoAt.isNotEmpty()) {
-        val names = mutableListOf<String>()
-        for (title in entry.alsoAt) {
-            val text = groupTitleText(title)
-            // "also at dinner", not "also at Dinner"; a user's own label keeps its case.
-            names += if (title is PatientMedicationGroupTitle.Default) {
-                text.replaceFirstChar { it.lowercase() }
-            } else {
-                text
-            }
-        }
-        parts += stringResource(R.string.meds_by_time_also_at, names.joinToString(comma))
     }
 
     if (!entry.inOrganizer && hasOrganizer) {
@@ -671,6 +640,7 @@ private fun groupTitleText(title: PatientMedicationGroupTitle): String = when (t
     is PatientMedicationGroupTitle.Custom -> title.label
     is PatientMedicationGroupTitle.Default -> stringResource(title.name.labelRes())
     PatientMedicationGroupTitle.NoSchedule -> stringResource(R.string.meds_by_time_no_schedule)
+    PatientMedicationGroupTitle.Unreadable -> stringResource(R.string.meds_unreadable_title)
 }
 
 private fun DefaultCompartmentName.labelRes(): Int = when (this) {
@@ -682,16 +652,6 @@ private fun DefaultCompartmentName.labelRes(): Int = when (this) {
     DefaultCompartmentName.LUNCH -> R.string.meds_by_time_default_lunch
     DefaultCompartmentName.DINNER -> R.string.meds_by_time_default_dinner
     DefaultCompartmentName.BEDTIME -> R.string.meds_by_time_default_bedtime
-}
-
-private fun DayOfWeek.dayPluralLabelRes(): Int = when (this) {
-    DayOfWeek.MONDAY -> R.string.meds_by_time_weekday_mon_plural
-    DayOfWeek.TUESDAY -> R.string.meds_by_time_weekday_tue_plural
-    DayOfWeek.WEDNESDAY -> R.string.meds_by_time_weekday_wed_plural
-    DayOfWeek.THURSDAY -> R.string.meds_by_time_weekday_thu_plural
-    DayOfWeek.FRIDAY -> R.string.meds_by_time_weekday_fri_plural
-    DayOfWeek.SATURDAY -> R.string.meds_by_time_weekday_sat_plural
-    DayOfWeek.SUNDAY -> R.string.meds_by_time_weekday_sun_plural
 }
 
 /**
@@ -735,6 +695,10 @@ private fun MedicationRow(item: PatientMedicationUi, onClick: () -> Unit) {
                         icon = FcIcons.Schedule,
                         text = regimenAmountTimesSummary(regimen, item.medication.stockUnit),
                     )
+                }
+
+                if (item.item.scheduleUnreadable) {
+                    MedsMetaItem(icon = FcIcons.Schedule, text = stringResource(R.string.meds_unreadable_body))
                 }
 
                 item.medication.instructions?.let { note -> MedsInstructionsItem(note) }

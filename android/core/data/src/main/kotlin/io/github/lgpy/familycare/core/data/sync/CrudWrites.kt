@@ -42,7 +42,7 @@ internal enum class CrudWriteKind { INSERT, UPDATE, DELETE }
  *
  * The policy is what keeps append-only and versioned tables honest: a stray
  * local `PATCH` on `dose_log` (no UPDATE grant on the server) or a `PATCH` that
- * touches anything but a regimen's `end_date` is dropped here instead of being
+ * touches anything but a regimen's end is dropped here instead of being
  * uploaded, refused and shown to the user as a permanent error.
  */
 internal fun CrudEntry.toCrudWrite(tables: TableCatalog): CrudWrite? {

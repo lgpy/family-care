@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -33,8 +36,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
@@ -43,38 +48,52 @@ import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.domain.medication.PillColor
 import io.github.lgpy.familycare.core.domain.medication.PillLook
 import io.github.lgpy.familycare.core.domain.medication.PillShape
-import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareDimens
+import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 
 /**
  * How a dose slot reads at a glance.
  *
  * - [DONE] neutral, dashed outline, no action: the dose is history.
- * - [NEXT] primary container: the group that is due or overdue.
- * - [UPCOMING] surface container: later today.
+ * - [NEXT] primary container: the group to give now, or late.
+ * - [UPCOMING] surface container: later today, or an earlier day's missed dose.
  *
  * "Done" is deliberately neutral (onSurfaceVariant), never green.
  */
 enum class DoseSlotState { DONE, NEXT, UPCOMING }
 
 /**
+ * The time at the top of a slot that stands on its own, instead of the patient.
+ *
+ * @param time "08:00".
+ * @param secondary "6 h 8 min late" or "Yesterday", in the attention colour.
+ */
+@Immutable
+data class DoseSlotHeading(val time: String, val secondary: String? = null)
+
+/**
  * Everything one dose slot shows.
  *
  * @param patientId Identifies the patient for the avatar colour.
  * @param patientName The short name shown next to the avatar ("Maria", "Mom").
- * @param meta The supporting line used when [pills] is empty ("2 medicines").
+ * @param meta How many medicines ("2 medicines"): the end of a [compact] row,
+ *   and what TalkBack says for the pill pictures.
  * @param state Which of the three looks to use.
+ * @param compact One line (avatar, name, [meta], chevron) for a dose that is
+ *   not to be given yet. The pictures and names are behind the tap.
+ * @param heading Set where the screen is about one person already: the card
+ *   starts with the time instead of repeating who it is for.
  * @param pills How each medicine of the dose looks, in dose order. A null
  *   entry (a medicine with no look set) draws the neutral pill glyph, so the
  *   row never has a hole in it.
  * @param givenText For [DoseSlotState.DONE]: "Given by Mom at 08:04".
- * @param actionLabel The button label ("Give"), null for no action.
+ * @param actionLabel The button label ("Give all 4"), null for no action.
  * @param onAction What the button does; required when [actionLabel] is set.
- * @param secondaryActionLabel A second, outlined button ("Not given"). When
- *   set, both buttons sit side by side under the name instead of beside it.
+ * @param secondaryActionLabel A second, outlined button ("None given") beside
+ *   the first.
  * @param onSecondaryAction What the second button does.
  * @param onClick What tapping the slot itself does (opens the dose-slot
- *   screen), null when the slot is not a link.
+ *   screen, with the medicines by name), null when the slot is not a link.
  */
 @Immutable
 data class DoseSlotUi(
@@ -82,6 +101,8 @@ data class DoseSlotUi(
     val patientName: String,
     val meta: String,
     val state: DoseSlotState,
+    val compact: Boolean = false,
+    val heading: DoseSlotHeading? = null,
     val pills: List<PillLook?> = emptyList(),
     val givenText: String? = null,
     val actionLabel: String? = null,
@@ -94,35 +115,29 @@ data class DoseSlotUi(
 /**
  * One patient's doses at one time, as a card.
  *
- * Avatar, name and the row of pill pictures on the left; the action (when there
- * is one) on the right via [ReflowRow], so at a large system font the button
- * drops below the name instead of squeezing it. Corner radius 20 dp, padding
- * 12×14 dp.
+ * An open slot has who it is for (or the time, see [DoseSlotUi.heading]) with a
+ * chevron, one pill picture per medicine, and its buttons across the bottom.
+ * The medicines are not named here: tapping the card shows the names.
  *
- * Under the name of an open slot comes a wrapping row of 22 dp [PillImage]s,
- * one per medicine of the dose, and "N pills" on the line below. With no pill
- * looks it falls back to [DoseSlotUi.meta], so a slot never loses its count.
- * Names and pill rows are never truncated; they wrap.
- * [DoseSlotState.DONE] is compact: a transparent slot with a 1 dp dashed
- * outlineVariant border, the name and one check-circle line with
- * [DoseSlotUi.givenText] (or [DoseSlotUi.meta] when nobody is recorded).
+ * A [DoseSlotUi.compact] slot is one line. [DoseSlotState.DONE] is a
+ * transparent slot with a 1 dp dashed outline, the name and one check-circle
+ * line with [DoseSlotUi.givenText] (or [DoseSlotUi.meta] when nobody is
+ * recorded).
  *
- * Stateless.
+ * Names, times and pill rows are never truncated; they wrap. Stateless.
  */
 @Composable
 fun DoseSlot(
     slot: DoseSlotUi,
     modifier: Modifier = Modifier,
+    shape: Shape = RoundedCornerShape(FamilyCareDimens.CardRadius),
 ) {
     val scheme = MaterialTheme.colorScheme
     val done = slot.state == DoseSlotState.DONE
-    val shape = RoundedCornerShape(FamilyCareDimens.CardRadius)
     val container = when (slot.state) {
         DoseSlotState.DONE -> Color.Transparent
         DoseSlotState.NEXT -> scheme.primaryContainer
-        // A future slot sits on the normal surface so the overdue row stays the
-        // boldest thing in the timeline (UX audit findings 8 and 17).
-        DoseSlotState.UPCOMING -> scheme.surface
+        DoseSlotState.UPCOMING -> scheme.surfaceContainerLow
     }
     val contentColor = when (slot.state) {
         DoseSlotState.DONE -> scheme.onSurfaceVariant
@@ -150,82 +165,167 @@ fun DoseSlot(
                         Modifier
                     },
                 )
+                .heightIn(min = FamilyCareDimens.MinTouchTarget)
                 .padding(
                     horizontal = FamilyCareDimens.SlotHorizontalPadding,
                     vertical = FamilyCareDimens.SlotVerticalPadding,
                 ),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            val paired = !done &&
-                slot.actionLabel != null && slot.onAction != null &&
-                slot.secondaryActionLabel != null && slot.onSecondaryAction != null
-            ReflowRow(
-                modifier = Modifier.fillMaxWidth(),
-                spacing = 12.dp,
-                content = { WhoRow(slot) },
-                action = {
-                    if (!paired && !done && slot.actionLabel != null && slot.onAction != null) {
-                        SlotActionButton(
-                            label = slot.actionLabel,
-                            next = slot.state == DoseSlotState.NEXT,
-                            onClick = slot.onAction,
-                        )
+            when {
+                done -> DoneRow(slot)
+                slot.compact -> SlotHeader(slot, trailing = slot.meta)
+                else -> {
+                    SlotHeader(slot, trailing = null)
+                    if (slot.pills.isEmpty()) {
+                        Text(text = slot.meta, style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        PillRow(slot)
                     }
-                },
-            )
-            val primaryLabel = slot.actionLabel
-            val primary = slot.onAction
-            val secondaryLabel = slot.secondaryActionLabel
-            val secondary = slot.onSecondaryAction
-            if (paired && primaryLabel != null && primary != null && secondaryLabel != null && secondary != null) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val shape = RoundedCornerShape(percent = 50)
-                    val buttonModifier = Modifier
-                        .weight(1f)
-                        .heightIn(min = FamilyCareDimens.MinTouchTarget)
-                    FilledTonalButton(
-                        onClick = primary,
-                        modifier = buttonModifier,
-                        shape = shape,
-                        contentPadding = PairedButtonPadding,
-                    ) {
-                        Text(text = primaryLabel, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    }
-                    OutlinedButton(
-                        onClick = secondary,
-                        modifier = buttonModifier,
-                        shape = shape,
-                        contentPadding = PairedButtonPadding,
-                    ) {
-                        Text(text = secondaryLabel, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                    }
+                    SlotActions(slot)
                 }
             }
         }
     }
 }
 
+/** Who (or when) the slot is about, an optional count at the end, and the chevron. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WhoRow(slot: DoseSlotUi) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PatientAvatar(
-            patientId = slot.patientId,
-            name = slot.patientName,
-        )
-        Column(modifier = Modifier.padding(start = 10.dp)) {
+private fun SlotHeader(slot: DoseSlotUi, trailing: String?) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        val heading = slot.heading
+        if (heading == null) PatientAvatar(patientId = slot.patientId, name = slot.patientName)
+        // A long name or a large font puts the count on its own line.
+        FlowRow(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = if (heading == null) Arrangement.SpaceBetween else Arrangement.spacedBy(10.dp),
+        ) {
+            if (heading == null) {
+                Text(
+                    text = slot.patientName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.CenterVertically),
+                )
+                trailing?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+            } else {
+                Text(text = heading.time, style = FamilyCareTheme.type.time)
+                heading.secondary?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Medium,
+                        color = FamilyCareTheme.colors.attentionAccent,
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                    )
+                }
+            }
+        }
+        if (slot.onClick != null) {
+            Icon(
+                imageVector = FcIcons.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PillRow(slot: DoseSlotUi) {
+    FlowRow(
+        modifier = Modifier.semantics { contentDescription = slot.meta },
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        slot.pills.forEach { look ->
+            PillImage(look = look, size = 24.dp, contentDescription = null)
+        }
+    }
+}
+
+@Composable
+private fun SlotActions(slot: DoseSlotUi) {
+    val label = slot.actionLabel ?: return
+    val onAction = slot.onAction ?: return
+    val secondaryLabel = slot.secondaryActionLabel
+    val onSecondary = slot.onSecondaryAction
+    val shape = RoundedCornerShape(percent = 50)
+    if (secondaryLabel != null && onSecondary != null) {
+        Row(
+            // Both as tall as the taller one when a label wraps.
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            val buttonModifier = Modifier
+                .weight(1f)
+                .fillMaxHeight()
+                .heightIn(min = FamilyCareDimens.MinTouchTarget)
+            FilledTonalButton(
+                onClick = onAction,
+                modifier = buttonModifier,
+                shape = shape,
+                contentPadding = PairedButtonPadding,
+            ) {
+                Text(text = label, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
+            OutlinedButton(
+                onClick = onSecondary,
+                modifier = buttonModifier,
+                shape = shape,
+                contentPadding = PairedButtonPadding,
+            ) {
+                Text(text = secondaryLabel, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            }
+        }
+    } else {
+        Button(
+            onClick = onAction,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = FamilyCareDimens.MinTouchTarget),
+            shape = shape,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/** A given dose is history: who gave it and when is all it needs. */
+@Composable
+private fun DoneRow(slot: DoseSlotUi) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        PatientAvatar(patientId = slot.patientId, name = slot.patientName)
+        Column {
             Text(
                 text = slot.patientName,
                 style = MaterialTheme.typography.bodyLarge,
                 fontWeight = FontWeight.Bold,
             )
-            when {
-                // A given dose is history: who gave it and when is all it needs.
-                // The pill pictures stay on the dose-slot screen.
-                slot.state == DoseSlotState.DONE && slot.givenText != null -> Row(
+            if (slot.givenText != null) {
+                Row(
                     modifier = Modifier.padding(top = 2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -235,75 +335,18 @@ private fun WhoRow(slot: DoseSlotUi) {
                         contentDescription = null,
                         modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.bodySmall)),
                     )
-                    Text(
-                        text = slot.givenText,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                    Text(text = slot.givenText, style = MaterialTheme.typography.bodySmall)
                 }
-
-                slot.state == DoseSlotState.DONE || slot.pills.isEmpty() -> Text(
+            } else {
+                Text(
                     text = slot.meta,
                     style = MaterialTheme.typography.bodyMedium,
                     color = LocalContentColor.current.copy(alpha = 0.8f),
                 )
-
-                else -> {
-                    FlowRow(
-                        modifier = Modifier.padding(top = 3.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        slot.pills.forEach { look ->
-                            PillImage(
-                                look = look,
-                                size = 22.dp,
-                                contentDescription = null,
-                            )
-                        }
-                    }
-                    // The amount is part of every row (UX audit finding 17), on
-                    // its own line so it sits in the same place whether the
-                    // pictures fit on one line or wrap.
-                    Text(
-                        text = pluralStringResource(
-                            R.plurals.meds_slot_pills,
-                            slot.pills.size,
-                            slot.pills.size,
-                        ),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = LocalContentColor.current.copy(alpha = 0.8f),
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
             }
         }
     }
 }
-
-@Composable
-private fun SlotActionButton(
-    label: String,
-    next: Boolean,
-    onClick: () -> Unit,
-) {
-    val text: @Composable () -> Unit = {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            fontWeight = FontWeight.Bold,
-        )
-    }
-    val modifier = Modifier.heightIn(min = FamilyCareDimens.MinTouchTarget)
-    val shape = RoundedCornerShape(percent = 50)
-    // Only a due or overdue slot gets the filled button; a later one is an
-    // outline, so the timeline's one strong action is the one that matters now.
-    if (next) {
-        Button(onClick = onClick, modifier = modifier, shape = shape) { text() }
-    } else {
-        OutlinedButton(onClick = onClick, modifier = modifier, shape = shape) { text() }
-    }
-}
-
 /** Paired buttons share the card's width, so they keep less side padding. */
 private val PairedButtonPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
 
@@ -360,9 +403,11 @@ private fun DoseSlotPreview() {
                     patientName = "Maria",
                     meta = "2 medicines",
                     state = DoseSlotState.NEXT,
+                    heading = DoseSlotHeading(time = "13:00", secondary = "1 h 8 min late"),
                     pills = listOf(omeprazole, losartan),
-                    actionLabel = "Give",
+                    actionLabel = "Give all 2",
                     onAction = {},
+                    onClick = {},
                 ),
             )
             DoseSlot(
@@ -371,8 +416,8 @@ private fun DoseSlotPreview() {
                     patientName = "You",
                     meta = "1 medicine",
                     state = DoseSlotState.UPCOMING,
-                    actionLabel = "Give",
-                    onAction = {},
+                    compact = true,
+                    onClick = {},
                 ),
             )
         }

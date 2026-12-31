@@ -3,8 +3,8 @@ package io.github.lgpy.familycare.feature.medications.organizer
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.feature.medications.data.MedsResult
 import io.github.lgpy.familycare.feature.medications.data.PillOrganizerRepository
+import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
-import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 
@@ -14,8 +14,8 @@ class FakePillOrganizerRepository : PillOrganizerRepository {
     val organizerFlows = mutableMapOf<String, MutableStateFlow<PillOrganizer?>>()
     val saves = mutableListOf<PillOrganizer>()
     var saveResult: MedsResult<Unit>? = null
-    val fills = mutableListOf<FilledCall>()
-    var markFilledResult: MedsResult<Unit>? = null
+    val groupSaves = mutableListOf<List<OrganizerFillGroup>>()
+    var saveFillGroupsResult: MedsResult<Unit>? = null
 
     override fun observe(patientId: PatientId): Flow<PillOrganizer?> =
         organizerFlows.getOrPut(patientId.value) { MutableStateFlow(null) }
@@ -29,18 +29,11 @@ class FakePillOrganizerRepository : PillOrganizerRepository {
         return saveResult ?: MedsResult.Success(Unit)
     }
 
-    override suspend fun markFilled(
+    override suspend fun saveFillGroups(
         patientId: PatientId,
-        from: LocalDate,
-        through: LocalDate,
+        groups: List<OrganizerFillGroup>,
     ): MedsResult<Unit> {
-        fills += FilledCall(patientId, from, through)
-        return markFilledResult ?: MedsResult.Success(Unit)
+        groupSaves += groups
+        return saveFillGroupsResult ?: MedsResult.Success(Unit)
     }
 }
-
-data class FilledCall(
-    val patientId: PatientId,
-    val from: LocalDate,
-    val through: LocalDate,
-)

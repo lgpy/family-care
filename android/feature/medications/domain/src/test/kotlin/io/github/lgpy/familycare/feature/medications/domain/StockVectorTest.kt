@@ -64,6 +64,11 @@ class StockVectorTest {
                 "days_remaining in case '$name'",
             )
             assertEquals(
+                expected.optionalText("needed_to_finish")?.let(::BigDecimal)?.toDouble(),
+                actual.neededToFinish?.toDouble(),
+                "needed_to_finish in case '$name'",
+            )
+            assertEquals(
                 expected.getValue("low").jsonPrimitive.boolean,
                 actual.low,
                 "low in case '$name'",
@@ -87,9 +92,13 @@ class StockVectorTest {
             "double-confirmation-deducts-twice",
             "dose-before-the-count-is-ignored",
             "no-count-goes-negative-and-is-low",
+            "first-refill-without-a-count-is-what-was-bought",
+            "refill-after-the-count-ran-below-zero-starts-from-zero",
             "no-regimen-active-today-is-never-low",
             "new-regimen-version-from-today-and-null-quantity",
             "zero-threshold-low-only-at-zero-days",
+            "ending-course-with-enough-to-finish-is-not-low",
+            "ending-course-that-runs-out-before-its-last-dose-is-low",
         ).forEach { required ->
             assertTrue(required in names, "stock.json lost the '$required' case")
         }
@@ -136,6 +145,8 @@ class StockVectorTest {
         endDate = json.optionalText("end_date")?.let(LocalDate::parse),
         weekdays = json.optionalInt("weekdays"),
         intervalDays = json.optionalInt("interval_days"),
+        firstDoseAt = json.optionalText("first_dose_at")?.let(Instant::parse),
+        lastDoseAt = json.optionalText("last_dose_at")?.let(Instant::parse),
     )
 
     private fun movementOf(json: JsonObject): StockMovement = StockMovement(

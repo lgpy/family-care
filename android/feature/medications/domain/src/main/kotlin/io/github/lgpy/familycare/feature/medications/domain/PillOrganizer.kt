@@ -1,11 +1,9 @@
 package io.github.lgpy.familycare.feature.medications.domain
 
 import io.github.lgpy.familycare.core.domain.circle.PatientId
-import java.time.DayOfWeek
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.temporal.TemporalAdjusters
+import java.time.temporal.ChronoUnit
 
 /**
  * One compartment of a pill organizer (D35).
@@ -22,7 +20,8 @@ data class OrganizerCompartment(
 )
 
 /**
- * A patient's pill organizer setup and when it was last filled.
+ * A patient's pill organizer setup. It is only a filling guide: nothing records
+ * whether or when it was filled.
  *
  * One row per patient, with `id = patient_id` on the server, so two phones
  * setting it up offline converge on the same row (last write wins). The type
@@ -31,24 +30,14 @@ data class OrganizerCompartment(
  *
  * @param days How many days one fill covers (1..31; the presets are 1, 7 and 31).
  * @param compartments 1..4 compartments, with strictly ascending [starts].
- * @param weekStart ISO weekday the week starts on (1 = Monday); used to align a
- *   seven-day fill range.
- * @param filledFrom First day of the last confirmed fill, or null when the
- *   organizer has never been filled.
- * @param filledThrough Last day of the last confirmed fill, inclusive; both
- *   fill bounds are null or both are set, and through is never before from.
- * @param filledAt When the fill was confirmed; null when never filled.
- * @param filledBy The user id who confirmed the fill; null when never filled.
+ * @param fillGroups The user's named filling groups in filling order (D38), or
+ *   null when they were never edited; see [OrganizerGrouping].
  */
 data class PillOrganizer(
     val patientId: PatientId,
     val days: Int,
     val compartments: List<OrganizerCompartment>,
-    val weekStart: DayOfWeek = DayOfWeek.MONDAY,
-    val filledFrom: LocalDate? = null,
-    val filledThrough: LocalDate? = null,
-    val filledAt: Instant? = null,
-    val filledBy: String? = null,
+    val fillGroups: List<OrganizerFillGroup>? = null,
 ) {
 
     /** Intrinsic validity, mirroring the `meds.pill_organizers` check constraints. */
@@ -77,20 +66,25 @@ data class PillOrganizer(
         return next.minusMinutes(1L)
     }
 
-    /** The last date of a fill range that starts on [from], inclusive. */
-    fun fillThrough(from: LocalDate): LocalDate = from.plusDays((days - 1).toLong())
-
-    /** The whole fill range of [days] from [from], inclusive. */
-    fun fillRange(from: LocalDate): ClosedRange<LocalDate> = from..fillThrough(from)
+    /** Whether the box is whole weeks, so each column is a weekday, Monday first. */
+    val isWholeWeeks: Boolean get() = days % DAYS_IN_WEEK == 0
 
     /**
-     * Moves the start of a fill range [steps] ranges forward (or back when
-     * negative): the prev/next arrows move by [days].
+     * The 0-based column of [date] in a box planned from [firstDay].
+     *
+     * In a box of whole weeks a Monday always sits in a Monday column, whatever
+     * day the user fills it. Any other box starts at [firstDay].
      */
-    fun shiftFillStart(from: LocalDate, steps: Int = 1): LocalDate =
-        from.plusDays(days.toLong() * steps)
-}
+    fun columnOf(firstDay: LocalDate, date: LocalDate): Int {
+        val offset = ChronoUnit.DAYS.between(firstDay, date).toInt()
+        if (!isWholeWeeks) return offset
+        return offset / DAYS_IN_WEEK * DAYS_IN_WEEK + date.dayOfWeek.value - 1
+    }
 
+    private companion object {
+        const val DAYS_IN_WEEK = 7
+    }
+}
 /**
  * The setup cards of the pill organizer, in the order the spec lists them:
  * Week 1/2/3/4 a day, Month (31 days, 1 a day), One day (4 a day).
@@ -119,29 +113,18 @@ enum class OrganizerPreset(
     ),
     ;
 
-    /** Whether this preset is a seven-day week organizer. */
-    val isWeek: Boolean get() = days == 7
-
     /** The preset's compartments: default starts, all labels null. */
     fun defaultCompartments(): List<OrganizerCompartment> =
         defaultStarts.map { OrganizerCompartment(starts = it, label = null) }
 
     /** A new, unfilled organizer for [patientId] with this preset's shape. */
-    fun organizer(
-        patientId: PatientId,
-        weekStart: DayOfWeek = DayOfWeek.MONDAY,
-    ): PillOrganizer = PillOrganizer(
+    fun organizer(patientId: PatientId): PillOrganizer = PillOrganizer(
         patientId = patientId,
         days = days,
         compartments = defaultCompartments(),
-        weekStart = weekStart,
     )
 
     companion object {
-        /** The preset with this shape, or null when the saved organizer has a custom size. */
-        fun matching(days: Int, compartmentsPerDay: Int): OrganizerPreset? =
-            entries.firstOrNull { it.days == days && it.compartmentsPerDay == compartmentsPerDay }
-
         /** The default starts for a compartment count (1..4), or null outside 1..4. */
         fun startsFor(compartmentsPerDay: Int): List<LocalTime>? =
             entries.firstOrNull { it.compartmentsPerDay == compartmentsPerDay }?.defaultStarts
@@ -170,7 +153,7 @@ object OrganizerRules {
     const val MIN_LABEL_LENGTH: Int = 1
     const val MAX_LABEL_LENGTH: Int = 40
 
-    /** Intrinsic rules: days, compartments, ascending starts, labels and fill bounds. */
+    /** Intrinsic rules: days, compartments, ascending starts and labels. */
     fun validate(organizer: PillOrganizer): MedicationValidation {
         val errors = mutableSetOf<MedicationField>()
 
@@ -195,15 +178,6 @@ object OrganizerRules {
             errors += MedicationField.ORGANIZER_COMPARTMENT_STARTS
         }
 
-        val from = organizer.filledFrom
-        val through = organizer.filledThrough
-        if ((from == null) != (through == null)) {
-            errors += MedicationField.ORGANIZER_FILL_RANGE
-        }
-        if (from != null && through != null && through.isBefore(from)) {
-            errors += MedicationField.ORGANIZER_FILL_RANGE
-        }
-
         return MedicationValidation(errors)
     }
 
@@ -217,32 +191,6 @@ object OrganizerRules {
         return compartments.indices.lastOrNull { index ->
             !compartments[index].starts.isAfter(time)
         } ?: compartments.lastIndex
-    }
-
-    /**
-     * The default first day of a fill for [organizer] given [today]:
-     *
-     * - a week organizer (`days == 7`) fills the week aligned on
-     *   [PillOrganizer.weekStart] that contains tomorrow (Sun 20 Dec →
-     *   Mon 21..Sun 27 with a Monday week start);
-     * - otherwise the day after [PillOrganizer.filledThrough] when that fill
-     *   has not ended before today, else tomorrow.
-     */
-    fun defaultFillFrom(organizer: PillOrganizer, today: LocalDate): LocalDate {
-        val tomorrow = today.plusDays(1)
-        val through = organizer.filledThrough
-        if (organizer.days == 7) {
-            val week = tomorrow.with(TemporalAdjusters.previousOrSame(organizer.weekStart))
-            // A week that is already filled is not offered again: the next
-            // unfilled week, still aligned on the week start, comes first.
-            return if (through != null && !through.isBefore(organizer.fillThrough(week))) {
-                through.plusDays(1).with(TemporalAdjusters.previousOrSame(organizer.weekStart))
-                    .let { if (it.isAfter(through)) it else it.plusWeeks(1) }
-            } else {
-                week
-            }
-        }
-        return if (through != null && !through.isBefore(today)) through.plusDays(1) else tomorrow
     }
 
     /** Whether [form] goes in the pill organizer: tablets and capsules only. */

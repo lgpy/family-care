@@ -86,8 +86,7 @@ fun CompartmentDot(index: Int, modifier: Modifier = Modifier) {
  * Set up the pill organizer (D35):
  * the number-of-days field, the 1 to 4 compartments-a-day cards with their
  * mini grid drawings, the compartments with their dose range and a
- * rename/start-time editor, the week start for 7-day organizers, the kept-out
- * note and Save.
+ * rename/start-time editor, the kept-out note and Save.
  *
  * A viewer sees the same screen without Save and with an empty-room note; the
  * repository refuses a write anyway.
@@ -147,6 +146,7 @@ fun OrganizerSetupScreen(
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Spacer(modifier = Modifier.height(4.dp))
             if (!uiState.canWrite) {
                 Text(
                     text = stringResource(R.string.patient_read_only),
@@ -205,34 +205,6 @@ fun OrganizerSetupScreen(
                 }
             ) {
                 ErrorText(stringResource(R.string.meds_error_invalid))
-            }
-
-            if (uiState.days == 7) {
-                SectionLabel(stringResource(R.string.organizer_week_starts))
-                Surface(
-                    onClick = viewModel::nextWeekStart,
-                    enabled = uiState.canWrite,
-                    shape = RoundedCornerShape(8.dp),
-                    color = Color.Transparent,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = weekStartLabel(uiState.weekStart),
-                            style = MaterialTheme.typography.bodyLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        Icon(
-                            imageVector = FcIcons.ChevronRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurface,
-                        )
-                    }
-                }
             }
 
             if (uiState.keptOut.isNotEmpty()) {

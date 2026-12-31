@@ -40,6 +40,20 @@ streams:
     auto_subscribe: true
     query: SELECT * FROM "core"."profiles" WHERE id IN (SELECT user_id FROM "core"."memberships" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
 
+  # The app version and last-opened day of every co-member's phone (D42).
+  app_installs:
+    auto_subscribe: true
+    query: SELECT * FROM "core"."app_installs" WHERE user_id IN (SELECT user_id FROM "core"."memberships" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
+
+  # Regular sessions such as dialysis, and the ones that moved, are not
+  # happening or are extra (D43). Same access path as patient_info.
+  session_series:
+    auto_subscribe: true
+    query: SELECT * FROM "core"."session_series" WHERE patient_id IN (SELECT id FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
+  session_changes:
+    auto_subscribe: true
+    query: SELECT * FROM "core"."session_changes" WHERE patient_id IN (SELECT id FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
+
   # Every patient in the circle, for every role (viewers included).
   patients:
     auto_subscribe: true
@@ -53,8 +67,8 @@ streams:
     auto_subscribe: true
     query: SELECT * FROM "meds"."medications" WHERE patient_id IN (SELECT id FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id()))
 
-  # Regimens of those medications. A regimen row is immutable apart from
-  # end_date, so a dose change arrives as an insert plus an end_date update.
+  # Regimens of those medications. A regimen row is immutable apart from its
+  # end (end_date, last_dose_at), so a dose change arrives as an insert plus an end_date update.
   regimens:
     auto_subscribe: true
     query: SELECT * FROM "meds"."regimens" WHERE medication_id IN (SELECT id FROM "meds"."medications" WHERE patient_id IN (SELECT id FROM "core"."patients" WHERE circle_id IN (SELECT circle_id FROM "core"."memberships" WHERE user_id = auth.user_id())))

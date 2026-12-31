@@ -196,6 +196,44 @@
       "expected": { "stock": -3, "daily_consumption": 1, "days_remaining": 0, "low": true, "shopping_status": "ready_to_buy" }
     },
     {
+      "name": "first-refill-without-a-count-is-what-was-bought",
+      "today": "2026-11-18",
+      "medication": { "low_stock_threshold_days": 7, "requires_prescription": false, "prescription_valid_until": null },
+      "regimens": [
+        { "id": "r1", "medication_id": "m1", "schedule_type": "daily", "weekdays": null, "interval_days": null, "start_date": "2026-11-01", "end_date": null, "time_zone": "Europe/Lisbon",
+          "times": [ { "time": "08:00", "quantity": 1 } ] }
+      ],
+      "movements": [
+        { "id": "mv1", "kind": "refill", "quantity": 30, "occurred_at": "2026-11-17T12:00:00Z" }
+      ],
+      "dose_log": [
+        { "id": "d1", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-16T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-16T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d2", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-17T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-17T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d3", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-18T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-18T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null }
+      ],
+      "expected": { "stock": 29, "daily_consumption": 1, "days_remaining": 29, "low": false, "shopping_status": null }
+    },
+    {
+      "name": "refill-after-the-count-ran-below-zero-starts-from-zero",
+      "today": "2026-11-18",
+      "medication": { "low_stock_threshold_days": 7, "requires_prescription": false, "prescription_valid_until": null },
+      "regimens": [
+        { "id": "r1", "medication_id": "m1", "schedule_type": "daily", "weekdays": null, "interval_days": null, "start_date": "2026-11-01", "end_date": null, "time_zone": "Europe/Lisbon",
+          "times": [ { "time": "08:00", "quantity": 1 } ] }
+      ],
+      "movements": [
+        { "id": "mv1", "kind": "count", "quantity": 1, "occurred_at": "2026-11-14T12:00:00Z" },
+        { "id": "mv2", "kind": "refill", "quantity": 30, "occurred_at": "2026-11-17T12:00:00Z" }
+      ],
+      "dose_log": [
+        { "id": "d1", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-15T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-15T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d2", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-16T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-16T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d3", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-17T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-17T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d4", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-11-18T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-11-18T08:00:00Z", "actual_quantity": 1, "corrects_entry_id": null }
+      ],
+      "expected": { "stock": 29, "daily_consumption": 1, "days_remaining": 29, "low": false, "shopping_status": null }
+    },
+    {
       "name": "no-regimen-active-today-is-never-low",
       "today": "2026-11-18",
       "medication": { "low_stock_threshold_days": 7, "requires_prescription": true, "prescription_valid_until": null },
@@ -207,7 +245,7 @@
         { "id": "mv1", "kind": "count", "quantity": 5, "occurred_at": "2026-11-01T07:00:00Z" }
       ],
       "dose_log": [],
-      "expected": { "stock": 5, "daily_consumption": 0, "days_remaining": null, "low": false, "shopping_status": null }
+      "expected": { "stock": 5, "daily_consumption": 0, "days_remaining": null, "needed_to_finish": 0, "low": false, "shopping_status": null }
     },
     {
       "name": "new-regimen-version-from-today-and-null-quantity",
@@ -308,6 +346,39 @@
       ],
       "dose_log": [],
       "expected": { "stock": 0.3, "daily_consumption": 0.042857142857, "days_remaining": 7, "low": true, "shopping_status": "ready_to_buy" }
+    },
+    {
+      "name": "ending-course-with-enough-to-finish-is-not-low",
+      "today": "2026-12-31",
+      "medication": { "low_stock_threshold_days": 7, "requires_prescription": false, "prescription_valid_until": null },
+      "regimens": [
+        { "id": "r1", "medication_id": "m1", "schedule_type": "daily", "weekdays": null, "interval_days": null, "start_date": "2026-12-28", "end_date": "2027-01-04", "time_zone": "Europe/Lisbon",
+          "times": [ { "time": "00:00", "quantity": 1 }, { "time": "08:00", "quantity": 1 }, { "time": "16:00", "quantity": 1 } ],
+          "first_dose_at": "2026-12-28T15:20:00Z", "last_dose_at": "2027-01-04T08:00:00Z" }
+      ],
+      "movements": [
+        { "id": "mv1", "kind": "count", "quantity": 17, "occurred_at": "2026-12-30T20:00:00Z" }
+      ],
+      "dose_log": [
+        { "id": "d1", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-12-31T00:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-12-31T00:02:00Z", "actual_quantity": 1, "corrects_entry_id": null },
+        { "id": "d2", "regimen_id": "r1", "medication_id": "m1", "scheduled_local": "2026-12-31T08:00", "outcome": "taken", "skip_reason": null, "actual_at": "2026-12-31T08:05:00Z", "actual_quantity": 1, "corrects_entry_id": null }
+      ],
+      "expected": { "stock": 15, "daily_consumption": 3, "days_remaining": 5, "needed_to_finish": 12, "low": false, "shopping_status": null }
+    },
+    {
+      "name": "ending-course-that-runs-out-before-its-last-dose-is-low",
+      "today": "2026-12-31",
+      "medication": { "low_stock_threshold_days": 7, "requires_prescription": false, "prescription_valid_until": null },
+      "regimens": [
+        { "id": "r1", "medication_id": "m1", "schedule_type": "daily", "weekdays": null, "interval_days": null, "start_date": "2026-12-28", "end_date": "2027-01-04", "time_zone": "Europe/Lisbon",
+          "times": [ { "time": "00:00", "quantity": 1 }, { "time": "08:00", "quantity": 1 }, { "time": "16:00", "quantity": 1 } ],
+          "first_dose_at": "2026-12-28T15:20:00Z", "last_dose_at": "2027-01-04T08:00:00Z" }
+      ],
+      "movements": [
+        { "id": "mv1", "kind": "count", "quantity": 11, "occurred_at": "2026-12-31T09:00:00Z" }
+      ],
+      "dose_log": [],
+      "expected": { "stock": 11, "daily_consumption": 3, "days_remaining": 3, "needed_to_finish": 14, "low": true, "shopping_status": "ready_to_buy" }
     }
   ]
 }

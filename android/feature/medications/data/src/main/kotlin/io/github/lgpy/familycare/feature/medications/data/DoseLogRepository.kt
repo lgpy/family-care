@@ -143,6 +143,13 @@ interface DoseLogRepository {
     ): MedsResult<Unit>
 
     /**
+     * Clears missed [slots] without saying whether they were given (D40): one
+     * SKIPPED entry with [SkipReason.NOT_RECORDED] per slot, at its scheduled
+     * time and with no giver, all in one write transaction. Stock never changes.
+     */
+    suspend fun clearMissed(slots: List<DoseSlot>): MedsResult<Unit>
+
+    /**
      * Corrects [entry] with a new entry for the same slot
      * (`corrects_entry_id = entry.id`); the original stays and becomes void in
      * the derivation. The new entry may change the outcome, the quantity, the

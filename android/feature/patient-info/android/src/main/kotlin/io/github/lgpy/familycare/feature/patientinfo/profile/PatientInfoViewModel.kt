@@ -65,8 +65,8 @@ data class PatientInfoUiState(
     /** Nothing to say about this patient: no banner, no line. */
     val isHeaderVisible: Boolean get() = showsAllergies || showsConditions
 
-    /** The Info tab's empty state: no field carries a value. */
-    val isEmpty: Boolean get() = info?.isEmpty != false
+    /** Somebody answered that there are none known. */
+    val noKnownAllergies: Boolean get() = info?.noKnownAllergies == true && !showsAllergies
 
     /**
      * Whether the tab itself has a row to show. Allergies and conditions are

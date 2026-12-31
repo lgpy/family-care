@@ -2,11 +2,14 @@ package io.github.lgpy.familycare.feature.medications.dashboard
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.lgpy.familycare.core.domain.circle.CareCircleRepository
+import io.github.lgpy.familycare.core.domain.circle.PatientRepository
+import io.github.lgpy.familycare.feature.medications.data.MedicationRepository
 import io.github.lgpy.familycare.feature.medications.data.StockOverview
 import io.github.lgpy.familycare.feature.medications.data.StockRepository
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 /**
@@ -52,11 +55,21 @@ data class LowStockUiState(
  * every dose, refill or recount, so a medication disappears from the card as
  * soon as it is no longer low; there is no dismissal state to keep in step.
  * A medication whose stock was never recorded is not low ([StockOverview.low]).
+ * Medicines only someone else looks after are left out; Shopping lists them all.
  */
-class LowStockViewModel(stockRepository: StockRepository) : ViewModel() {
+class LowStockViewModel(
+    stockRepository: StockRepository,
+    medicationRepository: MedicationRepository,
+    patientRepository: PatientRepository,
+    careCircleRepository: CareCircleRepository,
+) : ViewModel() {
 
-    val uiState: StateFlow<LowStockUiState> = stockRepository.overviews
-        .map(::toUiState)
+    val uiState: StateFlow<LowStockUiState> = combine(
+        stockRepository.overviews,
+        routedMedicines(medicationRepository, patientRepository, careCircleRepository),
+    ) { overviews, routed ->
+        toUiState(overviews.filterNot { it.medication.id in routed.onlySomeoneElses })
+    }
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),

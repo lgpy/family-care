@@ -5,11 +5,15 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -35,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,7 +56,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -61,6 +70,7 @@ import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.SectionHeader
+import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentField
 import io.github.lgpy.familycare.feature.appointments.domain.AppointmentKind
 import io.github.lgpy.familycare.feature.appointments.ui.FieldError
@@ -193,7 +203,7 @@ fun AppointmentFormScreen(
     }
     if (showTime) {
         AppointmentTimeDialog(
-            initial = uiState.time,
+            initial = uiState.time ?: LocalTime.of(9, 0),
             onDismiss = { showTime = false },
             onConfirm = { time ->
                 showTime = false
@@ -337,7 +347,11 @@ private fun FixedPatientChip(option: PatientOption) {
     }
 }
 
-/** "When": two buttons that open the date and time pickers; nothing is typed. */
+/**
+ * "When": two buttons that open the date and time pickers; nothing is typed and
+ * nothing is filled in, so a day nobody chose is never saved. A time that has
+ * passed is allowed (recording an old visit) but says where it will be found.
+ */
 @Composable
 private fun WhenSection(
     state: AppointmentFormUiState,
@@ -349,46 +363,74 @@ private fun WhenSection(
             title = stringResource(R.string.appointments_section_when),
             icon = FcIcons.Event,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+        Row(
+            modifier = Modifier.height(IntrinsicSize.Min),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            WhenButton(
+                icon = FcIcons.CalendarToday,
+                text = state.date?.let { localizedAppointmentDate(it) }
+                    ?: stringResource(R.string.appointments_choose_day),
+                enabled = !state.saving,
                 onClick = onPickDate,
+            )
+            WhenButton(
+                icon = FcIcons.Schedule,
+                text = state.time?.let { formatAppointmentTime(it) }
+                    ?: stringResource(R.string.appointments_choose_time),
                 enabled = !state.saving,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1.4f)
-                    .heightIn(min = 56.dp),
-            ) {
-                Icon(
-                    imageVector = FcIcons.CalendarToday,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = localizedAppointmentDate(state.date),
-                    textAlign = TextAlign.Start,
-                )
-            }
-            OutlinedButton(
                 onClick = onPickTime,
-                enabled = !state.saving,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 56.dp),
-            ) {
-                Icon(
-                    imageVector = FcIcons.Schedule,
-                    contentDescription = null,
-                    modifier = Modifier.size(20.dp),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(text = formatAppointmentTime(state.time), textAlign = TextAlign.Start)
-            }
+            )
         }
+        if (state.chosenTimePassed) PassedNote()
     }
 }
 
+@Composable
+private fun RowScope.WhenButton(icon: ImageVector, text: String, enabled: Boolean, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        modifier = Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .heightIn(min = 56.dp),
+    ) {
+        Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(text = text, textAlign = TextAlign.Start)
+    }
+}
+
+@Composable
+private fun PassedNote() {
+    val colors = FamilyCareTheme.colors
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = colors.attentionContainer,
+        contentColor = colors.onAttentionContainer,
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics { liveRegion = LiveRegionMode.Polite },
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(
+                imageVector = FcIcons.Schedule,
+                contentDescription = null,
+                tint = colors.attentionAccent,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = stringResource(R.string.appointments_time_passed),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+    }
+}
 /** "Where (optional)": the field plus the places this patient has been before. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -679,7 +721,7 @@ private fun SaveBar(state: AppointmentFormUiState, onSave: () -> Unit) {
 
             Button(
                 onClick = onSave,
-                enabled = state.canWrite && !state.saving,
+                enabled = state.canSave,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
@@ -726,13 +768,18 @@ private fun PickerField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppointmentDateDialog(
-    initial: LocalDate,
+internal fun AppointmentDateDialog(
+    initial: LocalDate?,
+    earliest: LocalDate? = null,
     onDismiss: () -> Unit,
     onConfirm: (LocalDate) -> Unit,
 ) {
     val pickerState = rememberDatePickerState(
-        initialSelectedDateMillis = initial.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        initialSelectedDateMillis = initial?.atStartOfDay(ZoneOffset.UTC)?.toInstant()?.toEpochMilli(),
+        selectableDates = object : SelectableDates {
+            override fun isSelectableDate(utcTimeMillis: Long): Boolean = earliest == null ||
+                !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneOffset.UTC).toLocalDate().isBefore(earliest)
+        },
     )
     DatePickerDialog(
         onDismissRequest = onDismiss,
@@ -759,7 +806,7 @@ private fun AppointmentDateDialog(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun AppointmentTimeDialog(
+internal fun AppointmentTimeDialog(
     initial: LocalTime,
     onDismiss: () -> Unit,
     onConfirm: (LocalTime) -> Unit,

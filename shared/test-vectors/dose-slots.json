@@ -332,6 +332,37 @@
           "quantity": 1
         }
       ]
+    },
+    {
+      "name": "last-dose-at-drops-later-times-on-the-end-day",
+      "regimens": [
+        {
+          "id": "reg-course",
+          "medication_id": "med-course",
+          "schedule_type": "daily",
+          "weekdays": null,
+          "interval_days": null,
+          "start_date": "2026-12-28",
+          "end_date": "2027-01-04",
+          "time_zone": "Europe/Lisbon",
+          "times": [
+            { "time": "00:00", "quantity": 1 },
+            { "time": "08:00", "quantity": 1 },
+            { "time": "16:00", "quantity": 1 }
+          ],
+          "first_dose_at": "2026-12-28T15:20:00Z",
+          "last_dose_at": "2027-01-04T08:00:00Z"
+        }
+      ],
+      "from": "2027-01-03",
+      "to": "2027-01-06",
+      "expected": [
+        { "regimen_id": "reg-course", "scheduled_local": "2027-01-03T00:00", "instant": "2027-01-03T00:00:00Z", "quantity": 1 },
+        { "regimen_id": "reg-course", "scheduled_local": "2027-01-03T08:00", "instant": "2027-01-03T08:00:00Z", "quantity": 1 },
+        { "regimen_id": "reg-course", "scheduled_local": "2027-01-03T16:00", "instant": "2027-01-03T16:00:00Z", "quantity": 1 },
+        { "regimen_id": "reg-course", "scheduled_local": "2027-01-04T00:00", "instant": "2027-01-04T00:00:00Z", "quantity": 1 },
+        { "regimen_id": "reg-course", "scheduled_local": "2027-01-04T08:00", "instant": "2027-01-04T08:00:00Z", "quantity": 1 }
+      ]
     }
   ]
 }

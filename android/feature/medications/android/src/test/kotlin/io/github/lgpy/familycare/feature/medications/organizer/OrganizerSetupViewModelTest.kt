@@ -8,7 +8,6 @@ import io.github.lgpy.familycare.feature.medications.FakePatientRepository
 import io.github.lgpy.familycare.feature.medications.awaitWhere
 import io.github.lgpy.familycare.feature.medications.domain.DoseTime
 import io.github.lgpy.familycare.feature.medications.domain.MedicationForm
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPreset
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.medication
@@ -17,7 +16,6 @@ import io.github.lgpy.familycare.feature.medications.regimen
 import io.github.lgpy.familycare.feature.medications.testPatientId
 import io.github.lgpy.familycare.feature.medications.withRegimens
 import java.math.BigDecimal
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -80,7 +78,6 @@ class OrganizerSetupViewModelTest {
             assertEquals(7, state.days)
             assertFalse(state.daysInvalid)
             assertEquals(4, state.compartments.size)
-            assertEquals(DayOfWeek.MONDAY, state.weekStart)
             assertFalse(state.hasExistingOrganizer)
 
             viewModel.save()
@@ -91,7 +88,6 @@ class OrganizerSetupViewModelTest {
             assertEquals(7, saved.days)
             assertEquals(OrganizerPreset.WEEK_4_A_DAY.defaultStarts, saved.compartments.map { it.starts })
             assertTrue(saved.compartments.all { it.label == null })
-            assertEquals(DayOfWeek.MONDAY, saved.weekStart)
             cancelAndIgnoreRemainingEvents()
         }
     }
@@ -156,7 +152,6 @@ class OrganizerSetupViewModelTest {
         viewModel.uiState.test {
             awaitWhere { it.loaded && it.canWrite }
             viewModel.setDaysInput("4")
-            viewModel.setWeekStart(DayOfWeek.SUNDAY)
             awaitWhere { it.days == 4 }
             viewModel.setCompartmentsPerDay(2)
             val two = awaitWhere { it.compartments.size == 2 }
@@ -165,7 +160,6 @@ class OrganizerSetupViewModelTest {
                 listOf(LocalTime.of(5, 0), LocalTime.of(16, 0)),
                 two.compartments.map { it.starts },
             )
-            assertEquals(DayOfWeek.SUNDAY, two.weekStart)
 
             viewModel.setCompartmentsPerDay(1)
             val one = awaitWhere { it.compartments.size == 1 }
@@ -256,7 +250,7 @@ class OrganizerSetupViewModelTest {
     }
 
     @Test
-    fun `saving keeps the last fill stamps of an existing organizer`() = runTest {
+    fun `saving keeps the names of an existing organizer`() = runTest {
         patients.setPatient(patient())
         val existing = OrganizerPreset.WEEK_4_A_DAY.organizer(testPatientId)
             .copy(
@@ -264,24 +258,15 @@ class OrganizerSetupViewModelTest {
                         index, compartment ->
                     if (index == 0) compartment.copy(label = "My breakfast") else compartment
                 },
-                filledFrom = LocalDate.of(2026, 12, 14),
-                filledThrough = LocalDate.of(2026, 12, 20),
-                filledAt = Instant.parse("2026-12-20T08:00:00Z"),
-                filledBy = "u1",
             )
         organizers.setOrganizer(testPatientId, existing)
         val viewModel = viewModel()
         viewModel.uiState.test {
             val state = awaitWhere { it.loaded && it.hasExistingOrganizer }
             assertEquals("My breakfast", state.compartments[0].label)
-            assertEquals(LocalDate.of(2026, 12, 14), state.filledFrom)
             viewModel.save()
             awaitWhere { it.saved }
             val saved = organizers.saves.single()
-            assertEquals(LocalDate.of(2026, 12, 14), saved.filledFrom)
-            assertEquals(LocalDate.of(2026, 12, 20), saved.filledThrough)
-            assertEquals(existing.filledAt, saved.filledAt)
-            assertEquals("u1", saved.filledBy)
             assertEquals("My breakfast", saved.compartments[0].label)
             cancelAndIgnoreRemainingEvents()
         }
@@ -352,7 +337,6 @@ class OrganizerSetupViewModelTest {
             assertFalse(state.canWrite)
             viewModel.setDaysInput("1")
             viewModel.setCompartmentsPerDay(4)
-            viewModel.setWeekStart(DayOfWeek.SUNDAY)
             viewModel.renameCompartment(0, "Viewer edit")
             viewModel.save()
             testScheduler.advanceUntilIdle()
@@ -361,7 +345,6 @@ class OrganizerSetupViewModelTest {
             assertFalse(after.saved)
             assertEquals(7, after.days)
             assertEquals(4, after.compartments.size)
-            assertEquals(DayOfWeek.MONDAY, after.weekStart)
             assertNull(after.compartments[0].label)
             cancelAndIgnoreRemainingEvents()
         }

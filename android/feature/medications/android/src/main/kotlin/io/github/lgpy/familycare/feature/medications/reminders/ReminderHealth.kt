@@ -5,6 +5,7 @@ import android.app.NotificationManager
 import android.content.Context
 import android.os.PowerManager
 import androidx.core.app.NotificationManagerCompat
+import io.github.lgpy.familycare.feature.medications.domain.ReminderIds
 import java.time.Instant
 
 /** One thing the reminder health check found wanting. */
@@ -20,17 +21,22 @@ enum class ReminderProblem {
 
     /** The alarms scheduled on the phone do not match the plan. */
     ALARMS,
+
+    /** Nobody is told when a dose is forgotten: the alerts channel (D37) is blocked. */
+    MISSED_DOSE_ALERTS,
 }
 
 /**
  * What the health check found (docs/build-plan.md §M4, D19).
  *
- * @param scheduledCount Alarm request codes in the local index.
+ * @param scheduledCount How many of the planned groups have their alarm. The
+ *   local index also keeps the alarms of doses that are due and still open, so its
+ *   size alone would look like a mismatch whenever a dose is late.
  * @param plannedCount Groups the plan wants right now.
  * @param nextAlarmAt The earliest alarm the last pass wrote.
- * @param missedDoseAlertsOn Whether missed-dose alerts (D37) can be shown.
- *   Reported on the Reminders screen; it does not affect this phone's own
- *   reminders, so it is not part of [isHealthy].
+ * @param missedDoseAlertsOn Whether the missed-dose alerts' own switch (D37) is
+ *   on. It counts as one of the [problems], but this phone's own reminders work
+ *   without it, so it is not part of [isHealthy].
  */
 data class ReminderHealth(
     val notificationsAllowed: Boolean,
@@ -46,7 +52,7 @@ data class ReminderHealth(
     /** Whether the phone should reliably remind as planned. */
     val alarmsInSync: Boolean get() = scheduledCount == plannedCount
 
-    /** Local reliability only; [missedDoseAlertsOn] is reported but never blocks. */
+    /** Whether this phone's own reminders work; [missedDoseAlertsOn] is not needed for that. */
     val isHealthy: Boolean
         get() = notificationsAllowed &&
             channelEnabled &&
@@ -54,12 +60,14 @@ data class ReminderHealth(
             batteryOptimisationIgnored &&
             alarmsInSync
 
+    /** Everything to fix, in the order shown; More shows how many there are. */
     val problems: List<ReminderProblem> = buildList {
         if (!notificationsAllowed) add(ReminderProblem.NOTIFICATIONS)
         if (!channelEnabled) add(ReminderProblem.CHANNEL)
         if (!exactAlarmsAllowed) add(ReminderProblem.EXACT_ALARMS)
         if (!batteryOptimisationIgnored) add(ReminderProblem.BATTERY_OPTIMISATION)
         if (!alarmsInSync) add(ReminderProblem.ALARMS)
+        if (!missedDoseAlertsOn) add(ReminderProblem.MISSED_DOSE_ALERTS)
     }
 }
 
@@ -89,8 +97,7 @@ class ReminderHealthChecker(
         return ReminderHealth(
             notificationsAllowed = notifications.areNotificationsEnabled(),
             channelEnabled = channelOn(ReminderContract.CHANNEL_ID),
-            missedDoseAlertsOn = notifications.areNotificationsEnabled() &&
-                channelOn(ReminderContract.ALERT_CHANNEL_ID),
+            missedDoseAlertsOn = channelOn(ReminderContract.ALERT_CHANNEL_ID),
             exactAlarmsAllowed = runCatching {
                 applicationContext
                     .getSystemService(AlarmManager::class.java)
@@ -101,7 +108,9 @@ class ReminderHealthChecker(
                     .getSystemService(PowerManager::class.java)
                     .isIgnoringBatteryOptimizations(applicationContext.packageName)
             }.getOrDefault(false),
-            scheduledCount = store.scheduled().size,
+            scheduledCount = store.scheduled().let { set ->
+                plan.orEmpty().count { ReminderIds.requestCode(it) in set }
+            },
             plannedCount = plan.orEmpty().size,
             nextAlarmAt = store.nextAlarmAt()?.let(Instant::ofEpochMilli),
         )

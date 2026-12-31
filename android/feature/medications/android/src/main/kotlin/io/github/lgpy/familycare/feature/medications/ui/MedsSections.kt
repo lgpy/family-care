@@ -21,13 +21,11 @@ import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
-import java.math.BigDecimal
-import java.time.LocalTime
 
 /**
  * The small parts the medications screens share after "screens v2"
  * (docs/ux/design-system.md §6): a section header with its icon, an inline
- * "icon + text" meta item, a time chip and the time-of-day icon.
+ * "icon + text" meta item and the notes on food.
  *
  * They live in the feature's `ui` package rather than in `core/ui` because only
  * the medications screens use them; everything that other features also show
@@ -87,44 +85,6 @@ fun MedsMetaItem(
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-    }
-}
-
-/**
- * One dose time as a chip: its icon, `HH:MM` and, when the caller passes it, the
- * amount ("08:00 · 1"). The text wraps with the row; nothing is truncated.
- */
-@Composable
-fun MedsTimeChip(
-    time: LocalTime,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    quantity: BigDecimal? = null,
-) {
-    val quantityText = if (quantity != null) {
-        stringResource(R.string.meds_list_separator) + formatQuantity(quantity)
-    } else {
-        ""
-    }
-    val label = formatTime(time) + quantityText
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(inlineIconSize(MaterialTheme.typography.labelLarge)),
-            )
-            Text(text = label, style = MaterialTheme.typography.labelLarge)
-        }
     }
 }
 
