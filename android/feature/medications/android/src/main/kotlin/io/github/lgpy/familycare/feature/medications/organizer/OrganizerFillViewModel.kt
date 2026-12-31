@@ -15,11 +15,9 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillSection
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerMedicationPlan
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerPlanning
-import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerSource
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import java.time.Instant
-import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -35,7 +33,6 @@ data class OrganizerFillUiState(
     val patientMissing: Boolean = false,
     val canWrite: Boolean = false,
     val organizer: PillOrganizer? = null,
-    val from: LocalDate? = null,
     val plan: OrganizerFillPlan? = null,
     /** The rows of [plan] in the user's filling groups (D38). */
     val sections: List<OrganizerFillSection> = emptyList(),
@@ -72,8 +69,8 @@ data class OrganizerFillUiState(
 /**
  * The fill screen's state and actions (mockup screens 3 and 4, plus Idea 1
  * "One at a time"). The plan is recomputed from the patient's organizer, the
- * regimen versions and the tracked stock on hand; the selected fill range is
- * shifted by whole organizer spans with the arrows.
+ * regimen versions and the tracked stock on hand. The box has no dates and no
+ * weeks to move between (D39).
  *
  * The list and the walk follow the user's filling groups (D38). In the list a
  * medicine taken at two times of day is two rows; in the walk it is one step.
@@ -93,7 +90,6 @@ class OrganizerFillViewModel(
 ) : ViewModel() {
 
     private data class Local(
-        val selectedFrom: LocalDate? = null,
         val stepMode: Boolean = false,
         val stepIndex: Int = 0,
     )
@@ -114,18 +110,14 @@ class OrganizerFillViewModel(
     ) { organizer, medications, overviews, rolePatient, state ->
         val (role, patient) = rolePatient
         val canWrite = patient != null && role.canWrite(patient)
-        val at = now()
-        val today = at.atZone(ZoneId.systemDefault()).toLocalDate()
-        val from = state.selectedFrom ?: organizer?.let { OrganizerRules.defaultFillFrom(it, today) }
-        val plan = if (organizer != null && from != null) {
+        val plan = if (organizer != null) {
             val stock = overviews
                 .filter { it.item.medication.patientId == patientIdValue && it.tracked }
                 .associate { it.medication.id to it.summary.stock }
             OrganizerPlanning.fillPlan(
                 organizer = organizer,
                 sources = medications.map { OrganizerSource(it.medication, it.regimens) },
-                from = from,
-                now = at,
+                firstDay = now().atZone(ZoneId.systemDefault()).toLocalDate().plusDays(1),
                 stock = stock,
                 compartmentNames = compartmentNames(organizer.compartments),
             )
@@ -139,7 +131,6 @@ class OrganizerFillViewModel(
             patientMissing = patient == null,
             canWrite = canWrite,
             organizer = organizer,
-            from = from,
             plan = plan,
             sections = sections,
         ).let { shown ->
@@ -154,26 +145,6 @@ class OrganizerFillViewModel(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = OrganizerFillUiState(),
     )
-
-    /** Moves the fill range one whole organizer span back. */
-    fun previousRange() = shiftRange(-1)
-
-    /** Moves the fill range one whole organizer span forward. */
-    fun nextRange() = shiftRange(1)
-
-    private fun shiftRange(steps: Int) {
-        val state = uiState.value
-        val organizer = state.organizer ?: return
-        val from = state.from ?: return
-        val shifted = organizer.shiftFillStart(from, steps)
-        local.update {
-            it.copy(
-                selectedFrom = shifted,
-                stepMode = false,
-                stepIndex = 0,
-            )
-        }
-    }
 
     /** Opens the one-at-a-time step mode at the first medicine. */
     fun startStepMode() {

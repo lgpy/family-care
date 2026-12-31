@@ -1006,7 +1006,6 @@
     <string name="organizer_compartment_starts">Starts at</string>
     <string name="organizer_compartment_times_error">Start times must be in order and different.</string>
     <string name="organizer_compartment_name_error">The name can have at most 40 characters.</string>
-    <string name="organizer_week_starts">The week starts on</string>
     <string name="organizer_weekday_monday">Monday</string>
     <string name="organizer_weekday_tuesday">Tuesday</string>
     <string name="organizer_weekday_wednesday">Wednesday</string>
@@ -1026,41 +1025,40 @@
     <string name="organizer_default_lunch">Lunch</string>
     <string name="organizer_default_dinner">Dinner</string>
     <string name="organizer_default_bedtime">Bedtime</string>
-    <string name="organizer_type_week">week, %1$d a day</string>
-    <string name="organizer_type_month">month, %1$d a day</string>
     <string name="organizer_type_one_day">one day, %1$d a day</string>
     <string name="organizer_type_days">%1$d days, %2$d a day</string>
     <string name="organizer_fill_empty_title">No pill organizer yet</string>
     <string name="organizer_change">Change organizer</string>
-    <string name="organizer_range_prev">Previous range</string>
-    <string name="organizer_range_next">Next range</string>
-    <string name="organizer_date_range">%1$s to %2$s</string>
     <string name="organizer_short_legend">Not enough in stock. Tap a compartment to see what goes in it.</string>
     <string name="organizer_legend_tap">Tap a compartment to see what goes in it.</string>
-    <string name="organizer_short_title">%1$s: %2$d short</string>
-    <string name="organizer_short_body">Needs %1$s, only %2$s in stock. %3$s stay without it until you buy more.</string>
-    <string name="organizer_short_dates_compartments">%1$s %2$s</string>
-    <string name="organizer_checklist_title">Take out of the boxes</string>
-    <string name="organizer_row_short">%1$d short: %2$s</string>
-    <string name="organizer_meta_every_day">every day</string>
-    <string name="organizer_meta_weekday_only">%1$s only</string>
     <string name="organizer_meta_cut">cut %1$d, keep the spare half</string>
-    <string name="organizer_meta_split">%1$s at %2$s · %3$s</string>
-    <string name="organizer_meta_regular">%1$s · %2$s</string>
     <string name="organizer_and">" and "</string>
+    <plurals name="organizer_short_title">
+        <item quantity="one">Not enough for %1$d day</item>
+        <item quantity="other">Not enough for %1$d days</item>
+    </plurals>
+    <string name="organizer_short">%1$s short</string>
+    <string name="organizer_short_line">%1$s: %2$s</string>
+    <string name="organizer_sheet_short">Not enough in stock</string>
+    <string name="organizer_starts_tomorrow">The first day in the box is tomorrow.</string>
+    <string name="organizer_some_days_title">Only on some days</string>
+    <string name="organizer_days_weekly">once a week, on %1$s</string>
+    <string name="organizer_days_on">on %1$s</string>
+    <string name="organizer_days_some">%1$d of %2$d days</string>
+    <string name="organizer_meta_each">%1$s each time</string>
+    <string name="organizer_step_put_marked">Put %1$s in each marked %2$s compartment.</string>
     <string name="organizer_fill_one_at_a_time">Fill one at a time</string>
     <string name="organizer_step_count">Medicine %1$d of %2$d</string>
     <plurals name="organizer_step_cut">
         <item quantity="one">Cut %1$d tablet in half.</item>
         <item quantity="other">Cut %1$d tablets in half.</item>
     </plurals>
-    <string name="organizer_step_put">Put %1$s in each %2$s compartment, %3$s.</string>
-    <string name="organizer_step_keep_half">Keep the spare half for next week.</string>
+    <string name="organizer_step_put">Put %1$s in each %2$s compartment.</string>
+    <string name="organizer_step_keep_half">Keep the spare half for next time.</string>
     <string name="organizer_step_next">Next medicine</string>
     <string name="organizer_step_last">Check the box</string>
     <string name="organizer_step_position">%1$d of %2$d</string>
     <string name="organizer_step_take_out">Take out %1$s</string>
-    <string name="organizer_days_only">only on %1$s</string>
     <string name="organizer_meta_cut_only">cut %1$d</string>
     <string name="organizer_meta_cut_use_spare">cut %1$d and use the spare half</string>
     <string name="organizer_meta_use_spare">use the spare half</string>
@@ -1081,11 +1079,6 @@
     <string name="organizer_move">Move %1$s</string>
     <string name="organizer_move_up">Move up</string>
     <string name="organizer_move_down">Move down</string>
-    <plurals name="organizer_tablets">
-        <item quantity="one">%1$s tablet</item>
-        <item quantity="other">%1$s tablets</item>
-    </plurals>
-    <string name="organizer_sheet_header">%1$s · %2$s</string>
     <string name="organizer_sheet_meta_instructions">%1$s · %2$s, %3$s</string>
     <string name="organizer_sheet_meta_time">%1$s · %2$s</string>
     <!-- Medicines tab: by time of day (pill organizer) -->
@@ -1105,7 +1098,6 @@
     <string name="meds_by_time_every_n_days">every %1$d days</string>
     <string name="meds_by_time_card_title">Pill organizer</string>
     <string name="meds_by_time_card_set_up_hint">Set it up to fill it in a few taps</string>
-    <string name="meds_by_time_card_fill_week">Fill week</string>
     <string name="meds_by_time_card_fill">Fill</string>
     <string name="meds_by_time_card_set_up">Set up</string>
     <string name="meds_by_time_default_every_day">Every day</string>

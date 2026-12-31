@@ -540,7 +540,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.canWrite)
             assertTrue(card.showFillButton)
             assertFalse(card.showSetUpButton)
-            assertTrue(card.fillIsWeek)
             assertEquals(7, card.fillDays)
             assertEquals(4, card.compartmentsPerDay)
             cancelAndIgnoreRemainingEvents()
@@ -558,7 +557,6 @@ class PatientMedicationsViewModelTest {
             assertTrue(card.visible)
             assertTrue(card.setUp)
             assertTrue(card.showFillButton)
-            assertFalse(card.fillIsWeek)
             cancelAndIgnoreRemainingEvents()
         }
     }

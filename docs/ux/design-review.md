@@ -9,7 +9,7 @@ Reviewed 2026-12-31 on version 0.14.0 (debug build, `pixel` emulator, dev server
 - Not checked: 150% text, tablets, TalkBack by ear (labels were read from the accessibility tree), a circle with several members.
 - Code only: sign-in, server setup, create or join a circle. Reaching them means signing out of the dev account.
 
-**Status:** ranking written, all six mockup groups decided 2026-12-31. Build step 1 (giving doses and Today) is built, tested and checked on the emulator in light, dark, Portuguese and 200% text. Build step 2 (Appointments and Patients dates) is built, tested and checked the same way, with small fixes 12 (Add button names), 21 (empty band) and the appointments part of 15 (Portuguese). Build step 3 (allergies "None known") is built, tested and checked the same way, and a person's Appointments tab got the Agenda's "Past" button. Its migration `20261231120000_no_known_allergies.sql` is not on any server yet and must go there before phones get the app: without it the server refuses the save and the app undoes it. Steps 4 to 6 are not started.
+**Status:** ranking written, all six mockup groups decided 2026-12-31. Build step 1 (giving doses and Today) is built, tested and checked on the emulator in light, dark, Portuguese and 200% text. Build step 2 (Appointments and Patients dates) is built, tested and checked the same way, with small fixes 12 (Add button names), 21 (empty band) and the appointments part of 15 (Portuguese). Build step 3 (allergies "None known") is built, tested and checked the same way, and a person's Appointments tab got the Agenda's "Past" button. Its migration `20261231120000_no_known_allergies.sql` is on dev, where a real save was checked, but not on production. It must go there before phones get the app: without it the server refuses the save and the app undoes it. Build step 4 (organizer without days) is built, tested and checked the same way; "The week starts on" was removed from the setup and "Edit groups" moved to the menu. Steps 5 and 6 are not started.
 
 ## Ranking: real problems, worst first
 
@@ -112,13 +112,13 @@ Reviewed 2026-12-31 on version 0.14.0 (debug build, `pixel` emulator, dev server
 | 1. Today and giving a dose | 2, 6, 7, 8 | Requested picked on all four, 2026-12-31. No medicine names on overviews: pictures only, names after a tap. Needs a go-ahead before building. |
 | 2. Patients and allergies | 1, 3, 11 | Requested picked on both, 2026-12-31. Allergies needs a data change. Needs a go-ahead before building. |
 | 3. Appointments | 4, 15, 27 | Requested picked on all three, 2026-12-31. The Portuguese gaps (15) are text fixes and were not mocked up. Needs a go-ahead before building. |
-| 4. Organizer | 5, 14, 22 | The drawn box with no dates, its list without days, and simpler filling groups picked, 2026-12-31. Greying past days was rejected: "the pill organizer shouldnt have days, its just a help utility to fill my pill organizers". Changes D39. Needs a go-ahead before building. |
+| 4. Organizer | 5, 14, 22 | The drawn box with no dates, its list without days, and simpler filling groups picked, 2026-12-31. Greying past days was rejected: "the pill organizer shouldnt have days, its just a help utility to fill my pill organizers". Changes D39. |
 | 5. Medicine page and stock | 9, 10, 22, 23, 24 | Requested picked on all four, 2026-12-31. Needs a go-ahead before building. |
 | 6. Settings | 16, 17, 18, 25, 28 | Requested picked on all four, 2026-12-31. Needs a go-ahead before building. |
 
 ## Suggested build order
 
-Steps 1 to 3 were approved 2026-12-31. The others each need a go-ahead.
+Steps 1 to 4 were approved 2026-12-31. The others each need a go-ahead.
 
 1. **Giving doses and Today** (2, 6, 7, 8): the time saved, "Give all" only near the dose, Today, Doses to confirm, Missed doses.
 2. **Appointments and Patients dates** (3, 4, 11, 27): no filled-in time, note for a passed time, Past, real dates in Patients.

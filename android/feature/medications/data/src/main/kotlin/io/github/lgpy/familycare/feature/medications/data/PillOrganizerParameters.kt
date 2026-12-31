@@ -9,7 +9,7 @@ import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
  *
  * All values are SQLite's own types: text for uuids, dates, timestamps and the
  * JSON `compartments` text (the uploader converts the JSON to a JSON value);
- * integers for `days` and `week_start`.
+ * an integer for `days`.
  */
 
 /** Parameters of [INSERT_PILL_ORGANIZER], in column order; `id` is the patient. */
@@ -24,5 +24,4 @@ internal fun pillOrganizerUpdateParameters(organizer: PillOrganizer): List<Any?>
 private fun pillOrganizerValues(organizer: PillOrganizer): List<Any?> = listOf(
     organizer.days,
     formatCompartments(organizer.compartments),
-    organizer.weekStart.value,
 )

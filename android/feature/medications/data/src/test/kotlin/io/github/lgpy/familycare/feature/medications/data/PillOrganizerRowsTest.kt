@@ -5,7 +5,6 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerCompartment
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillGroup
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerFillItem
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
-import java.time.DayOfWeek
 import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -15,7 +14,7 @@ import org.junit.Test
 
 /**
  * The text and JSON contract between the server and the pill organizer
- * repository: `compartments`, dates, timestamps, day/week columns and the
+ * repository: `compartments`, dates, timestamps, the days column and the
  * INSERT/UPDATE parameter lists.
  */
 class PillOrganizerRowsTest {
@@ -112,10 +111,7 @@ class PillOrganizerRowsTest {
 
     @Test
     fun `a pill organizer row becomes the domain organizer`() {
-        val organizer = organizerRow(
-            days = 7,
-            weekStart = 1,
-        ).toOrganizer()
+        val organizer = organizerRow(days = 7).toOrganizer()
 
         assertNotNull(organizer)
         organizer!!
@@ -128,20 +124,12 @@ class PillOrganizerRowsTest {
             ),
             organizer.compartments,
         )
-        assertEquals(DayOfWeek.MONDAY, organizer.weekStart)
-    }
-
-    @Test
-    fun `a Sunday week start is read`() {
-        assertEquals(DayOfWeek.SUNDAY, organizerRow(weekStart = 7).toOrganizer()!!.weekStart)
     }
 
     @Test
     fun `a row with unreadable or invalid values is skipped instead of breaking the screen`() {
         assertNull(organizerRow(days = 0).toOrganizer())
         assertNull(organizerRow(days = 32).toOrganizer())
-        assertNull(organizerRow(weekStart = 0).toOrganizer())
-        assertNull(organizerRow(weekStart = 8).toOrganizer())
         assertNull(organizerRow(compartments = "[]").toOrganizer())
         // Label too long and starts not strictly ascending both fail validation.
         assertNull(
@@ -169,12 +157,11 @@ class PillOrganizerRowsTest {
         val organizer = organizerRow().toOrganizer()!!
         val params = pillOrganizerInsertParameters(organizer)
 
-        assertEquals(5, params.size)
+        assertEquals(4, params.size)
         assertEquals("patient-1", params[0])
         assertEquals("patient-1", params[1])
         assertEquals(7, params[2])
         assertTrue((params[3] as String).startsWith("""[{"starts":"05:00""""))
-        assertEquals(1, params[4])
     }
 
     @Test
@@ -182,10 +169,9 @@ class PillOrganizerRowsTest {
         val organizer = organizerRow().toOrganizer()!!
         val params = pillOrganizerUpdateParameters(organizer)
 
-        assertEquals(4, params.size)
+        assertEquals(3, params.size)
         assertEquals(7, params[0])
-        assertEquals(1, params[2])
-        assertEquals("patient-1", params[3])
+        assertEquals("patient-1", params[2])
         assertEquals(pillOrganizerInsertParameters(organizer).drop(2), params.dropLast(1))
     }
 
@@ -197,12 +183,10 @@ class PillOrganizerRowsTest {
         days: Long = 7,
         compartments: String =
             """[{"starts":"05:00","label":null},{"starts":"11:00","label":"Almoço"}]""",
-        weekStart: Long = 1,
     ) = PillOrganizerRow(
         id = id,
         patientId = patientId,
         days = days,
         compartments = compartments,
-        weekStart = weekStart,
     )
 }

@@ -6,8 +6,6 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.time.DayOfWeek
-import java.time.LocalDate
 import java.time.LocalTime
 
 /**
@@ -20,14 +18,12 @@ class OrganizerRulesTest {
         days: Int = 7,
         starts: List<String> = listOf("05:00", "11:00", "16:00", "21:00"),
         labels: List<String?> = starts.map { null },
-        weekStart: DayOfWeek = DayOfWeek.MONDAY,
     ): PillOrganizer = PillOrganizer(
         patientId = Fixtures.patientId,
         days = days,
         compartments = starts.mapIndexed { index, start ->
             OrganizerCompartment(LocalTime.parse(start), labels[index])
         },
-        weekStart = weekStart,
     )
 
     // --- Presets -------------------------------------------------------------
@@ -70,25 +66,20 @@ class OrganizerRulesTest {
     }
 
     @Test
-    fun `presets make valid unfilled organizers with null labels and the given week start`() {
+    fun `presets make valid unfilled organizers with null labels`() {
         OrganizerPreset.entries.forEach { preset ->
-            val organizer = preset.organizer(Fixtures.patientId, weekStart = DayOfWeek.SUNDAY)
+            val organizer = preset.organizer(Fixtures.patientId)
 
             assertTrue(organizer.validate().isValid, "${preset.name}: ${organizer.validate().errors}")
             assertEquals(preset.days, organizer.days)
-            assertEquals(DayOfWeek.SUNDAY, organizer.weekStart)
             assertEquals(preset.compartmentsPerDay, organizer.compartments.size)
             assertEquals(preset.defaultStarts, organizer.compartments.map { it.starts })
             assertTrue(organizer.compartments.all { it.label == null })
-            assertEquals(preset.days == 7, preset.isWeek)
         }
     }
 
     @Test
-    fun `presets can be matched by shape and starts looked up by compartment count`() {
-        assertEquals(OrganizerPreset.WEEK_4_A_DAY, OrganizerPreset.matching(7, 4))
-        assertEquals(OrganizerPreset.MONTH_31_DAYS, OrganizerPreset.matching(31, 1))
-        assertNull(OrganizerPreset.matching(14, 1))
+    fun `preset starts can be looked up by compartment count`() {
         assertEquals(listOf("05:00", "16:00"), OrganizerPreset.startsFor(2)!!.map { it.toString() })
         assertNull(OrganizerPreset.startsFor(5))
     }
@@ -215,55 +206,5 @@ class OrganizerRulesTest {
             assertFalse(form.isOrganizerEligible, form.name)
             assertFalse(OrganizerRules.isOrganizerEligible(form), form.name)
         }
-    }
-
-    // --- Default fill start --------------------------------------------------
-
-    @Test
-    fun `a week organizer starts on the week containing tomorrow`() {
-        val organizer = organizer(days = 7, weekStart = DayOfWeek.MONDAY)
-        val today = LocalDate.of(2026, 12, 20) // Sunday
-
-        assertEquals(DayOfWeek.SUNDAY, today.dayOfWeek)
-        val from = OrganizerRules.defaultFillFrom(organizer, today)
-
-        assertEquals(LocalDate.of(2026, 12, 21), from)
-        assertEquals(DayOfWeek.MONDAY, from.dayOfWeek)
-        assertEquals(LocalDate.of(2026, 12, 27), organizer.fillThrough(from))
-        assertEquals(DayOfWeek.SUNDAY, organizer.fillThrough(from).dayOfWeek)
-    }
-
-    @Test
-    fun `a week organizer follows its own week start`() {
-        val sundayStart = organizer(days = 7, weekStart = DayOfWeek.SUNDAY)
-        val today = LocalDate.of(2026, 12, 19) // Saturday
-
-        assertEquals(
-            LocalDate.of(2026, 12, 20), // Sunday, the day after today
-            OrganizerRules.defaultFillFrom(sundayStart, today),
-        )
-    }
-
-    @Test
-    fun `a non-week organizer starts tomorrow`() {
-        assertEquals(
-            LocalDate.of(2026, 12, 21),
-            OrganizerRules.defaultFillFrom(organizer(days = 4), LocalDate.of(2026, 12, 20)),
-        )
-    }
-
-    @Test
-    fun `arrows move a fill range by its number of days`() {
-        val organizer = organizer(days = 7)
-        val from = LocalDate.of(2026, 12, 21)
-
-        assertEquals(LocalDate.of(2026, 12, 28), organizer.shiftFillStart(from, 1))
-        assertEquals(LocalDate.of(2026, 12, 14), organizer.shiftFillStart(from, -1))
-        assertEquals(LocalDate.of(2026, 12, 21), organizer.shiftFillStart(from, 0))
-        assertEquals(LocalDate.of(2027, 1, 1), organizer(days = 31).shiftFillStart(
-            LocalDate.of(2026, 12, 1),
-            1,
-        ))
-        assertEquals(LocalDate.of(2026, 12, 21)..LocalDate.of(2026, 12, 27), organizer.fillRange(from))
     }
 }

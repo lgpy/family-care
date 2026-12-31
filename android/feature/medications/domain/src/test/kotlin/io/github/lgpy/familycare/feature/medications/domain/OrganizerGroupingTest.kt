@@ -1,7 +1,6 @@
 package io.github.lgpy.familycare.feature.medications.domain
 
 import java.math.BigDecimal
-import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -133,11 +132,10 @@ class OrganizerGroupingTest {
                 ),
             ),
             sources = listOf(source(lev), source(met)),
-            from = from,
-            now = Instant.parse("2026-12-20T12:00:00Z"),
+            firstDay = from,
         )
 
-        fun names(compartment: Int) = plan.cell(from, compartment)?.entries.orEmpty().map { it.medication.id }
+        fun names(compartment: Int) = plan.cell(0, compartment)?.entries.orEmpty().map { it.medication.id }
         assertEquals(listOf(lev), names(0))
         assertEquals(listOf(met), names(1))
         assertEquals(8, plan.cells.size)
@@ -184,8 +182,7 @@ class OrganizerGroupingTest {
                     ),
                 ),
             ),
-            from = from,
-            now = Instant.parse("2026-12-20T12:00:00Z"),
+            firstDay = from,
         )
 
         val sections = OrganizerGrouping.sections(plan)
@@ -227,11 +224,10 @@ class OrganizerGroupingTest {
                     ),
                 ),
             ),
-            from = from,
-            now = Instant.parse("2026-12-20T12:00:00Z"),
-        ).medications.single().placements.map { Triple(it.quantity.toPlainString(), it.compartments, it.dates) }
+            firstDay = from,
+        ).medications.single().placements.map { Triple(it.quantity.toPlainString(), it.compartments, it.days) }
 
-        val days = (0L..3L).map(from::plusDays)
+        val days = listOf(0, 1, 2, 3)
         val morning = LocalTime.of(8, 0)
         val evening = LocalTime.of(20, 0)
         val half = BigDecimal("0.5")

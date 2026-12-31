@@ -465,11 +465,11 @@ private fun GroupsList(
                             onDrop = settle,
                         )
                     } else {
-                        val space = group.space ?: item.item.compartmentIndex
                         GroupItemRow(
                             item = item,
-                            space = space,
-                            compartment = compartmentNames.getOrNull(space).orEmpty(),
+                            // By time: each says its own. Else the group's name or header already does.
+                            ownSpace = item.item.compartmentIndex.takeIf { group.space == null },
+                            compartmentNames = compartmentNames,
                             last = item == group.items.last(),
                             groupDragged = groupDragged,
                             dragged = drag.dragging == target,
@@ -535,6 +535,8 @@ private fun GroupHeaderRow(
     onDrop: () -> Unit,
 ) {
     val bottom = if (last) 16.dp else 0.dp
+    val sameName = space != null &&
+        compartmentNames.getOrNull(space)?.trim().equals(name.trim(), ignoreCase = true)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -562,9 +564,10 @@ private fun GroupHeaderRow(
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
             )
+            // Its compartment is written out only when the group has another name.
             if (space == null) {
                 SpaceText(text = stringResource(R.string.organizer_group_goes_by_time))
-            } else {
+            } else if (!sameName) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -574,6 +577,7 @@ private fun GroupHeaderRow(
                 }
             }
         }
+        if (space != null && sameName) CompartmentDot(space)
         if (canWrite) {
             IconButton(onClick = onEdit) {
                 Icon(
@@ -610,8 +614,8 @@ private fun SpaceText(text: String) {
 @Composable
 private fun GroupItemRow(
     item: DraftFillItem,
-    space: Int,
-    compartment: String,
+    ownSpace: Int?,
+    compartmentNames: List<String>,
     last: Boolean,
     groupDragged: Boolean,
     dragged: Boolean,
@@ -663,7 +667,7 @@ private fun GroupItemRow(
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Bold,
                     )
-                    SpaceName(space = space, name = compartment)
+                    ownSpace?.let { SpaceName(space = it, name = compartmentNames.getOrNull(it).orEmpty()) }
                 }
                 if (canWrite) {
                     DragHandle(name = title, drag = drag, target = target, onMove = onMove, onDrop = onDrop)

@@ -18,7 +18,6 @@ import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
 import io.github.lgpy.familycare.feature.medications.domain.MedicationField
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
 import io.github.lgpy.familycare.feature.medications.ui.toUiError
-import java.time.DayOfWeek
 import java.time.Instant
 import java.time.LocalTime
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -43,7 +42,6 @@ data class OrganizerSetupUiState(
     val daysInvalid: Boolean = false,
     val compartments: List<OrganizerCompartment> =
         OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
-    val weekStart: DayOfWeek = DayOfWeek.MONDAY,
     val hasExistingOrganizer: Boolean = false,
     /** Dose times of the patient's current regimens that land in each compartment index. */
     val doseTimesByCompartment: Map<Int, List<LocalTime>> = emptyMap(),
@@ -55,8 +53,8 @@ data class OrganizerSetupUiState(
 )
 
 /**
- * The setup screen's state: the organizer's preset, editable compartments and
- * week start, plus the patient's dose times per compartment and the medicines
+ * The setup screen's state: the organizer's days and editable
+ * compartments, plus the patient's dose times per compartment and the medicines
  * kept out of the organizer.
  *
  * Like the other medications view models, the repository is the writer: the
@@ -77,7 +75,6 @@ class OrganizerSetupViewModel(
         val daysInput: String = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
         val compartments: List<OrganizerCompartment> =
             OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
-        val weekStart: DayOfWeek = DayOfWeek.MONDAY,
         val hasExistingOrganizer: Boolean = false,
         val saving: Boolean = false,
         val saved: Boolean = false,
@@ -102,7 +99,6 @@ class OrganizerSetupViewModel(
                     loaded = true,
                     daysInput = visible.daysInput,
                     compartments = visible.compartments,
-                    weekStart = visible.weekStart,
                     hasExistingOrganizer = visible.hasExistingOrganizer,
                     saving = visible.saving,
                     saved = visible.saved,
@@ -127,7 +123,6 @@ class OrganizerSetupViewModel(
                     loaded = true,
                     daysInput = organizer.days.toString(),
                     compartments = organizer.compartments,
-                    weekStart = organizer.weekStart,
                     hasExistingOrganizer = true,
                 )
             } else {
@@ -135,7 +130,6 @@ class OrganizerSetupViewModel(
                     loaded = true,
                     daysInput = OrganizerPreset.WEEK_4_A_DAY.days.toString(),
                     compartments = OrganizerPreset.WEEK_4_A_DAY.defaultCompartments(),
-                    weekStart = DayOfWeek.MONDAY,
                     hasExistingOrganizer = false,
                 )
             }
@@ -161,7 +155,6 @@ class OrganizerSetupViewModel(
             days = days ?: 0,
             daysInvalid = days == null,
             compartments = initial.compartments,
-            weekStart = initial.weekStart,
             hasExistingOrganizer = initial.hasExistingOrganizer,
             doseTimesByCompartment = doseTimes,
             keptOut = keptOut,
@@ -238,18 +231,6 @@ class OrganizerSetupViewModel(
         updateCompartment(index, starts, compartment.label)
     }
 
-    /** Sets the day a seven-day week starts on (weeks only). */
-    fun setWeekStart(day: DayOfWeek) {
-        if (!uiState.value.loaded || !uiState.value.canWrite) return
-        edit { it.copy(weekStart = day, saved = false, error = null) }
-    }
-
-    /** Advances the week start to the next weekday (the setup field cycles on tap). */
-    fun nextWeekStart() {
-        val next = uiState.value.weekStart.plus(1)
-        setWeekStart(next)
-    }
-
     /**
      * Saves the draft through [PillOrganizerRepository]. Invalid drafts are
      * rejected before anything is queued; the fields are exposed in
@@ -262,7 +243,6 @@ class OrganizerSetupViewModel(
             patientId = PatientId(patientId),
             days = state.days,
             compartments = state.compartments,
-            weekStart = state.weekStart,
         )
         val validation = organizer.validate()
         if (!validation.isValid) {

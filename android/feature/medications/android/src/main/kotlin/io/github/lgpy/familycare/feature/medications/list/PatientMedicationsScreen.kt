@@ -392,7 +392,7 @@ private fun OrderSegment(
 /**
  * The organizer card above the By-time groups: the icon and title, its
  * size ("4 days, 4 a day"),
- * and for writers the tonal "Set up" or "Fill week"/"Fill" action.
+ * and for writers the tonal "Set up" or "Fill" action.
  */
 @Composable
 private fun OrganizerCard(
@@ -436,11 +436,13 @@ private fun OrganizerCard(
                     onClick = if (card.setUp) onFill else onSetUp,
                 ) {
                     Text(
-                        text = when {
-                            !card.setUp -> stringResource(R.string.meds_by_time_card_set_up)
-                            card.fillIsWeek -> stringResource(R.string.meds_by_time_card_fill_week)
-                            else -> stringResource(R.string.meds_by_time_card_fill)
-                        },
+                        text = stringResource(
+                            if (card.setUp) {
+                                R.string.meds_by_time_card_fill
+                            } else {
+                                R.string.meds_by_time_card_set_up
+                            },
+                        ),
                     )
                 }
             }

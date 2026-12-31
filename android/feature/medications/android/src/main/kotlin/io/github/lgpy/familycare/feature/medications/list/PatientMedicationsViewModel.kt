@@ -149,9 +149,6 @@ data class OrganizerCardState(
 
     /** "Set up" is offered only to writers before the organizer exists. */
     val showSetUpButton: Boolean get() = !setUp && canWrite
-
-    /** A seven-day organizer fills a week ("Fill week"); anything else "Fill". */
-    val fillIsWeek: Boolean get() = fillDays == 7
 }
 
 /**

@@ -39,7 +39,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** The fill screen: plan wiring, range arrows, step mode and read-only viewers. */
+/** The fill screen: plan wiring, step mode and read-only viewers. */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OrganizerFillViewModelTest {
 
@@ -51,7 +51,6 @@ class OrganizerFillViewModelTest {
 
     private val now = Instant.parse("2026-12-20T12:00:00Z")
     private val weekFrom = LocalDate.of(2026, 12, 21)
-    private val weekThrough = LocalDate.of(2026, 12, 27)
 
     @Before
     fun setUp() {
@@ -151,41 +150,19 @@ class OrganizerFillViewModelTest {
             assertEquals("Maria", state.patientName)
             assertTrue(state.canWrite)
             val plan = state.plan!!
-            assertEquals(weekFrom, plan.from)
-            assertEquals(weekThrough, plan.through)
+            assertEquals(weekFrom, plan.firstDay)
             assertEquals(listOf("Atorvastatin", "Metformin"), plan.medications.map { it.medication.name })
             assertEquals(listOf("Insulina"), plan.keptOut.map { it.name })
             val metPlan = plan.medications.first { it.medication.name == "Metformin" }
             assertTrue(metPlan.hasShortage)
-            assertEquals(3, metPlan.shortCount)
+            assertEquals(3, metPlan.shortQuantity.toInt())
             assertEquals(4, metPlan.totalQuantity.toInt())
             assertEquals(7, metPlan.neededQuantity.toInt())
             val atorPlan = plan.medications.first { it.medication.name == "Atorvastatin" }
             assertFalse(atorPlan.hasShortage)
             assertEquals(7, atorPlan.totalQuantity.toInt())
-            assertNotNull(plan.cell(weekFrom, 0))
-            assertNotNull(plan.cell(weekFrom, 3))
-            cancelAndIgnoreRemainingEvents()
-        }
-    }
-
-    @Test
-    fun `range arrows move by the organizer span`() = runTest {
-        val (met, metRegimens) = med("med-met", "Metformin", LocalTime.of(8, 0))
-        setMeds(met to metRegimens)
-        val viewModel = viewModel()
-        viewModel.uiState.test {
-            val initial = awaitWhere { it.plan != null }
-            assertEquals(weekFrom, initial.plan!!.from)
-            viewModel.nextRange()
-            val next = awaitWhere { it.plan?.from == LocalDate.of(2026, 12, 28) }
-            assertEquals(LocalDate.of(2027, 1, 3), next.plan!!.through)
-
-            viewModel.previousRange()
-            awaitWhere { it.plan?.from == weekFrom }
-            viewModel.previousRange()
-            val previous = awaitWhere { it.plan?.from == LocalDate.of(2026, 12, 14) }
-            assertEquals(LocalDate.of(2026, 12, 20), previous.plan!!.through)
+            assertNotNull(plan.cell(0, 0))
+            assertNotNull(plan.cell(0, 3))
             cancelAndIgnoreRemainingEvents()
         }
     }

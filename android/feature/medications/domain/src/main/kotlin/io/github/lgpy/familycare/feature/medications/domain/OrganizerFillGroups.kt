@@ -58,7 +58,7 @@ data class OrganizerArrangedGroup(
 }
 
 /**
- * One row of the "Take out of the boxes" list: [plan] narrowed to the doses of
+ * One row of the fill screen's list: [plan] narrowed to the doses of
  * one item.
  *
  * [usesSpareHalf] is true when an earlier row of the same medicine left half a
@@ -203,7 +203,7 @@ object OrganizerGrouping {
 
     /**
      * The compartments [regimens] have times in from [today] on, for the
-     * groups editor: unlike a fill plan it is not limited to one range, so an
+     * groups editor: unlike a fill plan it is not limited to one box, so an
      * every-other-week medicine can be placed too.
      */
     fun compartmentsOf(
@@ -231,15 +231,14 @@ object OrganizerGrouping {
             item = item,
             plan = medPlan.copy(
                 doses = doses,
-                totalQuantity = QuantityRules.normalize(
-                    filled.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
-                ),
-                neededQuantity = QuantityRules.normalize(
-                    doses.fold(BigDecimal.ZERO) { sum, dose -> sum + dose.quantity },
-                ),
+                totalQuantity = filled.total(),
+                neededQuantity = doses.total(),
+                shortQuantity = if (doses.size == medPlan.doses.size) {
+                    medPlan.shortQuantity
+                } else {
+                    doses.filter { it.short }.total()
+                },
                 tabletsToSplit = after.ceiling() - fractionsBefore.ceiling(),
-                compartments = filled.map { it.compartmentIndex }.distinct(),
-                dates = filled.map { it.date }.distinct().sorted(),
             ),
             usesSpareHalf = fractions.signum() > 0 && fractionsBefore.hasFraction(),
             leavesSpareHalf = fractions.signum() > 0 && after.hasFraction(),

@@ -13,7 +13,6 @@ import io.github.lgpy.familycare.feature.medications.domain.OrganizerGroupSpace
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerGrouping
 import io.github.lgpy.familycare.feature.medications.domain.OrganizerRules
 import io.github.lgpy.familycare.feature.medications.domain.PillOrganizer
-import java.time.DayOfWeek
 import java.time.LocalTime
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -28,7 +27,7 @@ import kotlinx.serialization.json.put
  * One `pill_organizers` row, before it becomes the domain [PillOrganizer].
  *
  * Kept separate from the cursor reading so the text and JSON contract —
- * `compartments` and the integer day/week columns — is
+ * `compartments` and the integer `days` — is
  * unit-tested without a PowerSync database.
  */
 internal data class PillOrganizerRow(
@@ -36,26 +35,21 @@ internal data class PillOrganizerRow(
     val patientId: String,
     val days: Long,
     val compartments: String,
-    val weekStart: Long,
     val fillGroups: String? = null,
 ) {
 
     /**
      * The domain organizer, or null when a value this app cannot read is
-     * present (malformed compartments, an unknown week day).
+     * present (malformed compartments, days out of range).
      * Skipping the row beats crashing the fill screen or showing a broken grid.
      */
     fun toOrganizer(): PillOrganizer? {
         val parsedDays = days.toInt().takeIf { it in 1..31 } ?: return null
         val parsedCompartments = parseCompartments(compartments) ?: return null
-        val parsedWeekStart = weekStart.toInt().takeIf { it in 1..7 }
-            ?.let { runCatching { DayOfWeek.of(it) }.getOrNull() }
-            ?: return null
         val organizer = PillOrganizer(
             patientId = PatientId(patientId),
             days = parsedDays,
             compartments = parsedCompartments,
-            weekStart = parsedWeekStart,
             fillGroups = parseFillGroups(fillGroups),
         )
         return organizer.takeIf { it.validate().isValid }
@@ -68,7 +62,6 @@ internal fun SqlCursor.toPillOrganizerRow(): PillOrganizerRow = PillOrganizerRow
     patientId = getString("patient_id"),
     days = getLong("days"),
     compartments = getString("compartments"),
-    weekStart = getLong("week_start"),
     fillGroups = getStringOptional("fill_groups"),
 )
 

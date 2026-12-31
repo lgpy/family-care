@@ -125,6 +125,9 @@ private const val PillInTileFraction = 0.85f
  * [half] draws just the left half of the pill, centred in the same box, for a
  * half dose in the pill organizer (the fill grid, its compartment sheet and the
  * "one at a time" instructions).
+ *
+ * [outline] and [outlineWidth] replace the outline where the drawing is so small
+ * that the scaled one disappears, as in the pill organizer's box.
  */
 @Composable
 fun PillImage(
@@ -133,6 +136,8 @@ fun PillImage(
     size: Dp = 40.dp,
     contentDescription: String? = pillDescription(look).ifBlank { null },
     half: Boolean = false,
+    outline: Color = PillOutline,
+    outlineWidth: Dp? = null,
 ) {
     if (look == null) {
         Icon(
@@ -151,8 +156,9 @@ fun PillImage(
         modifier.semantics { this.contentDescription = description }
     }
     Canvas(modifier = semanticsModifier.size(size)) {
+        val edgeWidth = outlineWidth?.toPx() ?: (1.2f * this.size.minDimension / DrawingBoxDp)
         if (!half) {
-            drawPill(look)
+            drawPill(look, edge = outline, edgeWidth = edgeWidth)
             return@Canvas
         }
         // Draw the pill's left half shifted to the middle of the box, clipped
@@ -160,7 +166,7 @@ fun PillImage(
         val shift = this.size.minDimension * 0.15f * look.size.scale
         clipRect(right = this.size.width / 2f + shift) {
             translate(left = shift) {
-                drawPill(look)
+                drawPill(look, edge = outline, edgeWidth = edgeWidth)
             }
         }
     }
@@ -312,11 +318,13 @@ fun DrawScope.drawPill(
     look: PillLook,
     box: Float = size.minDimension,
     centre: Offset = Offset(size.width / 2f, size.height / 2f),
+    edge: Color = PillOutline,
+    edgeWidth: Float = 1.2f * box / DrawingBoxDp,
 ) {
     val cx = centre.x
     val cy = centre.y
     val k = look.size.scale
-    val strokeWidth = 1.2f * box / DrawingBoxDp
+    val strokeWidth = edgeWidth
     val scoreWidth = 1.4f * box / DrawingBoxDp
     val outline = Stroke(width = strokeWidth)
     val fill = PillPalette[look.color] ?: PillPalette.getValue(PillColor.WHITE)
@@ -326,7 +334,7 @@ fun DrawScope.drawPill(
         PillShape.ROUND -> {
             val r = box * 0.30f * k
             drawCircle(fill, r, centre)
-            drawCircle(PillOutline, r, centre, style = outline)
+            drawCircle(edge, r, centre, style = outline)
             drawOval(
                 color = PillHighlight,
                 topLeft = Offset(cx - r * 0.3f - r * 0.38f, cy - r * 0.35f - r * 0.2f),
@@ -334,7 +342,7 @@ fun DrawScope.drawPill(
             )
             if (look.score) {
                 drawLine(
-                    PillOutline,
+                    edge,
                     Offset(cx - r * 0.75f, cy),
                     Offset(cx + r * 0.75f, cy),
                     scoreWidth,
@@ -348,7 +356,7 @@ fun DrawScope.drawPill(
             val ry = box * 0.23f * k
             rotate(-25f, centre) {
                 drawOval(fill, Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f))
-                drawOval(PillOutline, Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f), style = outline)
+                drawOval(edge, Offset(cx - rx, cy - ry), Size(rx * 2f, ry * 2f), style = outline)
                 drawOval(
                     color = PillHighlight,
                     topLeft = Offset(cx - rx * 0.65f, cy - ry * 0.67f),
@@ -356,7 +364,7 @@ fun DrawScope.drawPill(
                 )
                 if (look.score) {
                     drawLine(
-                        PillOutline,
+                        edge,
                         Offset(cx, cy - ry * 0.8f),
                         Offset(cx, cy + ry * 0.8f),
                         scoreWidth,
@@ -374,7 +382,7 @@ fun DrawScope.drawPill(
             rotate(-30f, centre) {
                 drawRoundRect(fill, Offset(left, top), Size(w, h), CornerRadius(h / 2f))
                 drawRoundRect(
-                    PillOutline,
+                    edge,
                     Offset(left, top),
                     Size(w, h),
                     CornerRadius(h / 2f),
@@ -388,7 +396,7 @@ fun DrawScope.drawPill(
                 )
                 if (look.score) {
                     drawLine(
-                        PillOutline,
+                        edge,
                         Offset(cx, cy - h * 0.4f),
                         Offset(cx, cy + h * 0.4f),
                         scoreWidth,
@@ -414,13 +422,13 @@ fun DrawScope.drawPill(
                     drawRect(second, Offset(cx, top), Size(w / 2f, h))
                 }
                 drawRoundRect(
-                    PillOutline,
+                    edge,
                     Offset(left, top),
                     Size(w, h),
                     CornerRadius(h / 2f),
                     style = outline,
                 )
-                drawLine(PillOutline, Offset(cx, top), Offset(cx, top + h), strokeWidth)
+                drawLine(edge, Offset(cx, top), Offset(cx, top + h), strokeWidth)
                 drawRoundRect(
                     color = PillHighlight,
                     topLeft = Offset(left + h * 0.35f, top + h * 0.18f),
@@ -441,7 +449,7 @@ fun DrawScope.drawPill(
                     CornerRadius(r * 0.3f),
                 )
                 drawRoundRect(
-                    PillOutline,
+                    edge,
                     Offset(cx - side / 2f, cy - side / 2f),
                     Size(side, side),
                     CornerRadius(r * 0.3f),
@@ -454,7 +462,7 @@ fun DrawScope.drawPill(
                 )
                 if (look.score) {
                     drawLine(
-                        PillOutline,
+                        edge,
                         Offset(cx - r * 0.7f, cy),
                         Offset(cx + r * 0.7f, cy),
                         scoreWidth,
@@ -476,7 +484,7 @@ fun DrawScope.drawPill(
             // joins to round the corners, then the real outline on top.
             drawPath(path, fill)
             drawPath(path, fill, style = Stroke(width = r * 0.25f, join = StrokeJoin.Round))
-            drawPath(path, PillOutline, style = Stroke(width = strokeWidth, join = StrokeJoin.Round))
+            drawPath(path, edge, style = Stroke(width = strokeWidth, join = StrokeJoin.Round))
             clipPath(path) {
                 drawOval(
                     color = PillHighlight,
@@ -486,7 +494,7 @@ fun DrawScope.drawPill(
             }
             if (look.score) {
                 drawLine(
-                    PillOutline,
+                    edge,
                     Offset(cx - r * 0.55f, cy),
                     Offset(cx + r * 0.55f, cy),
                     scoreWidth,
@@ -511,7 +519,7 @@ fun DrawScope.drawPill(
             // colour with round joins, then the real outline on top.
             drawPath(path, fill)
             drawPath(path, fill, style = Stroke(width = r * 0.22f, join = StrokeJoin.Round))
-            drawPath(path, PillOutline, style = Stroke(width = strokeWidth, join = StrokeJoin.Round))
+            drawPath(path, edge, style = Stroke(width = strokeWidth, join = StrokeJoin.Round))
             clipPath(path) {
                 drawOval(
                     color = PillHighlight,
@@ -521,7 +529,7 @@ fun DrawScope.drawPill(
             }
             if (look.score) {
                 drawLine(
-                    PillOutline,
+                    edge,
                     Offset(cx - r * 0.7f, cy + r * 0.08f),
                     Offset(cx + r * 0.7f, cy + r * 0.08f),
                     scoreWidth,
@@ -537,10 +545,10 @@ fun DrawScope.drawPill(
             val topLeft = Offset(cx - half, cy - half)
             val whole = Size(half * 2f, half * 2f)
             drawRoundRect(fill, topLeft, whole, CornerRadius(r))
-            drawRoundRect(PillOutline, topLeft, whole, CornerRadius(r), style = outline)
+            drawRoundRect(edge, topLeft, whole, CornerRadius(r), style = outline)
             drawRoundRect(PatchPad, Offset(cx - pad, cy - pad), Size(pad * 2f, pad * 2f), CornerRadius(r * 0.43f))
             drawRoundRect(
-                PillOutline,
+                edge,
                 Offset(cx - pad, cy - pad),
                 Size(pad * 2f, pad * 2f),
                 CornerRadius(r * 0.43f),
@@ -560,16 +568,16 @@ fun DrawScope.drawPill(
                 close()
             }
             drawPath(peel, PillHighlight)
-            drawPath(peel, PillOutline, style = outline)
+            drawPath(peel, edge, style = outline)
         }
 
         PillShape.PATCH_ROUND -> {
             val r = box * 0.3625f * k
             val pad = box * 0.1875f * k
             drawCircle(fill, r, centre)
-            drawCircle(PillOutline, r, centre, style = outline)
+            drawCircle(edge, r, centre, style = outline)
             drawCircle(PatchPad, pad, centre)
-            drawCircle(PillOutline, pad, centre, style = outline)
+            drawCircle(edge, pad, centre, style = outline)
             // The peeled edge, bottom right.
             val peel = Path().apply {
                 arcTo(
@@ -581,7 +589,7 @@ fun DrawScope.drawPill(
                 close()
             }
             drawPath(peel, PillHighlight)
-            drawPath(peel, PillOutline, style = outline)
+            drawPath(peel, edge, style = outline)
         }
 
         PillShape.DROPS -> {
@@ -602,7 +610,7 @@ fun DrawScope.drawPill(
                     CornerRadius(box * 0.06f),
                 )
                 drawRoundRect(
-                    PillOutline,
+                    edge,
                     Offset(left, top),
                     Size(bodyWidth, bodyHeight),
                     CornerRadius(box * 0.06f),
