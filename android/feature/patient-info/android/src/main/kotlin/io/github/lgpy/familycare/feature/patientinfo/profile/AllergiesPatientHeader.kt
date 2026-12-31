@@ -36,9 +36,8 @@ import org.koin.core.parameter.parametersOf
  * Allergies are the one critical message of the profile: they use the design
  * system's [AllergyBanner] (fixed critical colours, never truncated) and sit
  * directly under the patient's name, above the tabs, so they are visible
- * without opening a tab. They are still shown **only when non-empty**: the
- * profile never claims "no known allergies" — absence of a record is not a
- * clinical statement.
+ * without opening a tab. They are shown **only when non-empty**: "No known
+ * allergies" and "not recorded yet" are on the Info tab.
  *
  * Conditions are chips under the banner, each with the generic heart-rhythm
  * icon (screens v2: no per-condition icons). Both rows wrap and grow instead of

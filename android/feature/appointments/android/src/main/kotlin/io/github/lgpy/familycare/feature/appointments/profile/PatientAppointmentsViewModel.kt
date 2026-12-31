@@ -23,7 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 
 /**
  * The Appointments tab of the patient profile (D29): that patient's upcoming
- * appointments, then the past ones, cancelled ones included and marked.
+ * appointments and the past ones, cancelled ones included and marked.
  */
 class PatientAppointmentsViewModel(
     patientId: String,
@@ -44,8 +44,7 @@ class PatientAppointmentsViewModel(
     ) { appointments, patient, role, allPlans, _ ->
         val now = clock()
         val entries = appointments.map { AppointmentEntry(it, patient?.displayName.orEmpty()) }
-        val upcoming = entries.filter { !it.appointment.startInstant().isBefore(now) }
-        val past = entries.filter { it.appointment.startInstant().isBefore(now) }
+        val (past, upcoming) = entries.partition { it.appointment.isPast(now) }
 
         val names = mapOf(PatientId(patientId) to patient?.displayName.orEmpty())
 
@@ -74,6 +73,4 @@ data class PatientAppointmentsUiState(
     val today: java.time.LocalDate = java.time.LocalDate.MIN,
     val upcomingDays: List<AgendaDay> = emptyList(),
     val pastDays: List<AgendaDay> = emptyList(),
-) {
-    val isEmpty: Boolean get() = upcomingDays.isEmpty() && pastDays.isEmpty()
-}
+)

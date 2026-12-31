@@ -69,6 +69,7 @@ class PatientInfoEditViewModel(
                 canWrite = role.canWrite,
                 patientName = patient?.displayName.orEmpty(),
                 allergies = info?.allergies.orEmpty(),
+                noKnownAllergies = info?.noKnownAllergies == true,
                 conditions = info?.conditions.orEmpty(),
                 snsNumber = info?.snsNumber.orEmpty(),
                 familyDoctor = info?.familyDoctor.orEmpty(),
@@ -108,10 +109,16 @@ class PatientInfoEditViewModel(
             )
             else -> state.copy(
                 allergies = state.allergies + entry,
+                noKnownAllergies = false,
                 allergyDraft = "",
                 validation = state.validation.copiedWithout(PatientInfoField.ALLERGIES),
             )
         }
+    }
+
+    /** The "None known" chip. It never removes an allergy that is in the list. */
+    fun toggleNoKnownAllergies() = update { state ->
+        state.copy(noKnownAllergies = state.allergies.isEmpty() && !state.noKnownAllergies)
     }
 
     fun removeAllergy(index: Int) = update { state ->
@@ -282,6 +289,7 @@ class PatientInfoEditViewModel(
 
     private fun PatientInfoEditUiState.toPatientInfo(): PatientInfo = PatientInfo(
         allergies = allergies,
+        noKnownAllergies = noKnownAllergies,
         conditions = conditions,
         snsNumber = snsNumber,
         familyDoctor = familyDoctor,
@@ -311,6 +319,7 @@ data class PatientInfoEditUiState(
     /** The patient's name, for the "<Name>'s info" top bar. */
     val patientName: String = "",
     val allergies: List<String> = emptyList(),
+    val noKnownAllergies: Boolean = false,
     val allergyDraft: String = "",
     val conditions: List<String> = emptyList(),
     val conditionDraft: String = "",

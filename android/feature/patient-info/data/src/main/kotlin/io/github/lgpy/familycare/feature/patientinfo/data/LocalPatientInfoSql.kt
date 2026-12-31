@@ -25,6 +25,7 @@ internal const val SELECT_PATIENT_INFO = """
     SELECT pi.id AS id,
            pi.patient_id AS patient_id,
            pi.allergies AS allergies,
+           pi.no_known_allergies AS no_known_allergies,
            pi.conditions AS conditions,
            pi.sns_number AS sns_number,
            pi.family_doctor AS family_doctor,
@@ -54,9 +55,9 @@ internal const val SELECT_PATIENT_IN_CIRCLE = """
  */
 internal const val INSERT_PATIENT_INFO = """
     INSERT INTO patient_info (
-        id, patient_id, allergies, conditions, sns_number, family_doctor,
-        health_centre, health_centre_phone, emergency_contacts, notes
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        id, patient_id, allergies, no_known_allergies, conditions, sns_number,
+        family_doctor, health_centre, health_centre_phone, emergency_contacts, notes
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 """
 
 /**
@@ -66,6 +67,7 @@ internal const val INSERT_PATIENT_INFO = """
 internal const val UPDATE_PATIENT_INFO = """
     UPDATE patient_info SET
         allergies = ?,
+        no_known_allergies = ?,
         conditions = ?,
         sns_number = ?,
         family_doctor = ?,

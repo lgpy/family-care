@@ -9,7 +9,7 @@ Reviewed 2026-12-31 on version 0.14.0 (debug build, `pixel` emulator, dev server
 - Not checked: 150% text, tablets, TalkBack by ear (labels were read from the accessibility tree), a circle with several members.
 - Code only: sign-in, server setup, create or join a circle. Reaching them means signing out of the dev account.
 
-**Status:** ranking written, all six mockup groups decided 2026-12-31. Build step 1 (giving doses and Today) is built, tested and checked on the emulator in light, dark, Portuguese and 200% text. Build step 2 (Appointments and Patients dates) is built, tested and checked the same way, with small fixes 12 (Add button names), 21 (empty band) and the appointments part of 15 (Portuguese). Steps 3 to 6 are not started.
+**Status:** ranking written, all six mockup groups decided 2026-12-31. Build step 1 (giving doses and Today) is built, tested and checked on the emulator in light, dark, Portuguese and 200% text. Build step 2 (Appointments and Patients dates) is built, tested and checked the same way, with small fixes 12 (Add button names), 21 (empty band) and the appointments part of 15 (Portuguese). Build step 3 (allergies "None known") is built, tested and checked the same way, and a person's Appointments tab got the Agenda's "Past" button. Its migration `20261231120000_no_known_allergies.sql` is not on any server yet and must go there before phones get the app: without it the server refuses the save and the app undoes it. Steps 4 to 6 are not started.
 
 ## Ranking: real problems, worst first
 
@@ -118,7 +118,7 @@ Reviewed 2026-12-31 on version 0.14.0 (debug build, `pixel` emulator, dev server
 
 ## Suggested build order
 
-Steps 1 and 2 were approved 2026-12-31. The others each need a go-ahead.
+Steps 1 to 3 were approved 2026-12-31. The others each need a go-ahead.
 
 1. **Giving doses and Today** (2, 6, 7, 8): the time saved, "Give all" only near the dose, Today, Doses to confirm, Missed doses.
 2. **Appointments and Patients dates** (3, 4, 11, 27): no filled-in time, note for a passed time, Past, real dates in Patients.

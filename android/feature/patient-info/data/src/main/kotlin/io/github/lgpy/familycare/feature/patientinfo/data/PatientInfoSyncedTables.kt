@@ -46,6 +46,7 @@ internal object PatientInfoSyncedTables : SyncedTables {
                 insertColumns = PATIENT_INFO_UPLOAD_COLUMNS,
                 updateColumns = PATIENT_INFO_UPLOAD_COLUMNS - "patient_id",
                 jsonColumns = JSON_COLUMNS,
+                booleanColumns = setOf("no_known_allergies"),
                 duplicateInsert = DuplicateInsert.UPDATE_EXISTING,
             ),
         ),
@@ -66,6 +67,7 @@ internal val PATIENT_INFO: Table = Table(
     columns = listOf(
         Column.text("patient_id"),
         Column.text("allergies"),
+        Column.integer("no_known_allergies"),
         Column.text("conditions"),
         Column.text("sns_number"),
         Column.text("family_doctor"),
@@ -83,6 +85,7 @@ internal val PATIENT_INFO: Table = Table(
 private val PATIENT_INFO_UPLOAD_COLUMNS: Set<String> = setOf(
     "patient_id",
     "allergies",
+    "no_known_allergies",
     "conditions",
     "sns_number",
     "family_doctor",

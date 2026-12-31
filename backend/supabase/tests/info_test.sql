@@ -19,7 +19,8 @@
 --    owner deletes.
 -- 6. The exact Sync Streams query from backend/powersync/sync-config.yaml, run
 --    as each test user with RLS bypassed (like the PowerSync replication role).
--- 7. The audit trigger writes actor, derived patient/circle and before/after.
+-- 7. "None known" for allergies, which a recorded allergy always clears.
+-- 8. The audit trigger writes actor, derived patient/circle and before/after.
 --
 -- Everything happens in one transaction and is rolled back.
 
@@ -27,7 +28,7 @@ begin;
 
 create extension if not exists pgtap with schema extensions;
 
-select plan(55);
+select plan(59);
 
 -- --- Fixtures ---------------------------------------------------------------
 -- Circle A: Alice owner, Bob caregiver, Carol viewer. Circle B: Dave owner.
@@ -408,7 +409,38 @@ select throws_ok(
       where id = '40000000-0000-4000-8000-000000000001' $$,
   '23514', null, 'a family doctor longer than 200 characters is refused');
 
--- --- 7. Audit ---------------------------------------------------------------
+-- --- 7. "None known" for allergies ------------------------------------------
+-- Still the owner. Grandpa's row was created with defaults only.
+
+select is(
+  (select no_known_allergies from info.patient_info
+    where id = '40000000-0000-4000-8000-000000000002'),
+  false, 'no known allergies defaults to not answered');
+
+update info.patient_info set no_known_allergies = true
+ where id = '40000000-0000-4000-8000-000000000002';
+select is(
+  (select no_known_allergies from info.patient_info
+    where id = '40000000-0000-4000-8000-000000000002'),
+  true, 'no known allergies is stored while the list is empty');
+
+-- What an app version from before the column sends.
+update info.patient_info set allergies = '["Latex"]'::jsonb
+ where id = '40000000-0000-4000-8000-000000000002';
+select is(
+  (select no_known_allergies from info.patient_info
+    where id = '40000000-0000-4000-8000-000000000002'),
+  false, 'adding an allergy clears no known allergies');
+
+-- A phone that answered offline, before it had the other phone's allergy.
+update info.patient_info set no_known_allergies = true
+ where id = '40000000-0000-4000-8000-000000000002';
+select is(
+  (select allergies = '["Latex"]'::jsonb and not no_known_allergies
+     from info.patient_info
+    where id = '40000000-0000-4000-8000-000000000002'),
+  true, 'a recorded allergy wins over a later none known');
+-- --- 8. Audit ---------------------------------------------------------------
 -- Trigger-written rows, read as the migration role so the owner-only SELECT
 -- policy on core.audit_log does not limit the assertions.
 

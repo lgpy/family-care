@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.feature.patientinfo.data
 
 import com.powersync.db.SqlCursor
+import com.powersync.db.getLongOptional
 import com.powersync.db.getString
 import com.powersync.db.getStringOptional
 import io.github.lgpy.familycare.feature.patientinfo.domain.EmergencyContact
@@ -26,6 +27,7 @@ internal data class PatientInfoRow(
     val id: String,
     val patientId: String,
     val allergies: String,
+    val noKnownAllergies: Boolean,
     val conditions: String,
     val snsNumber: String?,
     val familyDoctor: String?,
@@ -37,6 +39,7 @@ internal data class PatientInfoRow(
 
     fun toPatientInfo(): PatientInfo = PatientInfo(
         allergies = parseTextList(allergies),
+        noKnownAllergies = noKnownAllergies,
         conditions = parseTextList(conditions),
         snsNumber = snsNumber,
         familyDoctor = familyDoctor,
@@ -52,6 +55,8 @@ internal fun SqlCursor.toPatientInfoRow(): PatientInfoRow = PatientInfoRow(
     id = getString("id"),
     patientId = getString("patient_id"),
     allergies = getString("allergies"),
+    // Null on a row last synced before the column existed.
+    noKnownAllergies = getLongOptional("no_known_allergies") == 1L,
     conditions = getString("conditions"),
     snsNumber = getStringOptional("sns_number"),
     familyDoctor = getStringOptional("family_doctor"),

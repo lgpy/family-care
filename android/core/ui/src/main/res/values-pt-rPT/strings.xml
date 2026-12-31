@@ -199,7 +199,9 @@
         <item>Osteoporose</item>
         <item>Demência</item>
     </string-array>
-    <string name="patient_info_empty">Ainda não há alergias nem doenças registadas.</string>
+    <string name="patient_info_no_known_allergies">Sem alergias conhecidas</string>
+    <string name="patient_info_allergies_not_recorded">Alergias ainda não registadas</string>
+    <string name="patient_info_conditions_not_recorded">Doenças ainda não registadas</string>
     <string name="patient_info_no_details">Ainda não há mais informação registada.</string>
     <string name="patient_info_edit">Editar informação</string>
     <string name="patient_info_edit_title">Editar informação</string>
@@ -764,7 +766,6 @@
     <string name="appointments_tab_title">Consultas</string>
     <string name="appointments_new">Nova consulta</string>
     <string name="appointments_empty">Não há consultas marcadas.</string>
-    <string name="appointments_none_for_patient">Ainda não há consultas desta pessoa.</string>
     <string name="appointments_past_empty">Não há consultas anteriores.</string>
     <string name="appointments_upcoming">Próximas</string>
     <string name="appointments_past">Anteriores</string>

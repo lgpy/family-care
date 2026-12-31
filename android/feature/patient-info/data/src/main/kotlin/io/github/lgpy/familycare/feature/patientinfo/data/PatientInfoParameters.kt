@@ -18,6 +18,7 @@ internal fun patientInfoInsertParameters(patientId: String, info: PatientInfo): 
 /** Parameters of [UPDATE_PATIENT_INFO], in column order, plus the filter id. */
 internal fun patientInfoUpdateParameters(info: PatientInfo): List<Any?> = listOf(
     formatTextList(info.allergies),
+    if (info.noKnownAllergies) 1L else 0L,
     formatTextList(info.conditions),
     info.snsNumber,
     info.familyDoctor,

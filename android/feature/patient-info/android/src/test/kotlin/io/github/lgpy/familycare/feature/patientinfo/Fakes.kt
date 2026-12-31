@@ -39,6 +39,7 @@ val testCircle = CareCircle(id = CareCircleId("circle-1"), name = "Família")
 
 fun patientInfo(
     allergies: List<String> = emptyList(),
+    noKnownAllergies: Boolean = false,
     conditions: List<String> = emptyList(),
     snsNumber: String? = null,
     familyDoctor: String? = null,
@@ -48,6 +49,7 @@ fun patientInfo(
     notes: String? = null,
 ): PatientInfo = PatientInfo(
     allergies = allergies,
+    noKnownAllergies = noKnownAllergies,
     conditions = conditions,
     snsNumber = snsNumber,
     familyDoctor = familyDoctor,

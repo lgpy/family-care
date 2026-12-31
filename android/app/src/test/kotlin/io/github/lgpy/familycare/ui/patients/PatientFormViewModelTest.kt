@@ -489,7 +489,7 @@ class PatientFormViewModelTest {
     }
 
     @Test
-    fun noneKnownWritesNoAllergyRow() {
+    fun noneKnownIsStoredAsAnAnswer() {
         val viewModel = viewModel()
         viewModel.onNameChanged("Avó")
         viewModel.onPrimaryCaregiverChanged(ownerMember.userId)
@@ -497,7 +497,7 @@ class PatientFormViewModelTest {
 
         viewModel.save()
 
-        assertTrue(info.saves.isEmpty())
+        assertTrue(info.saves.single().info.noKnownAllergies)
         assertTrue(viewModel.uiState.value.saved)
     }
 

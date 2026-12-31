@@ -203,9 +203,9 @@ class PatientFormViewModel(
     }
 
     /**
-     * The explicit "None known" answer. It turns the free-text field off and
-     * saves no allergy row, because the record has no "none" value: an empty
-     * list means "not recorded", never a clinical claim (docs/domain/patient-info.md).
+     * The explicit "None known" answer. It turns the free-text field off and is
+     * stored as an answer of its own, because an empty list means "not
+     * recorded" (docs/domain/patient-info.md).
      */
     fun onNoneKnownChanged(noneKnown: Boolean) {
         _uiState.update {
@@ -306,14 +306,12 @@ class PatientFormViewModel(
 
         // The allergies are Add patient's only extra field. They are stored in
         // `info.patient_info` through the patient-info repository, the same row
-        // the profile's Info → Edit info screen writes. "None known" and an
-        // empty field both write nothing: the record has no "none" value.
-        val allergies = if (state.noneKnown || !state.isNew) {
-            null
-        } else {
-            PatientInfo(allergies = parseAllergyEntries(state.allergies)).normalized()
-                .takeIf { it.allergies.isNotEmpty() }
-        }
+        // the profile's Info → Edit info screen writes. "None known" is
+        // stored too; an empty field writes nothing.
+        val allergies = PatientInfo(
+            allergies = parseAllergyEntries(state.allergies),
+            noKnownAllergies = state.noneKnown,
+        ).normalized().takeIf { state.isNew && !it.isEmpty }
         if (allergies != null && !allergies.validate().isValid) {
             _uiState.update { it.copy(error = PatientFormError.AllergiesInvalid) }
             return

@@ -288,7 +288,8 @@ removed with server push (D37).
   `health_centre_phone` allows digits, spaces, `+`, `-`, `(`, `)`. The jsonb
   rules are immutable functions (`info.text_list_is_valid`, `info.contacts_are_valid`)
   used by CHECK constraints, like `meds.times_are_valid`. `info.check_patient_info()`
-  keeps `id`/`patient_id` immutable and sets `updated_at`/`updated_by` on update.
+  keeps `id`/`patient_id` immutable, sets `updated_at`/`updated_by` on update and
+  keeps `no_known_allergies` false while there are allergies.
 - RLS mirrors the other modules through `core.can(patient_id, action)`: any
   member reads, owner/caregiver inserts and updates, only an owner deletes
   (appointments too — the app cancels instead). RLS is enabled **and forced**;

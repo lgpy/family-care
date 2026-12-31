@@ -199,7 +199,9 @@
         <item>Osteoporosis</item>
         <item>Dementia</item>
     </string-array>
-    <string name="patient_info_empty">No allergies or conditions recorded yet.</string>
+    <string name="patient_info_no_known_allergies">No known allergies</string>
+    <string name="patient_info_allergies_not_recorded">Allergies not recorded yet</string>
+    <string name="patient_info_conditions_not_recorded">Conditions not recorded yet</string>
     <string name="patient_info_no_details">No other information recorded yet.</string>
     <string name="patient_info_edit">Edit info</string>
     <string name="patient_info_edit_title">Edit info</string>
@@ -758,7 +760,6 @@
     <string name="appointments_tab_title">Appointments</string>
     <string name="appointments_new">New appointment</string>
     <string name="appointments_empty">No upcoming appointments.</string>
-    <string name="appointments_none_for_patient">No appointments for this patient yet.</string>
     <string name="appointments_past_empty">No past appointments.</string>
     <string name="appointments_upcoming">Upcoming</string>
     <string name="appointments_past">Past</string>

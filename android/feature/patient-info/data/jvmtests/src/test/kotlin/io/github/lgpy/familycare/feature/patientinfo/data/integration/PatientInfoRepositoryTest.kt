@@ -145,6 +145,43 @@ class PatientInfoRepositoryTest {
         assertEquals("Allergic to nuts.", info?.notes)
     }
 
+    @Test
+    fun `none known is saved, read back and cleared by an allergy`() = runBlocking {
+        seedCircleAndPatient()
+        val repository = repository()
+
+        repository.save(PatientId(PATIENT_1), PatientInfo(noKnownAllergies = true))
+        assertEquals(
+            "1",
+            local.database.nextTransaction().crud.single().values()["no_known_allergies"].toString().trim('"'),
+        )
+        local.database.drainUploadQueue()
+        val saved = withTimeout(TIMEOUT_MS) { repository.observe(PatientId(PATIENT_1)).first { it != null } }
+        assertEquals(true, saved?.noKnownAllergies)
+
+        repository.save(PatientId(PATIENT_1), saved!!.copy(allergies = listOf("Latex")))
+        assertEquals(
+            "0",
+            local.database.nextTransaction().crud.single().values()["no_known_allergies"].toString().trim('"'),
+        )
+    }
+
+    @Test
+    fun `a row from before the column reads as not answered`() = runBlocking {
+        seedCircleAndPatient()
+        local.database.execute(
+            "INSERT INTO patient_info (id, patient_id, allergies, conditions, emergency_contacts) " +
+                "VALUES (?, ?, '[]', '[]', '[]')",
+            listOf(PATIENT_1, PATIENT_1),
+        )
+
+        val info = withTimeout(TIMEOUT_MS) {
+            repository().observe(PatientId(PATIENT_1)).first { it != null }
+        }
+
+        assertEquals(false, info?.noKnownAllergies)
+    }
+
     // --- Refusals ------------------------------------------------------------
 
     @Test

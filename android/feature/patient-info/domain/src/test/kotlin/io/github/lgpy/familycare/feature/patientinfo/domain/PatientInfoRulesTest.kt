@@ -92,6 +92,15 @@ class PatientInfoRulesTest {
         assertEquals(listOf("Penicillin"), info(allergies = listOf("  Penicillin ")).normalized().allergies)
     }
 
+    @Test
+    fun `none known is an answer, and a recorded allergy wins over it`() {
+        assertFalse(PatientInfo(noKnownAllergies = true).isEmpty)
+        assertTrue(PatientInfo(noKnownAllergies = true).normalized().noKnownAllergies)
+        assertFalse(
+            PatientInfo(allergies = listOf("Latex"), noKnownAllergies = true).normalized().noKnownAllergies,
+        )
+    }
+
     // --- Conditions --------------------------------------------------------
 
     @Test

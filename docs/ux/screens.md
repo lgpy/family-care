@@ -65,7 +65,7 @@ Conditions: Hypertension, Type 2 diabetes
 ```
 
 - **A medicine's page** shows a course's doses left, its last dose and **Add more days**; a finished course says so. On the review date it asks **Keep going**, **Stop it** or **Remind me tomorrow** (D41).
-- **Info:** emergency contacts, SNS number, family doctor. Basis for a future emergency card.
+- **Info:** "No known allergies" or "Allergies not recorded yet" while there are none in the banner, emergency contacts, SNS number, family doctor. Basis for a future emergency card.
 - **History:** timeline filled by all modules (regimen changes, appointments, later measurements and documents).
 
 ## 4. Add medication (one screen)

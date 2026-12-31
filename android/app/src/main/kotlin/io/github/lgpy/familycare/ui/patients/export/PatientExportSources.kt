@@ -373,6 +373,7 @@ class PatientInfoExportSource(
                 "allergies",
                 buildJsonArray { info.allergies.forEach { add(JsonPrimitive(it)) } },
             )
+            put("no_known_allergies", info.noKnownAllergies)
             put(
                 "conditions",
                 buildJsonArray { info.conditions.forEach { add(JsonPrimitive(it)) } },
@@ -411,6 +412,9 @@ class PatientInfoExportSource(
                 resources.getString(R.string.export_allergies) + ": " + allergies.joinToString(", "),
                 emphasis = true,
             )
+        }
+        if (info?.noKnownAllergies == true) {
+            blocks += ExportBlock.Paragraph(resources.getString(R.string.patient_info_no_known_allergies))
         }
         info?.conditions?.takeIf { it.isNotEmpty() }?.let { conditions ->
             blocks += ExportBlock.Paragraph(
