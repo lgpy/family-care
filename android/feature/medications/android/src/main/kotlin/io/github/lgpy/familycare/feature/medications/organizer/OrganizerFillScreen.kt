@@ -5,6 +5,7 @@
 
 package io.github.lgpy.familycare.feature.medications.organizer
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -107,6 +108,9 @@ fun OrganizerFillScreen(
     val uiState by viewModel.uiState.collectAsState()
     var menuExpanded by remember { mutableStateOf(false) }
 
+    // One medicine at a time: back is the previous one, then the box, then out.
+    BackHandler(enabled = uiState.stepMode, onBack = viewModel::stepBack)
+
     val organizerType = uiState.organizer?.let { organizer ->
         organizerTypeLabel(organizer.days, organizer.compartments.size)
     }
@@ -120,7 +124,7 @@ fun OrganizerFillScreen(
                 .padding(start = 4.dp, end = 4.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = { if (uiState.stepMode) viewModel.stepBack() else onBack() }) {
                 Icon(
                     imageVector = FcIcons.ArrowBack,
                     contentDescription = stringResource(R.string.back),
