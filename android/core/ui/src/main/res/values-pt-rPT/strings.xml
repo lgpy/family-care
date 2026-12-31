@@ -665,7 +665,7 @@
     <string name="reminders_ok_missed">Os alertas de tomas em falta estão ligados</string>
     <string name="reminders_ok_exact">Os lembretes podem tocar à hora exata</string>
     <string name="reminders_ok_battery">O telemóvel deixa a aplicação acordada</string>
-    <plurals name="reminders_ok_alarms">
+    <plurals name="reminders_ok_alarms" tools:ignore="ImpliedQuantity">
         <item quantity="one">O único lembrete está marcado</item>
         <item quantity="many">Os %1$d lembretes estão todos marcados</item>
         <item quantity="other">Os %1$d lembretes estão todos marcados</item>
@@ -989,7 +989,7 @@
         <item quantity="one">Foi dada</item>
         <item quantity="other">Todas as %1$d dadas</item>
     </plurals>
-    <plurals name="meds_missed_none_given" tools:ignore="MissingQuantity">
+    <plurals name="meds_missed_none_given" tools:ignore="ImpliedQuantity,MissingQuantity">
         <item quantity="one">Não foi dada</item>
         <item quantity="other">Nenhuma dada</item>
     </plurals>

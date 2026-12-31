@@ -103,7 +103,7 @@ alter default privileges in schema meds revoke all on functions from powersync_r
 alter default privileges in schema appointments revoke all on functions from powersync_role;
 alter default privileges in schema info revoke all on functions from powersync_role;
 
--- Schema usage is required, but table SELECT is granted only on the exact 12
+-- Schema usage is required, but table SELECT is granted only on the exact 14
 -- tables in backend/powersync/sync-config.yaml and the powersync publication.
 grant usage on schema core to powersync_role;
 grant usage on schema meds to powersync_role;
