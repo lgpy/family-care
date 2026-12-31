@@ -316,10 +316,6 @@
     <!-- M3: "Doses today" dashboard card. -->
     <string name="meds_doses_today_title">Doses today</string>
     <string name="meds_doses_today_empty">No doses are due today.</string>
-    <plurals name="meds_doses_count">
-        <item quantity="one">%1$d dose</item>
-        <item quantity="other">%1$d doses</item>
-    </plurals>
     <!-- The dose slot's pill row: one picture per medicine, whatever the amount of each. -->
     <plurals name="meds_slot_pills">
         <item quantity="one">%1$d medicine</item>
@@ -360,15 +356,6 @@
         <item quantity="other">Give all %1$d</item>
     </plurals>
     <string name="meds_attention_group_title">%1$s’s %2$s not confirmed</string>
-    <string name="meds_attention_low_stock_title">%1$s running low</string>
-    <plurals name="meds_attention_low_stock">
-        <item quantity="one">%1$s, %2$d day left</item>
-        <item quantity="other">%1$s, %2$d days left</item>
-    </plurals>
-    <plurals name="meds_attention_low_stock_prescription">
-        <item quantity="one">%1$s, %2$d day left · needs prescription</item>
-        <item quantity="other">%1$s, %2$d days left · needs prescription</item>
-    </plurals>
     <string name="meds_give_anyway">Give anyway</string>
     <string name="meds_already_given_title">Already given</string>
     <string name="meds_already_given_body">Already given by %1$s at %2$s. Did you give another one?</string>
@@ -652,8 +639,6 @@
         <item quantity="one">%1$d medicine is running low</item>
         <item quantity="other">%1$d medicines are running low</item>
     </plurals>
-    <string name="meds_attention_out_of_stock">%1$s, out of stock</string>
-    <string name="meds_attention_out_of_stock_prescription">%1$s, out of stock · needs prescription</string>
     <string name="dose_group_all_given">All given</string>
     <string name="dose_group_show">Show who gave them</string>
     <string name="dose_group_hide">Hide</string>
@@ -705,14 +690,8 @@
 
     <string name="reminders_needs_attention_title">Needs attention</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · not confirmed</string>
-    <string name="reminders_health_card_title">Reminders need attention</string>
-    <string name="reminders_health_card_body">This phone may not remind you on time. Check: %1$s.</string>
     <string name="reminders_health_card_action">Fix reminders</string>
     <string name="reminders_health_and">" and "</string>
-    <string name="reminders_health_notifications">notifications</string>
-    <string name="reminders_health_exact_alarms">exact alarms</string>
-    <string name="reminders_health_battery">battery exemption</string>
-    <string name="reminders_health_alarms">scheduled alarms</string>
 
     <string name="more_reminders">Reminders</string>
     <string name="more_reminders_body">Check that this phone can remind you on time.</string>
@@ -984,16 +963,25 @@
     <string name="meds_missed_subtitle">Last %1$d days. Mark what was given but never recorded.</string>
     <string name="meds_missed_empty">Nothing missed in the last %1$d days.</string>
     <string name="meds_missed_yesterday">Yesterday</string>
-    <string name="meds_missed_given">It was given</string>
-    <string name="meds_missed_not_given">Not given</string>
+    <plurals name="meds_missed_all_given" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Given</item>
+        <item quantity="other">All %1$d given</item>
+    </plurals>
+    <plurals name="meds_missed_none_given">
+        <item quantity="one">Not given</item>
+        <item quantity="other">None given</item>
+    </plurals>
     <string name="meds_missed_marked_not_given">Marked as not given</string>
     <plurals name="meds_attention_missed_title">
         <item quantity="one">%1$d missed dose</item>
         <item quantity="other">%1$d missed doses</item>
     </plurals>
-    <string name="meds_attention_missed_body">Last %1$d days</string>
+    <string name="meds_attention_missed_short">%1$d missed</string>
+    <string name="meds_attention_low_short">%1$d low</string>
     <string name="meds_slot_title_day">%1$s · %2$s</string>
-    <string name="meds_give_chip_given_at">Given at %1$s</string>
+    <string name="meds_give_when_now">Now, %1$s</string>
+    <string name="meds_give_when_other">Other time</string>
+    <string name="meds_give_when_future">That time has not come yet.</string>
     <string name="meds_give_time_title">When was it given?</string>
     <!-- Pill organizer -->
     <string name="organizer_setup_title">Pill organizer</string>
@@ -1200,11 +1188,14 @@
     <string name="sign_in_error_provider_disabled">This server does not have email sign-in turned on.</string>
 
     <!-- Home, restocking and cleared doses (D40) -->
-    <plurals name="meds_attention_to_confirm">
-        <item quantity="one">%1$d dose to confirm</item>
-        <item quantity="other">%1$d doses to confirm</item>
+    <plurals name="meds_attention_doses_since">
+        <item quantity="one">%1$d dose since %2$s</item>
+        <item quantity="other">%1$d doses since %2$s</item>
     </plurals>
-    <string name="meds_attention_yesterday_time">yesterday %1$s</string>
+    <plurals name="meds_attention_doses_since_yesterday">
+        <item quantity="one">%1$d dose since yesterday %2$s</item>
+        <item quantity="other">%1$d doses since yesterday %2$s</item>
+    </plurals>
     <string name="meds_open_doses_title">Doses to confirm</string>
     <string name="meds_open_doses_empty">Everything is confirmed.</string>
     <string name="meds_refill_now">Now %1$s</string>

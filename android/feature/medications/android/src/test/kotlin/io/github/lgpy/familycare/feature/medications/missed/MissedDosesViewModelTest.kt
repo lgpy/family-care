@@ -125,6 +125,41 @@ class MissedDosesViewModelTest {
     }
 
     @Test
+    fun `all given records only the open slots, at the scheduled time`() = runTest {
+        val at = twoDaysAgo.plusHours(7)
+        recent(group(at, DoseState.TAKEN, DoseState.MISSED))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.days.isNotEmpty() }
+            viewModel.onGiven(testPatientId, at)
+
+            val call = doses.confirmations.single()
+            val open = slot(secondRegimen, at)
+            assertEquals(listOf(open), call.group.slots)
+            assertTrue(call.skipped.isEmpty())
+            assertEquals(open.instant, call.actualAt)
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a group opened by name stays on the list once it is recorded there`() = runTest {
+        recent(group(yesterday, DoseState.MISSED))
+        val viewModel = viewModel()
+
+        viewModel.uiState.test {
+            awaitWhere { it.loaded && it.days.isNotEmpty() }
+            viewModel.onOpened(testPatientId, yesterday)
+            recent(group(yesterday, DoseState.TAKEN))
+
+            awaitWhere { it.days.singleOrNull()?.groups?.singleOrNull()?.open == false }
+            assertTrue(doses.confirmations.isEmpty())
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
     fun `not given skips only the open slots, at the scheduled time`() = runTest {
         val at = twoDaysAgo.plusHours(7)
         recent(group(at, DoseState.TAKEN, DoseState.MISSED))

@@ -56,6 +56,8 @@ import io.github.lgpy.familycare.core.domain.circle.CircleMember
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.AllergyBanner
+import io.github.lgpy.familycare.core.ui.components.ChoiceBar
+import io.github.lgpy.familycare.core.ui.components.ChoiceOption
 import io.github.lgpy.familycare.core.ui.components.DiscardChangesDialog
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
@@ -74,9 +76,11 @@ import io.github.lgpy.familycare.feature.medications.ui.TimePickerDialog
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
 import io.github.lgpy.familycare.feature.medications.ui.localizedWeekdayDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
+import io.github.lgpy.familycare.feature.medications.ui.rememberNow
 import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.flowOf
 import org.koin.compose.getKoin
@@ -101,7 +105,7 @@ import org.koin.core.parameter.parametersOf
 @Composable
 fun DoseSlotScreen(
     patientId: String,
-    scheduledLocal: java.time.LocalDateTime,
+    scheduledLocal: LocalDateTime,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -126,6 +130,7 @@ fun DoseSlotScreen(
     var givenByOpen by remember { mutableStateOf(false) }
     var discardDialog by remember { mutableStateOf(false) }
     var givenAtOpen by remember { mutableStateOf(false) }
+    val now by rememberNow()
 
     val requestClose = {
         if (uiState.hasUnsavedChanges) discardDialog = true else onBack()
@@ -260,33 +265,25 @@ fun DoseSlotScreen(
                             }
                         }
                     } else {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            GiveChip(
-                                icon = FcIcons.Person,
-                                label = givenByChipLabel(uiState),
-                                onClick = if (uiState.canWrite) {
-                                    { givenByOpen = true }
-                                } else {
-                                    null
-                                },
-                            )
-                            val backfillTime = uiState.backfillTime
-                            GiveChip(
-                                icon = FcIcons.Schedule,
-                                label = if (backfillTime != null) {
-                                    stringResource(R.string.meds_give_chip_given_at, formatTime(backfillTime))
-                                } else {
-                                    stringResource(R.string.meds_give_chip_at, time)
-                                },
-                                // A catch-up records when it was really given;
-                                // today's doses are recorded as given now.
-                                onClick = if (backfillTime != null && uiState.canWrite) {
-                                    { givenAtOpen = true }
-                                } else {
-                                    null
-                                },
+                        if (uiState.canWrite && uiState.hasPending) {
+                            GivenWhenPicker(
+                                uiState = uiState,
+                                now = now,
+                                scheduledTime = time,
+                                onNow = viewModel::onGivenNow,
+                                onScheduled = viewModel::onGivenAtScheduled,
+                                onOther = { givenAtOpen = true },
                             )
                         }
+                        GiveChip(
+                            icon = FcIcons.Person,
+                            label = givenByChipLabel(uiState),
+                            onClick = if (uiState.canWrite) {
+                                { givenByOpen = true }
+                            } else {
+                                null
+                            },
+                        )
 
                         OutlinedTextField(
                             value = uiState.note,
@@ -383,7 +380,7 @@ fun DoseSlotScreen(
     if (givenAtOpen) {
         TimePickerDialog(
             title = stringResource(R.string.meds_give_time_title),
-            initial = uiState.backfillTime ?: scheduledLocal.toLocalTime(),
+            initial = (uiState.givenWhen as? GivenWhen.At)?.time ?: scheduledLocal.toLocalTime(),
             onDismiss = { givenAtOpen = false },
             onConfirm = { hour, minute ->
                 viewModel.onGivenAt(java.time.LocalTime.of(hour, minute))
@@ -616,7 +613,7 @@ private fun CheckToggle(
     }
 }
 
-/** A rounded action chip: "Given by me" / "At 13:00". */
+/** A rounded action chip: "Given by me". */
 @Composable
 private fun GiveChip(
     icon: ImageVector,
@@ -651,6 +648,68 @@ private fun GiveChip(
     }
 }
 
+/** "When was it given?": what is highlighted is what saving records. */
+@Composable
+private fun GivenWhenPicker(
+    uiState: DoseSlotUiState,
+    now: LocalDateTime,
+    scheduledTime: String,
+    onNow: () -> Unit,
+    onScheduled: () -> Unit,
+    onOther: () -> Unit,
+) {
+    val chosen = uiState.givenWhen
+    Column(
+        modifier = Modifier.padding(top = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.meds_give_time_title),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+        )
+        ChoiceBar(
+            options = buildList {
+                if (uiState.canBeNow) {
+                    add(
+                        ChoiceOption(
+                            label = stringResource(R.string.meds_give_when_now, formatTime(now.toLocalTime())),
+                            selected = chosen == GivenWhen.Now,
+                            onClick = onNow,
+                        ),
+                    )
+                }
+                if (uiState.scheduledHasCome(now.atZone(ZoneId.systemDefault()).toInstant())) {
+                    add(
+                        ChoiceOption(
+                            label = stringResource(R.string.meds_give_chip_at, scheduledTime),
+                            selected = chosen == GivenWhen.Scheduled,
+                            onClick = onScheduled,
+                        ),
+                    )
+                }
+                add(
+                    ChoiceOption(
+                        label = if (chosen is GivenWhen.At) {
+                            stringResource(R.string.meds_give_chip_at, formatTime(chosen.time))
+                        } else {
+                            stringResource(R.string.meds_give_when_other)
+                        },
+                        selected = chosen is GivenWhen.At,
+                        onClick = onOther,
+                    ),
+                )
+            },
+        )
+        if (uiState.timeNotCome) {
+            Text(
+                text = stringResource(R.string.meds_give_when_future),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
 /** The medicine and time the Give button will record. */
 @Composable
 private fun giveButtonLabel(uiState: DoseSlotUiState): String {

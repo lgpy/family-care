@@ -212,9 +212,13 @@ data class DosesTodayUiState(
     val error: MedsUiError? = null,
 ) {
 
-    /** The groups the rail draws: the attention card above already has the late ones. */
-    val railGroups: List<DoseGroupUi>
+    /** The groups the timeline draws: the attention card above already has the late ones. */
+    val timelineGroups: List<DoseGroupUi>
         get() = groups.filterNot { it.state == DoseGroupState.OVERDUE || it.state == DoseGroupState.MISSED }
+
+    /** Everyone's doses at [time] were given, counting the late ones the timeline leaves out. */
+    fun allGivenAt(time: LocalTime): Boolean =
+        groups.filter { it.time == time }.all { it.state == DoseGroupState.TAKEN }
 }
 
 /** The group without the medicines in [others], or null when nothing is left. */

@@ -18,35 +18,34 @@ import io.github.lgpy.familycare.core.ui.components.CapsuleCatFace
 import io.github.lgpy.familycare.core.ui.components.DoseSlotState
 import io.github.lgpy.familycare.core.ui.components.DoseSlotUi
 import io.github.lgpy.familycare.core.ui.components.DoseTimeGroup
+import io.github.lgpy.familycare.core.ui.components.DoseTimeline
 import io.github.lgpy.familycare.core.ui.components.EmptyStateAction
 import io.github.lgpy.familycare.core.ui.components.EmptyStateCard
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.SectionHeader
-import io.github.lgpy.familycare.core.ui.components.TimeRail
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardActions
 import io.github.lgpy.familycare.core.ui.dashboard.DashboardCard
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
+import io.github.lgpy.familycare.feature.medications.ui.rememberNow
 import java.time.Duration
 import java.time.LocalDateTime
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * The medications module's contribution to Today: "Doses today" as the design
- * system's [TimeRail] (docs/ux/screens.md §1).
+ * The medications module's contribution to Today: "Doses today" as a
+ * [DoseTimeline] (docs/ux/screens.md §1).
  *
- * One [DoseTimeGroup] per wall-clock time, one [DoseSlotUi] per patient at that
- * time, each with a row of the medicines' pill pictures. A confirmed group is
- * **Done** (neutral, dashed, with "Given by X at HH:MM" when the log has it),
- * the first unconfirmed group still at or after now is **Next** (primary
- * container, with the countdown under the time), and everything later is
- * **Upcoming**. Tapping a slot opens the existing dose-slot screen; "Give" is
- * the existing one-tap group confirmation, so the module's behaviour is
- * unchanged and only the presentation moved to the shared components.
+ * One [DoseTimeGroup] per wall-clock time, one [DoseSlotUi] per patient. A
+ * confirmed group is **Done** (neutral, dashed, "Given by X at HH:MM"). From one
+ * hour before its time ([canGiveFromToday]) a group is a card with its pill
+ * pictures and the one-tap "Give all"; before that it is one line, the person
+ * and how many medicines. Tapping either opens the dose-slot screen, where doses
+ * can be given at any time.
  *
  * A late group the attention card already lists is left out
- * ([DosesTodayUiState.railGroups]).
+ * ([DosesTodayUiState.timelineGroups]).
  *
  * The section header carries the medicines icon, like every other section title
  * on Today (docs/ux/design-system.md §3, §6).
@@ -65,12 +64,12 @@ class MedicationsDashboardCard : DashboardCard {
     override fun Content(actions: DashboardActions) {
         val viewModel = koinViewModel<DosesTodayViewModel>()
         val uiState by viewModel.uiState.collectAsState()
-        val now = LocalDateTime.now()
+        val now by rememberNow()
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             // Every dose of today is late and already on the card above: an
             // empty section would only repeat that.
-            val allAbove = uiState.groups.isNotEmpty() && uiState.railGroups.isEmpty()
+            val allAbove = uiState.groups.isNotEmpty() && uiState.timelineGroups.isEmpty()
             if (!allAbove) {
                 SectionHeader(
                     title = stringResource(R.string.meds_doses_today_title),
@@ -107,7 +106,7 @@ class MedicationsDashboardCard : DashboardCard {
                     }
                 }
             } else if (!allAbove) {
-                TimeRail(
+                DoseTimeline(
                     groups = uiState.toTimeGroups(
                         now = now,
                         canWrite = uiState.canWrite,
@@ -141,7 +140,18 @@ class MedicationsDashboardCard : DashboardCard {
     }
 }
 
-/** One rail group per time, the overdue group first-class and the countdown on it. */
+/** How long before its time a dose can be given in one tap from Today. */
+internal val GiveAllLead: Duration = Duration.ofHours(1)
+
+/**
+ * Whether Today shows [scheduled] as a card with "Give all". Before that it is
+ * one line, so a stray tap cannot record tonight's doses; opening it still
+ * gives them early.
+ */
+internal fun canGiveFromToday(now: LocalDateTime, scheduled: LocalDateTime): Boolean =
+    !now.isBefore(scheduled.minus(GiveAllLead))
+
+/** One time per heading: what is to give now as cards, what is later as lines. */
 @Composable
 private fun DosesTodayUiState.toTimeGroups(
     now: LocalDateTime,
@@ -149,7 +159,7 @@ private fun DosesTodayUiState.toTimeGroups(
     viewModel: DosesTodayViewModel,
     onNavigate: (String) -> Unit,
 ): List<DoseTimeGroup> {
-    val byTime = railGroups
+    val byTime = timelineGroups
         .groupBy { it.time }
         .toSortedMap()
 
@@ -160,52 +170,50 @@ private fun DosesTodayUiState.toTimeGroups(
         .firstOrNull { time -> time.isAfter(nowTime) }
 
     return byTime.map { (time, timeGroups) ->
+        val scheduled = timeGroups.first().scheduledLocal
         val open = timeGroups.any { !it.allConfirmed }
-        // An unrecorded slot at or past its time is overdue: it keeps the strong
-        // button and gains the late line, so it is bolder than anything later.
-        val overdue = open && !time.isAfter(nowTime)
-        val late = if (overdue) lateSpan(now, timeGroups.first().scheduledLocal) else null
+        val late = if (open) lateSpan(now, scheduled) else null
+        val canGive = canGiveFromToday(now, scheduled)
         DoseTimeGroup(
             time = formatTime(time),
             secondary = when {
                 late != null -> lateText(late)
-                time == nextTime -> countdown(now, timeGroups.first().scheduledLocal)
+                time == nextTime -> countdown(now, scheduled)
                 else -> null
             },
             late = late != null,
+            allGiven = allGivenAt(time),
             slots = timeGroups
                 .sortedBy { it.patientName.lowercase() }
                 .map { group ->
                     val done = group.allConfirmed
+                    val action = canGive && showsGiveAction(canWrite, done)
                     DoseSlotUi(
                         patientId = group.patientId,
                         patientName = group.patientName,
-                        meta = pluralStringResource(
-                            R.plurals.meds_doses_count,
-                            group.doseCount,
-                            group.doseCount,
-                        ),
+                        meta = if (group.state == DoseGroupState.SKIPPED) {
+                            stringResource(R.string.meds_skipped)
+                        } else {
+                            pluralStringResource(R.plurals.meds_slot_pills, group.doseCount, group.doseCount)
+                        },
                         state = when {
                             done -> DoseSlotState.DONE
-                            overdue -> DoseSlotState.NEXT
+                            canGive -> DoseSlotState.NEXT
                             else -> DoseSlotState.UPCOMING
                         },
+                        compact = !done && !canGive,
                         pills = group.pills,
                         givenText = if (done && group.state != DoseGroupState.SKIPPED) {
                             givenByText(group)
                         } else {
                             null
                         },
-                        actionLabel = if (!done && canWrite) {
-                            pluralStringResource(
-                                R.plurals.meds_give_all,
-                                group.openCount,
-                                group.openCount,
-                            )
+                        actionLabel = if (action) {
+                            pluralStringResource(R.plurals.meds_give_all, group.openCount, group.openCount)
                         } else {
                             null
                         },
-                        onAction = if (!done && canWrite) {
+                        onAction = if (action) {
                             { viewModel.give(group.patientId, group.scheduledLocal) }
                         } else {
                             null
@@ -223,7 +231,6 @@ private fun DosesTodayUiState.toTimeGroups(
         )
     }
 }
-
 /**
  * How far past its time an unrecorded slot is, or null while it is not late.
  * Pure, so the boundaries (just due, 40 minutes, whole hours) are unit-tested.

@@ -16,32 +16,42 @@ Sorted by urgency, not by module. Each section is a card contributed by a module
 
 ```
 ┌──────────────────────────────────────────┐
-│ Today · Mon 16 Nov        [All ▾ patients]│
+│ Today · Monday, 16 November               │
 ├──────────────────────────────────────────┤
-│ ⚠ NEEDS ATTENTION                         │
-│  Grandma · 08:00 · 4 meds · not confirmed │
-│     (escalated to you at 08:30)  [Give ✓] │
-│  Metformin (Grandpa) · 5 days left        │
+│ NEEDS ATTENTION (amber)                   │
+│  Grandma          3 doses since 08:00  ›  │
+│  Grandpa          1 dose since 13:00   ›  │
+│  [ 4 missed ] [ 2 low ] [ Fix reminders ] │
 ├──────────────────────────────────────────┤
-│ 💊 DOSES TODAY                            │
-│  08:00 ✓ Grandpa (3)   by Mom 08:04       │
-│  13:00 ○ Grandma (2)            [Give ✓]  │
-│  21:00 ○ You (1) · Mom (2) · Grandma (1)  │
+│ DOSES TODAY                               │
+│  08:00  ✓ All given                       │
+│  15:00  in 40 min                         │
+│   Mom                                  ›  │
+│   (pill pictures)      [ Give all 2 ]     │
+│  21:00                                    │
+│   You                      1 medicine  ›  │
+│   Grandma                 2 medicines  ›  │
 ├──────────────────────────────────────────┤
-│ 📅 NEXT 7 DAYS                            │
+│ NEXT 7 DAYS                               │
 │  Wed · Grandpa · Blood test · 08:30 fast! │
-│  Fri · Mom · Cardiology · Hosp. Santa X   │
 └──────────────────────────────────────────┘
 ```
 
+- **Late doses** are one line per person, whoever has waited longest first, then most doses. The line opens that person's **Doses to confirm**, or the dose itself when only one time is open.
+- **What can wait** is three small buttons: missed doses of earlier days, medicines running low (Shopping) and a broken reminder setup.
+- **Later doses** are one line per person. "Give all" and the pill pictures appear one hour before the time; to give earlier, tap the person.
+- Overviews show pill pictures, never medicine names. Names are one tap away.
+
 ## 2. Dose confirmation
 
-- **"Give ✓"** confirms all doses of that patient's time slot in one tap.
-- Opening the slot allows exceptions (e.g. one pill refused → skipped, reason "refused").
+- **"Give all"** confirms all doses of that patient's time slot in one tap, as given now.
+- Opening the slot shows the medicines by name and allows exceptions (e.g. one pill refused → skipped, reason "refused").
+- **When was it given?** offers Now, the scheduled time (once it has come) or another time of that day. What is highlighted is what is saved. A time that has not come yet is refused.
+- **Doses to confirm** (one person's late doses): who it is once, then a card per time with how late it is, the pill pictures and "Give all".
 - Recording "given by someone else" is available.
 - **Notification actions:** "Given ✓" and "Snooze 15 min", usable without opening the app.
-- **Missed doses**: doses of the 7 days before today that are still missed appear as one row on Today's attention card ("4 missed doses"). It opens a list by day where each one is marked **It was given** (opens the slot, recorded at the scheduled time unless another time is picked, so a stock count made since is not double-counted) or **Not given** (recorded as skipped right away, no reason asked). **Clear all** empties the list for everyone without saying either; stock does not change and History says "not recorded" (D40).
-- **Late doses today** are one line per person on the attention card ("15 doses to confirm · 08:00, 13:00"), opening that person's doses. "Doses today" leaves out what the card already lists.
+- **Missed doses**: doses of the 7 days before today that are still missed are a small button on Today's attention card ("4 missed"). It opens a list by day and time where each person's card says **All 8 given** (recorded at the scheduled time, so a stock count made since is not double-counted) or **None given** (recorded as skipped, no reason asked). Tapping the person shows the names and marks each one. **Clear all** empties the list for everyone without saying either; stock does not change and History says "not recorded" (D40).
+- "Doses today" leaves out the late doses the attention card already lists.
 - **Medicines to review** appear on the attention card from their review date until someone chooses, for people who can make changes (D41).
 - **Old app versions**: a medicine this phone cannot read appears under "Times not known on this phone", below today's doses. The attention card says first if this phone will not remind about it, and names other people whose phones would miss a reminder (D42). Both rows open Family circle.
 

@@ -35,11 +35,11 @@ import kotlinx.coroutines.launch
  * forgot to tap "Give" can still record them. Medicines only someone else looks
  * after ([routedMedicines]) are left out.
  *
- * "It was given" opens the dose-slot screen, which records a catch-up at the
- * scheduled time and keeps the who-gave-it and per-medicine choices. "Not given"
- * records every still-open slot of the group as skipped at once; there is no
- * reason to pick, so it is stored as [SkipReason.OTHER], the same value the
- * dose-slot screen uses for an unanswered skip.
+ * "All given" records every still-open slot of the group at its scheduled time:
+ * "now" would place it after a stock count made since, and stock would subtract
+ * it twice. "None given" records them as skipped; there is no reason to pick, so
+ * it is stored as [SkipReason.OTHER], the same value the dose-slot screen uses
+ * for an unanswered skip. Anything in between is marked on that screen.
  *
  * A group the caregiver acted on stays on the list, folded to its result, until
  * the screen closes, so a tap never makes a card jump away under the finger.
@@ -97,23 +97,29 @@ class MissedDosesViewModel(
         initialValue = MissedDosesUiState(),
     )
 
-    /** "It was given": keeps the card on the list; the screen opens the dose slot. */
-    fun onGiven(patientId: PatientId, scheduledLocal: LocalDateTime) {
+    /** Opened by name: keeps the card on the list for when it is recorded there. */
+    fun onOpened(patientId: PatientId, scheduledLocal: LocalDateTime) {
         local.update { it.copy(touched = it.touched + (patientId to scheduledLocal)) }
     }
 
-    /** "Not given": every still-open slot of the group becomes a skipped entry. */
-    fun onNotGiven(patientId: PatientId, scheduledLocal: LocalDateTime) {
+    /** "All given": every still-open slot, at the scheduled time. */
+    fun onGiven(patientId: PatientId, scheduledLocal: LocalDateTime) =
+        record(patientId, scheduledLocal, given = true)
+
+    /** "None given": every still-open slot of the group becomes a skipped entry. */
+    fun onNotGiven(patientId: PatientId, scheduledLocal: LocalDateTime) =
+        record(patientId, scheduledLocal, given = false)
+
+    private fun record(patientId: PatientId, scheduledLocal: LocalDateTime, given: Boolean) {
         val state = uiState.value
         if (!state.canWrite || state.saving) return
-        val group = state.days
+        val dose = state.days
             .flatMap { it.groups }
             .firstOrNull { it.dose.patientId == patientId && it.dose.scheduledLocal == scheduledLocal }
             ?.takeIf { it.open }
             ?.dose
-            ?.group
             ?: return
-        val open = group.statuses.filterNot { it.isConfirmed }.map { it.slot }
+        val open = dose.openSlots
         if (open.isEmpty()) return
 
         local.update {
@@ -121,14 +127,13 @@ class MissedDosesViewModel(
         }
         viewModelScope.launch {
             val result = doseLogRepository.confirm(
-                group = group.group.copy(slots = open),
-                skipped = open.associate { it.slotId to SkipReason.OTHER },
+                group = dose.timeSlotGroup.copy(slots = open),
+                skipped = if (given) emptyMap() else open.associate { it.slotId to SkipReason.OTHER },
                 actualAt = open.first().instant,
             )
             local.update { it.copy(saving = false, error = result.uiError()) }
         }
     }
-
     /**
      * "Clear all": takes every missed dose on the list off it, for everyone,
      * without saying whether it was given. Stock does not change (D40).

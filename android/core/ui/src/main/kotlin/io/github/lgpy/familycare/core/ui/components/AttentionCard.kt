@@ -5,15 +5,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
@@ -27,36 +26,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.domain.circle.PatientId
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareDimens
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
 
 /**
- * One thing that needs attention inside an [AttentionCard].
+ * One row of an [AttentionCard].
  *
- * @param icon The kind (medicines for an unconfirmed dose, a box for low stock,
- *   a crossed bell for broken reminders). It sits in a 36 dp rounded tile
- *   tinted with the attention accent.
+ * @param icon The kind (a crossed bell for a phone that will not remind). It
+ *   sits in a 36 dp rounded tile tinted with the attention accent.
  * @param patient Set when the row is about one person: their avatar takes the
  *   icon tile's place.
- * @param title The bold one-liner ("Maria's 08:00 medicines aren't confirmed").
- * @param supportingText Optional second line ("4 medicines", "António, 5 days
- *   left · needs prescription"). It wraps; it is never truncated.
- * @param action Optional small button at the end of the row ("Give"). Its
- *   [AttentionAction.onClick] runs instead of [onClick] when tapped.
- * @param onClick What tapping the row does (opens the dose slot, the shopping
- *   list or the reminders setup), null when the row is not a link. A row with
- *   an [action] shows the button; a row without one shows a chevron.
+ * @param title The bold one-liner.
+ * @param supportingText Optional second line. It wraps; it is never truncated.
+ * @param detail Optional short text at the end of the title's line ("11 doses
+ *   since 08:00"); it moves under the title when the two do not fit.
+ * @param onClick What tapping the row does; the row then shows a chevron.
  */
 data class AttentionItem(
     val icon: ImageVector,
     val title: String,
     val supportingText: String? = null,
-    val action: AttentionAction? = null,
+    val detail: String? = null,
     val onClick: (() -> Unit)? = null,
     val patient: AttentionPatient? = null,
 )
@@ -65,12 +63,14 @@ data class AttentionItem(
 data class AttentionPatient(val id: PatientId, val name: String)
 
 /**
- * The button of an [AttentionItem]: compact, accent background, container text
- * colour (the mockup's `.btn.sm.attn-b`). It keeps a 48 dp touch target even
- * though it is visually small.
+ * A small button at the bottom of the card, for what can wait: "5 low".
+ *
+ * @param description The same in full for TalkBack ("5 medicines are running low").
  */
-data class AttentionAction(
+data class AttentionShortcut(
+    val icon: ImageVector,
     val label: String,
+    val description: String,
     val onClick: () -> Unit,
 )
 
@@ -78,22 +78,18 @@ data class AttentionAction(
  * The amber "needs attention" card: the only coloured block at the top of
  * Today.
  *
- * One light container with compact rows separated by thin dividers. Each row is
- * a 36 dp rounded icon tile (attention accent at 18%), the bold title with its
- * one-line detail, and — at the end — either a small action button or a
- * chevron. The action moves below the text, start-aligned, as soon as the two
- * no longer fit side by side (measured, never a font-scale switch). Fixed
- * attention colours from [FamilyCareTheme.colors], so an alert looks the same on
- * every phone whatever the wallpaper.
+ * Compact rows separated by thin dividers, then the [shortcuts] side by side.
+ * Shortcuts that do not fit on one line continue on the next. Fixed attention
+ * colours from [FamilyCareTheme.colors], so an alert looks the same on every
+ * phone whatever the wallpaper.
  *
- * Text never truncates: a long medicine name or patient name wraps at word
- * boundaries and the row grows. Stateless: every action is passed in as an
- * [AttentionAction].
+ * Text never truncates: it wraps at word boundaries and the row grows.
  */
 @Composable
 fun AttentionCard(
     items: List<AttentionItem>,
     modifier: Modifier = Modifier,
+    shortcuts: List<AttentionShortcut> = emptyList(),
 ) {
     val colors = FamilyCareTheme.colors
     val shape = RoundedCornerShape(FamilyCareDimens.CardRadius)
@@ -101,26 +97,104 @@ fun AttentionCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .background(colors.attentionContainer, shape)
-            .padding(vertical = 6.dp),
+            .clip(shape)
+            .background(colors.attentionContainer),
     ) {
         CompositionLocalProvider(LocalContentColor provides colors.onAttentionContainer) {
             items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    HorizontalDivider(
-                        color = colors.onAttentionContainer.copy(alpha = 0.14f),
-                    )
-                }
+                if (index > 0) AttentionDivider()
                 AttentionRowContent(item)
+            }
+            if (shortcuts.isNotEmpty()) {
+                if (items.isNotEmpty()) AttentionDivider()
+                ShortcutRow(shortcuts)
             }
         }
     }
 }
 
 @Composable
+private fun AttentionDivider() {
+    HorizontalDivider(color = FamilyCareTheme.colors.onAttentionContainer.copy(alpha = 0.14f))
+}
+
+/**
+ * The shortcuts at their own widths, sharing what is left of the line equally,
+ * so no label wraps while the line has room. What does not fit goes on the next
+ * line.
+ */
+@Composable
+private fun ShortcutRow(shortcuts: List<AttentionShortcut>) {
+    Layout(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        content = { shortcuts.forEach { ShortcutButton(it) } },
+    ) { measurables, constraints ->
+        val gap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+        val lines = mutableListOf<MutableList<Pair<Measurable, Int>>>()
+        measurables.forEach { measurable ->
+            val natural = measurable.maxIntrinsicWidth(Constraints.Infinity).coerceAtMost(width)
+            val line = lines.lastOrNull()
+            if (line != null && line.sumOf { it.second + gap } + natural <= width) {
+                line += measurable to natural
+            } else {
+                lines += mutableListOf(measurable to natural)
+            }
+        }
+        val placed = lines.map { line ->
+            val extra = (width - line.sumOf { it.second } - gap * (line.size - 1)) / line.size
+            val height = line.maxOf { (measurable, natural) -> measurable.minIntrinsicHeight(natural + extra) }
+            line.map { (measurable, natural) -> measurable.measure(Constraints.fixed(natural + extra, height)) }
+        }
+        layout(width, placed.sumOf { it.first().height } + gap * (placed.size - 1)) {
+            var y = 0
+            placed.forEach { line ->
+                var x = 0
+                line.forEach {
+                    it.placeRelative(x, y)
+                    x += it.width + gap
+                }
+                y += line.first().height + gap
+            }
+        }
+    }
+}
+@Composable
+private fun ShortcutButton(shortcut: AttentionShortcut) {
+    val accent = FamilyCareTheme.colors.attentionAccent
+    val textStyle = MaterialTheme.typography.bodyMedium
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(14.dp))
+            .background(accent.copy(alpha = 0.12f))
+            .clickable(role = Role.Button, onClick = shortcut.onClick)
+            .heightIn(min = FamilyCareDimens.MinTouchTarget)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        Icon(
+            imageVector = shortcut.icon,
+            contentDescription = null,
+            tint = accent,
+            modifier = Modifier.size(inlineIconSize(textStyle)),
+        )
+        Text(
+            text = shortcut.label,
+            style = textStyle,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.semantics { contentDescription = shortcut.description },
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
 private fun AttentionRowContent(item: AttentionItem) {
     val colors = FamilyCareTheme.colors
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -130,193 +204,65 @@ private fun AttentionRowContent(item: AttentionItem) {
                     Modifier
                 },
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
+            .heightIn(min = FamilyCareDimens.MinTouchTarget)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        AttentionRowLayout(
-            pinActionAtEnd = item.action == null,
-            content = {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(TileGap),
-                ) {
-                    if (item.patient != null) {
-                        PatientAvatar(
-                            patientId = item.patient.id,
-                            name = item.patient.name,
-                            size = TileSize,
-                        )
-                    } else Box(
-                        modifier = Modifier
-                            .size(TileSize)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(colors.attentionAccent.copy(alpha = 0.18f)),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            imageVector = item.icon,
-                            contentDescription = null,
-                            tint = colors.attentionAccent,
-                            modifier = Modifier.size(24.dp),
-                        )
-                    }
-                    Column {
-                        Text(
-                            text = item.title,
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        item.supportingText?.let { supporting ->
-                            Text(
-                                text = supporting,
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(top = 2.dp),
-                                color = LocalContentColor.current.copy(alpha = 0.85f),
-                            )
-                        }
-                    }
-                }
-            },
-            action = {
-                val action = item.action
-                if (action != null) {
-                    Button(
-                        onClick = action.onClick,
-                        modifier = Modifier.heightIn(min = FamilyCareDimens.MinTouchTarget),
-                        shape = RoundedCornerShape(percent = 50),
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = colors.attentionAccent,
-                            contentColor = colors.attentionContainer,
-                        ),
-                    ) {
-                        Text(
-                            text = action.label,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.Bold,
-                        )
-                    }
-                } else if (item.onClick != null) {
-                    Icon(
-                        imageVector = FcIcons.ChevronRight,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                    )
-                }
-            },
-        )
-    }
-}
-
-/** The 36 dp rounded icon tile of a row. */
-private val TileSize = 36.dp
-
-/** The gap between the icon tile and the text it introduces. */
-private val TileGap = 12.dp
-
-/**
- * The row's content (tile + text) and its action (button or chevron), laid out
- * by measurement: side by side while both fit, the action below the text
- * otherwise ([ReflowRow]'s rule, with one difference).
- *
- * Unlike [ReflowRow], the stacked action is **start-aligned with the text**
- * (indented past the icon tile) rather than full width: an attention row's
- * action is a small pill or a chevron, and stretching it across the card would
- * make it a different control.
- *
- * The decision is the content's maximum intrinsic width — the widest the words
- * can be without wrapping — against the action's, never `fontScale`. When it
- * stacks, the text keeps the whole row, so Compose only breaks a word that is
- * itself wider than the card (design-system §6: reflow by measurement).
- */
-/**
- * Width an attention row's content needs beside its action: the icon indent
- * plus the text wrapped onto about two lines (with 15% slack for uneven
- * breaks), and never less than the content's longest word.
- */
-internal fun attentionContentNeed(natural: Int, longestWord: Int, indent: Int): Int {
-    val text = (natural - indent).coerceAtLeast(0)
-    val twoLines = indent + (text * 0.575f).toInt()
-    return maxOf(twoLines, longestWord)
-}
-
-@Composable
-private fun AttentionRowLayout(
-    modifier: Modifier = Modifier,
-    spacing: Dp = TileGap,
-    /**
-     * A chevron is an affordance, not an action: it always stays at the end of
-     * the row and the text wraps beside it. A small button still moves below a
-     * long text that cannot share the line (finding 13 of the UX audit).
-     */
-    pinActionAtEnd: Boolean = false,
-    content: @Composable () -> Unit,
-    action: @Composable () -> Unit,
-) {
-    Layout(
-        contents = listOf(content, action),
-        modifier = modifier.fillMaxWidth(),
-    ) { measurables, constraints ->
-        val contentMeasurable = measurables[0].firstOrNull()
-        val actionMeasurable = measurables[1].firstOrNull()
-        if (contentMeasurable == null) {
-            layout(0, 0) {}
+        if (item.patient != null) {
+            PatientAvatar(patientId = item.patient.id, name = item.patient.name)
         } else {
-            val spacingPx = spacing.roundToPx()
-            val indentPx = (TileSize + TileGap).roundToPx()
-            val available = constraints.maxWidth
-            val maxHeight = constraints.maxHeight
-
-            val contentNatural = contentMeasurable.maxIntrinsicWidth(maxHeight)
-            val actionNatural = actionMeasurable?.maxIntrinsicWidth(maxHeight) ?: 0
-            val actionIsEmpty = actionMeasurable == null || actionNatural == 0
-            // The text may take two lines before the action moves below it, but
-            // never less than its longest word (so words never break inside).
-            val contentNeed = attentionContentNeed(
-                natural = contentNatural,
-                longestWord = contentMeasurable.minIntrinsicWidth(maxHeight),
-                indent = indentPx,
-            )
-            val sideBySide = !actionIsEmpty &&
-                (pinActionAtEnd || reflowFits(available, contentNeed, actionNatural, spacingPx))
-
-            if (actionIsEmpty) {
-                val contentPlaceable = contentMeasurable.measure(
-                    Constraints(minWidth = available, maxWidth = available, maxHeight = maxHeight),
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.attentionAccent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = item.icon,
+                    contentDescription = null,
+                    tint = colors.attentionAccent,
+                    modifier = Modifier.size(24.dp),
                 )
-                layout(available, contentPlaceable.height) { contentPlaceable.place(0, 0) }
-            } else if (sideBySide) {
-                val actionPlaceable = actionMeasurable!!.measure(
-                    Constraints(maxWidth = available, maxHeight = maxHeight),
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = item.title,
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .align(Alignment.CenterVertically)
+                        .padding(end = 8.dp),
                 )
-                val contentWidth = (available - spacingPx - actionPlaceable.width).coerceAtLeast(0)
-                val contentPlaceable = contentMeasurable.measure(
-                    Constraints(minWidth = contentWidth, maxWidth = contentWidth, maxHeight = maxHeight),
-                )
-                val height = maxOf(contentPlaceable.height, actionPlaceable.height)
-                layout(available, height) {
-                    contentPlaceable.place(0, (height - contentPlaceable.height) / 2)
-                    actionPlaceable.place(
-                        available - actionPlaceable.width,
-                        (height - actionPlaceable.height) / 2,
+                item.detail?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.bodyMedium,
+                        modifier = Modifier.align(Alignment.CenterVertically),
                     )
-                }
-            } else {
-                // Stacked: the text owns the width, the action starts under it.
-                val contentPlaceable = contentMeasurable.measure(
-                    Constraints(minWidth = available, maxWidth = available, maxHeight = maxHeight),
-                )
-                val stackedAction = actionMeasurable!!.measure(
-                    Constraints(
-                        maxWidth = (available - indentPx).coerceAtLeast(0),
-                        maxHeight = maxHeight,
-                    ),
-                )
-                val height = contentPlaceable.height + spacingPx + stackedAction.height
-                layout(available, height) {
-                    contentPlaceable.place(0, 0)
-                    stackedAction.place(indentPx, contentPlaceable.height + spacingPx)
                 }
             }
+            item.supportingText?.let { supporting ->
+                Text(
+                    text = supporting,
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 2.dp),
+                    color = LocalContentColor.current.copy(alpha = 0.85f),
+                )
+            }
+        }
+        if (item.onClick != null) {
+            Icon(
+                imageVector = FcIcons.ChevronRight,
+                contentDescription = null,
+                modifier = Modifier.size(24.dp),
+            )
         }
     }
 }
@@ -324,37 +270,34 @@ private fun AttentionRowLayout(
 @ScalePreviews
 @Composable
 private fun AttentionCardPreview() {
+    @Composable
+    fun patient(id: String, name: String, detail: String) = AttentionItem(
+        icon = FcIcons.MedicationFilled,
+        patient = AttentionPatient(PatientId(id), name),
+        title = name,
+        detail = detail,
+        onClick = {},
+    )
     FamilyCareTheme(dynamicColor = false) {
         Surface {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-            ) {
-                AttentionCard(
-                    items = listOf(
-                        AttentionItem(
-                            icon = FcIcons.MedicationFilled,
-                            title = "Maria’s 08:00 not confirmed",
-                            supportingText = "4 medicines",
-                            action = AttentionAction(label = "Give all 4", onClick = {}),
-                            onClick = {},
-                        ),
-                        AttentionItem(
-                            icon = FcIcons.Inventory2,
-                            title = "Metformin running low",
-                            supportingText = "António, 5 days left · needs prescription",
-                            onClick = {},
-                        ),
-                        AttentionItem(
-                            icon = FcIcons.NotificationsOff,
-                            title = "Reminders need attention",
-                            supportingText = "Check: battery exemption.",
-                            onClick = {},
-                        ),
+            AttentionCard(
+                modifier = Modifier.padding(16.dp),
+                items = listOf(
+                    patient("maria", "Maria", "11 doses since 08:00"),
+                    patient("antonio", "António", "1 dose since 13:00"),
+                    AttentionItem(
+                        icon = FcIcons.Event,
+                        title = "Review Metformin",
+                        supportingText = "António · keep going or stop?",
+                        onClick = {},
                     ),
-                )
-            }
+                ),
+                shortcuts = listOf(
+                    AttentionShortcut(FcIcons.Schedule, "50 missed", "50 missed doses") {},
+                    AttentionShortcut(FcIcons.Inventory2, "5 low", "5 medicines are running low") {},
+                    AttentionShortcut(FcIcons.NotificationsOff, "Fix reminders", "Reminders need attention") {},
+                ),
+            )
         }
     }
 }

@@ -15,6 +15,7 @@ import io.github.lgpy.familycare.feature.medications.data.TodayDoseGroup
 import io.github.lgpy.familycare.feature.medications.domain.DoseLogEntry
 import io.github.lgpy.familycare.feature.medications.domain.DoseOutcome
 import io.github.lgpy.familycare.feature.medications.domain.DoseSlot
+import io.github.lgpy.familycare.feature.medications.domain.DoseState
 import io.github.lgpy.familycare.feature.medications.domain.Medication
 import io.github.lgpy.familycare.feature.medications.domain.SkipReason
 import io.github.lgpy.familycare.feature.medications.ui.MedsUiError
@@ -32,6 +33,26 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+/** When the doses were given, for the entries saved now. */
+sealed interface GivenWhen {
+
+    data object Now : GivenWhen
+
+    data object Scheduled : GivenWhen
+
+    /** Another [time] of the slot's day. */
+    data class At(val time: LocalTime) : GivenWhen {
+
+        /**
+         * That time in the slot's own zone: the slot's instant moved by the
+         * wall-clock difference, so no zone is needed.
+         */
+        fun instantFor(slot: DoseSlot): Instant {
+            val chosen = slot.scheduledLocal.toLocalDate().atTime(time)
+            return slot.instant.plus(Duration.between(slot.scheduledLocal, chosen))
+        }
+    }
+}
 /** Who the "Given by" picker points at. */
 enum class GivenByChoice { Me, Member, SomeoneElse }
 
@@ -88,11 +109,11 @@ data class SlotMedicationUi(
  * ([DoseLogRepository.correct]) rather than confirmed again — a second entry for
  * the same slot would read as a double dose.
  *
- * A slot of an earlier day (from [DoseLogRepository.recentDoses], the "missed
- * doses" list) is a catch-up ([DoseSlotUiState.backfill]): its doses are
- * recorded as given **at the scheduled time** unless the caregiver picks
- * another ([onGivenAt]). Recording them "now" would place them after a stock
- * count made since, and stock would subtract them a second time.
+ * Doses are recorded as given now unless the caregiver picks another time
+ * ([GivenWhen]). A missed slot of an earlier day (from
+ * [DoseLogRepository.recentDoses]) is recorded **at the scheduled time** instead:
+ * "now" would place it after a stock count made since, and stock would subtract
+ * it a second time.
  *
  * A slot whose entries are all recorded opens read-only ([DoseSlotUiState
  * .confirmed]), showing who gave each dose and when; [onEdit] unlocks the
@@ -105,6 +126,7 @@ class DoseSlotViewModel(
     medicationRepository: MedicationRepository,
     patientRepository: PatientRepository,
     careCircleRepository: CareCircleRepository,
+    private val now: () -> Instant = Instant::now,
 ) : ViewModel() {
 
     private val local = MutableStateFlow(DoseSlotUiState())
@@ -226,11 +248,26 @@ class DoseSlotViewModel(
         local.update { it.copy(someoneName = value) }
     }
 
-    /** The time a catch-up dose was really given, on the slot's own day. */
-    fun onGivenAt(time: LocalTime) {
-        local.update { it.copy(givenAt = time) }
+    fun onGivenNow() {
+        local.update { it.copy(givenWhenChoice = GivenWhen.Now, timeNotCome = false) }
     }
 
+    fun onGivenAtScheduled() {
+        local.update { it.copy(givenWhenChoice = GivenWhen.Scheduled, timeNotCome = false) }
+    }
+
+    /** Another time of the slot's day; one that has not come yet is refused. */
+    fun onGivenAt(time: LocalTime) {
+        val slot = uiState.value.items.firstOrNull()?.slot ?: return
+        val chosen = GivenWhen.At(time)
+        local.update {
+            if (chosen.instantFor(slot).isAfter(now())) {
+                it.copy(timeNotCome = true)
+            } else {
+                it.copy(givenWhenChoice = chosen, timeNotCome = false)
+            }
+        }
+    }
     fun onNoteChanged(value: String) {
         local.update { it.copy(note = value) }
     }
@@ -270,7 +307,7 @@ class DoseSlotViewModel(
                     skipped = skipped,
                     givenBy = givenBy,
                     note = note,
-                    actualAt = if (state.backfill) state.backfillInstant(pending.first().slot) else null,
+                    actualAt = state.actualAt(pending.first().slot),
                 )
                 error = result.uiError()
             }
@@ -332,24 +369,33 @@ data class DoseSlotUiState(
     val group: TodayDoseGroup? = null,
     /** True for a slot of an earlier day, caught up from the missed-doses list. */
     val backfill: Boolean = false,
-    /** For a [backfill]: when it was given; null means the scheduled time. */
-    val givenAt: LocalTime? = null,
+    /** The time the caregiver picked; null until they do ([givenWhen] has the default). */
+    val givenWhenChoice: GivenWhen? = null,
+    /** The last time picked has not come yet, so it was refused. */
+    val timeNotCome: Boolean = false,
 ) {
 
-    /** The time a [backfill] records, on the slot's day. */
-    val backfillTime: LocalTime?
-        get() = if (backfill) givenAt ?: group?.scheduledLocal?.toLocalTime() else null
+    /** False for a missed dose of an earlier day: that was not given just now. */
+    val canBeNow: Boolean
+        get() = !backfill || group?.statuses.orEmpty().none { it.state == DoseState.MISSED }
 
-    /**
-     * The instant [backfillTime] is on [slot]'s day, in the slot's own zone: the
-     * slot's instant moved by the wall-clock difference, so no zone is needed.
-     */
-    fun backfillInstant(slot: DoseSlot): Instant {
-        val time = givenAt ?: return slot.instant
-        val chosen = slot.scheduledLocal.toLocalDate().atTime(time)
-        return slot.instant.plus(Duration.between(slot.scheduledLocal, chosen))
+    /** What is highlighted, and so what saving records. */
+    val givenWhen: GivenWhen
+        get() = givenWhenChoice ?: if (canBeNow) GivenWhen.Now else GivenWhen.Scheduled
+
+    /** Whether the doses' time has come, so "at the scheduled time" can be true. */
+    fun scheduledHasCome(now: Instant): Boolean =
+        items.firstOrNull()?.let { !it.slot.instant.isAfter(now) } ?: true
+
+    /** Something here has no entry yet, so there is a time to choose. */
+    val hasPending: Boolean get() = items.any { it.existing == null }
+
+    /** The instant to record for [slot], or null for "now". */
+    fun actualAt(slot: DoseSlot): Instant? = when (val chosen = givenWhen) {
+        GivenWhen.Now -> null
+        GivenWhen.Scheduled -> slot.instant
+        is GivenWhen.At -> chosen.instantFor(slot)
     }
-
     /**
      * Whether closing the sheet would lose the caregiver's work: a typed note,
      * or pills whose outcome was changed, and nothing saved yet. Merely asking

@@ -317,10 +317,6 @@
     <!-- M3: cartão "Tomas de hoje" do ecrã Hoje. -->
     <string name="meds_doses_today_title">Tomas de hoje</string>
     <string name="meds_doses_today_empty">Hoje não há tomas.</string>
-    <plurals name="meds_doses_count">
-        <item quantity="one">%1$d toma</item>
-        <item quantity="other">%1$d tomas</item>
-    </plurals>
     <!-- A fila de comprimidos de uma toma: um desenho por medicamento, seja qual for a quantidade. -->
     <plurals name="meds_slot_pills">
         <item quantity="one">%1$d medicamento</item>
@@ -366,15 +362,6 @@
     <string name="meds_attention_group_title">%1$s às %2$s por confirmar</string>
     <!-- MissingQuantity: pt-PT has no "many" form; the other plurals in this
          file raise the same warning and are read the same way. -->
-    <string name="meds_attention_low_stock_title">%1$s está a acabar</string>
-    <plurals name="meds_attention_low_stock">
-        <item quantity="one">%1$s, resta %2$d dia</item>
-        <item quantity="other">%1$s, restam %2$d dias</item>
-    </plurals>
-    <plurals name="meds_attention_low_stock_prescription">
-        <item quantity="one">%1$s, resta %2$d dia · precisa de receita</item>
-        <item quantity="other">%1$s, restam %2$d dias · precisa de receita</item>
-    </plurals>
     <string name="meds_give_anyway">Dar mesmo assim</string>
     <string name="meds_already_given_title">Já foi dada</string>
     <string name="meds_already_given_body">Já foi dada por %1$s às %2$s. Deu outra?</string>
@@ -658,8 +645,6 @@
         <item quantity="one">%1$d medicamento está a acabar</item>
         <item quantity="other">%1$d medicamentos estão a acabar</item>
     </plurals>
-    <string name="meds_attention_out_of_stock">%1$s, sem stock</string>
-    <string name="meds_attention_out_of_stock_prescription">%1$s, sem stock · precisa de receita</string>
     <string name="dose_group_all_given">Todas dadas</string>
     <string name="dose_group_show">Ver quem deu</string>
     <string name="dose_group_hide">Ocultar</string>
@@ -711,14 +696,8 @@
 
     <string name="reminders_needs_attention_title">Precisa de atenção</string>
     <string name="reminders_needs_attention_line">%1$s · %2$s · %3$s · por confirmar</string>
-    <string name="reminders_health_card_title">Os lembretes precisam de atenção</string>
-    <string name="reminders_health_card_body">Este telemóvel pode não o lembrar a tempo. Verifique: %1$s.</string>
     <string name="reminders_health_card_action">Corrigir lembretes</string>
     <string name="reminders_health_and">" e "</string>
-    <string name="reminders_health_notifications">as notificações</string>
-    <string name="reminders_health_exact_alarms">os alarmes exatos</string>
-    <string name="reminders_health_battery">a isenção da bateria</string>
-    <string name="reminders_health_alarms">os alarmes agendados</string>
 
     <string name="more_reminders">Lembretes</string>
     <string name="more_reminders_body">Confirme que este telemóvel o consegue lembrar a tempo.</string>
@@ -989,16 +968,25 @@
     <string name="meds_missed_subtitle">Últimos %1$d dias. Marque o que foi dado e não ficou registado.</string>
     <string name="meds_missed_empty">Nada em falta nos últimos %1$d dias.</string>
     <string name="meds_missed_yesterday">Ontem</string>
-    <string name="meds_missed_given">Foi dada</string>
-    <string name="meds_missed_not_given">Não foi dada</string>
+    <plurals name="meds_missed_all_given" tools:ignore="ImpliedQuantity,MissingQuantity">
+        <item quantity="one">Foi dada</item>
+        <item quantity="other">Todas as %1$d dadas</item>
+    </plurals>
+    <plurals name="meds_missed_none_given" tools:ignore="MissingQuantity">
+        <item quantity="one">Não foi dada</item>
+        <item quantity="other">Nenhuma dada</item>
+    </plurals>
     <string name="meds_missed_marked_not_given">Marcada como não dada</string>
     <plurals name="meds_attention_missed_title" tools:ignore="MissingQuantity">
         <item quantity="one">%1$d toma em falta</item>
         <item quantity="other">%1$d tomas em falta</item>
     </plurals>
-    <string name="meds_attention_missed_body">Últimos %1$d dias</string>
+    <string name="meds_attention_missed_short">%1$d em falta</string>
+    <string name="meds_attention_low_short">%1$d a acabar</string>
     <string name="meds_slot_title_day">%1$s · %2$s</string>
-    <string name="meds_give_chip_given_at">Dada às %1$s</string>
+    <string name="meds_give_when_now">Agora, %1$s</string>
+    <string name="meds_give_when_other">Outra hora</string>
+    <string name="meds_give_when_future">Essa hora ainda não chegou.</string>
     <string name="meds_give_time_title">A que horas foi dada?</string>
     <!-- Organizador de comprimidos -->
     <string name="organizer_setup_title">Organizador de comprimidos</string>
@@ -1205,11 +1193,14 @@
     <string name="sign_in_error_provider_disabled">Este servidor não tem o início de sessão por email ativado.</string>
 
     <!-- Início, reabastecer e tomas limpas (D40) -->
-    <plurals name="meds_attention_to_confirm" tools:ignore="MissingQuantity">
-        <item quantity="one">%1$d toma por confirmar</item>
-        <item quantity="other">%1$d tomas por confirmar</item>
+    <plurals name="meds_attention_doses_since" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma desde as %2$s</item>
+        <item quantity="other">%1$d tomas desde as %2$s</item>
     </plurals>
-    <string name="meds_attention_yesterday_time">ontem %1$s</string>
+    <plurals name="meds_attention_doses_since_yesterday" tools:ignore="MissingQuantity">
+        <item quantity="one">%1$d toma desde ontem às %2$s</item>
+        <item quantity="other">%1$d tomas desde ontem às %2$s</item>
+    </plurals>
     <string name="meds_open_doses_title">Tomas por confirmar</string>
     <string name="meds_open_doses_empty">Está tudo confirmado.</string>
     <string name="meds_refill_now">Agora %1$s</string>

@@ -205,7 +205,22 @@ class DosesTodayViewModelTest {
 
         viewModel().uiState.test {
             val state = awaitWhere { it.loaded && it.groups.size == 2 }
-            assertEquals(listOf(scheduled.plusHours(5)), state.railGroups.map { it.scheduledLocal })
+            assertEquals(listOf(scheduled.plusHours(5)), state.timelineGroups.map { it.scheduledLocal })
+            cancelAndIgnoreRemainingEvents()
+        }
+    }
+
+    @Test
+    fun `a time is all given only when nobody's dose at that time is still late`() = runTest {
+        val given = status(firstSlot, DoseState.TAKEN, listOf(entry(firstSlot, givenByUserId = "u1")))
+        val givenGroup = todayGroup(listOf(firstSlot), listOf(given))
+        val lateGroup = todayGroup(listOf(firstSlot), listOf(status(firstSlot, DoseState.OVERDUE)))
+        doses.todayFlow.value = listOf(givenGroup, lateGroup)
+
+        viewModel().uiState.test {
+            assertFalse(awaitWhere { it.loaded && it.groups.size == 2 }.allGivenAt(scheduled.toLocalTime()))
+            doses.todayFlow.value = listOf(givenGroup)
+            assertTrue(awaitWhere { it.groups.size == 1 }.allGivenAt(scheduled.toLocalTime()))
             cancelAndIgnoreRemainingEvents()
         }
     }

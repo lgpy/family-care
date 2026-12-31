@@ -36,7 +36,7 @@ import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.DoseSlotState
 import io.github.lgpy.familycare.core.ui.components.DoseSlotUi
 import io.github.lgpy.familycare.core.ui.components.DoseTimeGroup
-import io.github.lgpy.familycare.core.ui.components.TimeRail
+import io.github.lgpy.familycare.core.ui.components.DoseTimeline
 import io.github.lgpy.familycare.feature.medications.MedicationsRoutes
 import io.github.lgpy.familycare.feature.medications.dashboard.DoseGroupState
 import io.github.lgpy.familycare.feature.medications.dashboard.givenByText
@@ -49,10 +49,10 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * "Missed doses" (docs/ux/screens.md §2): the days before today,
- * newest first, each with the dose groups nobody confirmed on a time rail.
+ * newest first, each with the dose groups nobody confirmed, by time.
  *
- * Each open card has "It was given" (opens the dose-slot screen, which records
- * it at the scheduled time) and "Not given" (records it skipped at once).
+ * Each open card shows the pill pictures and records all of them at once, given
+ * or not. Tapping it opens the dose slot, with the names and each one to mark.
  * "Clear all" empties the list without saying either (D40). A
  * read-only member sees the same cards without buttons.
  */
@@ -137,9 +137,9 @@ fun MissedDosesScreen(
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )
-                        TimeRail(
+                        DoseTimeline(
                             groups = day.timeGroups(
-                                canWrite = uiState.canWrite && !uiState.saving,
+                                canWrite = uiState.canWrite,
                                 viewModel = viewModel,
                                 onNavigate = onNavigate,
                             ),
@@ -212,23 +212,12 @@ private fun MissedDay.timeGroups(
                 .sortedBy { it.dose.patientName.lowercase() }
                 .map { missed ->
                     val dose = missed.dose
-                    val openSlot = {
-                        onNavigate(
-                            MedicationsRoutes.doseSlot(
-                                patientId = dose.patientId.value,
-                                scheduledLocal = dose.scheduledLocal,
-                            ),
-                        )
-                    }
+                    val count = dose.openCount
                     val actions = missed.open && canWrite
                     DoseSlotUi(
                         patientId = dose.patientId,
                         patientName = dose.patientName,
-                        meta = pluralStringResource(
-                            R.plurals.meds_doses_count,
-                            dose.doseCount,
-                            dose.doseCount,
-                        ),
+                        meta = pluralStringResource(R.plurals.meds_slot_pills, dose.doseCount, dose.doseCount),
                         state = if (missed.open) DoseSlotState.UPCOMING else DoseSlotState.DONE,
                         pills = dose.pills,
                         givenText = when {
@@ -238,17 +227,18 @@ private fun MissedDay.timeGroups(
 
                             else -> givenByText(dose)
                         },
-                        actionLabel = if (actions) stringResource(R.string.meds_missed_given) else null,
+                        actionLabel = if (actions) {
+                            pluralStringResource(R.plurals.meds_missed_all_given, count, count)
+                        } else {
+                            null
+                        },
                         onAction = if (actions) {
-                            {
-                                viewModel.onGiven(dose.patientId, dose.scheduledLocal)
-                                openSlot()
-                            }
+                            { viewModel.onGiven(dose.patientId, dose.scheduledLocal) }
                         } else {
                             null
                         },
                         secondaryActionLabel = if (actions) {
-                            stringResource(R.string.meds_missed_not_given)
+                            pluralStringResource(R.plurals.meds_missed_none_given, count)
                         } else {
                             null
                         },
@@ -257,7 +247,10 @@ private fun MissedDay.timeGroups(
                         } else {
                             null
                         },
-                        onClick = openSlot,
+                        onClick = {
+                            viewModel.onOpened(dose.patientId, dose.scheduledLocal)
+                            onNavigate(MedicationsRoutes.doseSlot(dose.patientId.value, dose.scheduledLocal))
+                        },
                     )
                 },
         )
