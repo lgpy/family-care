@@ -106,8 +106,9 @@ fun PatientMedicationsScreen(
             if (uiState.canWrite && !uiState.patientMissing) {
                 ExtendedFloatingActionButton(
                     onClick = onAdd,
+                    // The button hides its own text from TalkBack, so the icon says it.
                     icon = {
-                        Icon(imageVector = FcIcons.Add, contentDescription = null)
+                        Icon(FcIcons.Add, contentDescription = stringResource(R.string.meds_list_add))
                     },
                     text = { Text(text = stringResource(R.string.meds_list_add)) },
                 )
@@ -183,7 +184,7 @@ fun PatientMedicationsSection(
         if (canAdd && uiState.loaded && !uiState.isEmpty) {
             ExtendedFloatingActionButton(
                 onClick = onAdd,
-                icon = { Icon(imageVector = FcIcons.Add, contentDescription = null) },
+                icon = { Icon(FcIcons.Add, contentDescription = stringResource(R.string.meds_list_add)) },
                 text = { Text(text = stringResource(R.string.meds_list_add)) },
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

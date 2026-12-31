@@ -9,6 +9,7 @@ import io.github.lgpy.familycare.core.domain.session.SessionPlan
 import io.github.lgpy.familycare.core.domain.session.SessionRepository
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentEntry
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.minutes
 import io.github.lgpy.familycare.feature.appointments.sessions.SessionEntry
 import io.github.lgpy.familycare.feature.appointments.sessions.pastEntries
 import io.github.lgpy.familycare.feature.appointments.sessions.upcomingEntries
@@ -25,7 +26,8 @@ import kotlinx.coroutines.flow.update
 
 /**
  * The Agenda tab (docs/domain/appointments.md "Screens"): every patient's
- * appointments grouped by day, a filter per patient and a "Show past" toggle.
+ * appointments grouped by day, a filter per patient, and either what is coming or
+ * the past.
  *
  * The split between upcoming and past uses each appointment's own instant (its
  * local start in its own zone), not the phone's wall clock, so an appointment
@@ -51,14 +53,13 @@ class AgendaViewModel(
         patientRepository.patients,
         careCircleRepository.myRole,
         sessionRepository.plans,
-        local,
+        combine(local, minutes(clock)) { state, _ -> state },
     ) { entries, patients, role, allPlans, state ->
         val now = clock()
         val visible = entries.filter { entry ->
             state.patientId == null || entry.appointment.patientId.value == state.patientId
         }
-        val upcoming = visible.filter { !it.appointment.startInstant().isBefore(now) }
-        val past = visible.filter { it.appointment.startInstant().isBefore(now) }
+        val (past, upcoming) = visible.partition { it.appointment.isPast(now) }
 
         // Archived people have no name here, so their sessions are left out.
         val names = patients.associate { it.id to it.displayName }
@@ -74,11 +75,10 @@ class AgendaViewModel(
             patients = patients.map { PatientFilter(id = it.id.value, name = it.displayName) },
             selectedPatientId = state.patientId,
             showPast = state.showPast,
-            upcomingDays = upcoming.groupByDay(ascending = true, plans.upcomingEntries(now, names)),
-            pastDays = if (state.showPast) {
+            days = if (state.showPast) {
                 past.groupByDay(ascending = false, plans.pastEntries(now, names))
             } else {
-                emptyList()
+                upcoming.groupByDay(ascending = true, plans.upcomingEntries(now, names))
             },
             extraFor = plans.filter { it.series.runsAfter(now.atZone(it.series.zone).toLocalDate()) },
             names = names.mapKeys { it.key.value },
@@ -94,7 +94,7 @@ class AgendaViewModel(
         local.update { it.copy(patientId = patientId) }
     }
 
-    /** Shows or hides the past appointments below the upcoming ones. */
+    /** Switches between what is coming and the past. */
     fun togglePast() {
         local.update { it.copy(showPast = !it.showPast) }
     }
@@ -148,15 +148,14 @@ data class AgendaUiState(
     val patients: List<PatientFilter> = emptyList(),
     val selectedPatientId: String? = null,
     val showPast: Boolean = false,
-    val upcomingDays: List<AgendaDay> = emptyList(),
-    val pastDays: List<AgendaDay> = emptyList(),
+    /** The upcoming days, soonest first, or the past ones, latest first ([showPast]). */
+    val days: List<AgendaDay> = emptyList(),
     /** The regular sessions an extra one can be added to. */
     val extraFor: List<SessionPlan> = emptyList(),
     /** Names by patient id. */
     val names: Map<String, String> = emptyMap(),
 ) {
-    /** Whether there is nothing to show at all. */
-    val isEmpty: Boolean get() = loaded && upcomingDays.isEmpty() && pastDays.isEmpty()
+    val isEmpty: Boolean get() = loaded && days.isEmpty()
 }
 
 /** Groups entries by their local date, earliest day first (or latest, for past). */

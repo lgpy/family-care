@@ -1,6 +1,7 @@
 package io.github.lgpy.familycare.navigation
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
@@ -167,7 +168,11 @@ fun FamilyCareApp(
         NavHost(
             navController = navController,
             startDestination = Destination.Today.route,
-            modifier = Modifier.padding(padding),
+            // Consumed too, so a screen with its own Scaffold does not add the
+            // system bars a second time.
+            modifier = Modifier
+                .padding(padding)
+                .consumeWindowInsets(padding),
         ) {
             composable(Destination.Today.route) {
                 TodayScreen(

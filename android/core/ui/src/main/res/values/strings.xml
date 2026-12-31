@@ -81,6 +81,10 @@
     <string name="patients_tag_allergies">Allergies</string>
     <string name="patients_summary_low_stock">%1$s low</string>
     <string name="patients_summary_next_appointment">%1$s · %2$s</string>
+    <plurals name="patients_summary_medicines_low">
+        <item quantity="one">%1$d medicine low</item>
+        <item quantity="other">%1$d medicines low</item>
+    </plurals>
     <plurals name="patients_summary_medicines">
         <item quantity="one">%1$d medicine</item>
         <item quantity="other">%1$d medicines</item>
@@ -753,10 +757,10 @@
     <string name="appointments_agenda_new">New</string>
     <string name="appointments_tab_title">Appointments</string>
     <string name="appointments_new">New appointment</string>
-    <string name="appointments_empty">No appointments yet.</string>
+    <string name="appointments_empty">No upcoming appointments.</string>
     <string name="appointments_none_for_patient">No appointments for this patient yet.</string>
-    <string name="appointments_show_past">Show past</string>
-    <string name="appointments_hide_past">Hide past</string>
+    <string name="appointments_past_empty">No past appointments.</string>
+    <string name="appointments_upcoming">Upcoming</string>
     <string name="appointments_past">Past</string>
     <string name="appointments_today">Today</string>
     <string name="appointments_tomorrow">Tomorrow</string>
@@ -774,6 +778,9 @@
     <string name="appointments_section_what">What</string>
     <string name="appointments_section_who">Who</string>
     <string name="appointments_section_when">When</string>
+    <string name="appointments_choose_day">Choose a day</string>
+    <string name="appointments_choose_time">Choose a time</string>
+    <string name="appointments_time_passed">This time has already passed. It will be saved under Past.</string>
     <string name="appointments_section_where">Where (optional)</string>
     <string name="appointments_section_before">Before going (optional)</string>
     <string name="appointments_more_options">More options</string>
@@ -791,12 +798,13 @@
     <string name="appointments_field_duration">Duration in minutes (optional)</string>
     <string name="appointments_field_place">Place</string>
     <string name="appointments_field_doctor">Doctor</string>
-    <string name="appointments_field_preparation">Preparation</string>
+    <string name="appointments_before_going">Before going</string>
     <string name="appointments_field_notes">Notes</string>
     <string name="appointments_field_companion">Companion</string>
     <string name="appointments_companion_anyone">Anyone</string>
     <string name="appointments_save">Save</string>
     <string name="appointments_edit">Edit</string>
+    <string name="appointments_actions">More actions</string>
     <string name="appointments_cancel_appointment">Cancel appointment</string>
     <string name="appointments_cancel_confirm_title">Cancel this appointment?</string>
     <string name="appointments_cancel_confirm_body">It stays in the history, marked as cancelled.</string>
@@ -807,10 +815,7 @@
     <string name="appointments_patient_not_available">This patient is not available.</string>
     <string name="appointments_not_found">This appointment is not available.</string>
     <string name="appointments_cancelled_detail">This appointment was cancelled.</string>
-    <string name="appointments_detail_patient">Patient: %1$s</string>
     <string name="appointments_detail_duration">Duration: %1$d min</string>
-    <string name="appointments_detail_place">Place: %1$s</string>
-    <string name="appointments_detail_doctor">Doctor: %1$s</string>
     <string name="appointments_error_not_allowed">You do not have permission to do that.</string>
     <string name="appointments_error_invalid">Please check the highlighted fields.</string>
     <string name="appointments_error_unknown">Something went wrong. Try again.</string>

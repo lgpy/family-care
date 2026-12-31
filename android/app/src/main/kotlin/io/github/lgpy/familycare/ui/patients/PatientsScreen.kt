@@ -83,7 +83,8 @@ fun PatientsScreen(
                     icon = {
                         Icon(
                             imageVector = FcIcons.PersonAdd,
-                            contentDescription = null,
+                            // The button hides its own text from TalkBack.
+                            contentDescription = stringResource(R.string.patients_add),
                         )
                     },
                     text = { Text(text = stringResource(R.string.patients_add)) },

@@ -13,7 +13,8 @@ import kotlinx.coroutines.flow.map
 
 /**
  * The medications module's line on the Patients list: how many medicines the
- * patient takes, and a tag when one of them is about to run out.
+ * patient takes, and a tag when any is about to run out: its name when it is one,
+ * the number when there are more.
  *
  * It reads [StockRepository.overviews], the flow the shopping list and the
  * Today attention card already use: it holds every active (not stopped)
@@ -48,14 +49,16 @@ class MedicationsPatientSummarySource(
                         ),
                     )
                 }
-                mine.firstOrNull { it.low }?.let { low ->
+                val low = mine.filter { it.low }
+                if (low.isNotEmpty()) {
                     add(
                         PatientSummaryItem(
                             icon = PatientSummaryIcon.ERROR,
-                            text = text.get(
-                                R.string.patients_summary_low_stock,
-                                low.medication.name,
-                            ),
+                            text = if (low.size == 1) {
+                                text.get(R.string.patients_summary_low_stock, low.single().medication.name)
+                            } else {
+                                text.quantity(R.plurals.patients_summary_medicines_low, low.size, low.size)
+                            },
                             tone = PatientSummaryTone.ATTENTION,
                         ),
                     )

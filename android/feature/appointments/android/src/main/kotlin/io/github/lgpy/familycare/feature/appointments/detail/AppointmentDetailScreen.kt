@@ -1,29 +1,31 @@
 package io.github.lgpy.familycare.feature.appointments.detail
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,15 +35,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.lgpy.familycare.core.ui.R
 import io.github.lgpy.familycare.core.ui.components.FcIcons
+import io.github.lgpy.familycare.core.ui.components.PatientAvatar
+import io.github.lgpy.familycare.core.ui.components.SectionHeader
 import io.github.lgpy.familycare.feature.appointments.domain.Appointment
+import io.github.lgpy.familycare.feature.appointments.sessions.currentLocale
+import io.github.lgpy.familycare.feature.appointments.sessions.fullDay
+import io.github.lgpy.familycare.feature.appointments.ui.PreparationTags
+import io.github.lgpy.familycare.feature.appointments.ui.dayLabel
 import io.github.lgpy.familycare.feature.appointments.ui.formatAppointmentTime
 import io.github.lgpy.familycare.feature.appointments.ui.icon
 import io.github.lgpy.familycare.feature.appointments.ui.labelRes
-import io.github.lgpy.familycare.feature.appointments.ui.localizedAppointmentDate
 import io.github.lgpy.familycare.feature.appointments.ui.messageRes
+import java.time.LocalDate
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -70,7 +80,7 @@ fun AppointmentDetailScreen(
     var confirmingCancel by remember { mutableStateOf(false) }
     var confirmingDelete by remember { mutableStateOf(false) }
 
-    androidx.compose.runtime.LaunchedEffect(uiState.deleted) {
+    LaunchedEffect(uiState.deleted) {
         if (uiState.deleted) onDeleted()
     }
 
@@ -79,25 +89,20 @@ fun AppointmentDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .padding(horizontal = 24.dp)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp)
+                .padding(top = 8.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.back),
-                    )
-                }
-                val appointment = uiState.appointment
-                Text(
-                    text = appointment?.title
-                        ?: appointment?.let { stringResource(it.kind.labelRes()) }
-                        ?: stringResource(R.string.appointments_agenda_title),
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            }
+            DetailTopBar(
+                title = uiState.appointment?.let { it.title ?: stringResource(it.kind.labelRes()) }
+                    ?: stringResource(R.string.appointments_agenda_title),
+                state = uiState,
+                onBack = onBack,
+                onEdit = { onEdit(appointmentId) },
+                onCancel = { confirmingCancel = true },
+                onDelete = { confirmingDelete = true },
+            )
 
             when {
                 !uiState.loaded -> CircularProgressIndicator()
@@ -110,6 +115,7 @@ fun AppointmentDetailScreen(
                     val appointment = uiState.appointment!!
                     AppointmentDetails(
                         appointment = appointment,
+                        today = uiState.today,
                         patientName = uiState.patientName,
                         companionName = uiState.companionName,
                     )
@@ -123,33 +129,14 @@ fun AppointmentDetailScreen(
                     }
 
                     if (uiState.canEdit) {
-                        Button(
-                            onClick = { onEdit(appointment.id.value) },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(text = stringResource(R.string.appointments_edit))
-                        }
                         OutlinedButton(
-                            onClick = { onFollowUp(appointment.id.value) },
-                            modifier = Modifier.fillMaxWidth(),
+                            onClick = { onFollowUp(appointmentId) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 16.dp)
+                                .heightIn(min = 48.dp),
                         ) {
                             Text(text = stringResource(R.string.appointments_schedule_follow_up))
-                        }
-                        OutlinedButton(
-                            onClick = { confirmingCancel = true },
-                            enabled = !uiState.cancelling,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(text = stringResource(R.string.appointments_cancel_appointment))
-                        }
-                    }
-                    if (uiState.canDelete) {
-                        TextButton(
-                            onClick = { confirmingDelete = true },
-                            enabled = !uiState.deleting,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(text = stringResource(R.string.appointments_delete))
                         }
                     }
                 }
@@ -183,44 +170,120 @@ fun AppointmentDetailScreen(
     }
 }
 
+/** Back, the appointment's name, Edit, and a menu with Cancel and Delete. */
+@Composable
+private fun DetailTopBar(
+    title: String,
+    state: AppointmentDetailUiState,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onCancel: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    var menuOpen by remember { mutableStateOf(false) }
+
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onBack) {
+            Icon(imageVector = FcIcons.ArrowBack, contentDescription = stringResource(R.string.back))
+        }
+        Text(
+            text = title,
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.weight(1f),
+        )
+        if (state.canEdit) {
+            IconButton(onClick = onEdit) {
+                Icon(
+                    imageVector = FcIcons.Edit,
+                    contentDescription = stringResource(R.string.appointments_edit),
+                )
+            }
+        }
+        if (state.appointment != null && (state.canEdit || state.canDelete)) {
+            Box {
+                IconButton(onClick = { menuOpen = true }) {
+                    Icon(
+                        imageVector = FcIcons.MoreVert,
+                        contentDescription = stringResource(R.string.appointments_actions),
+                    )
+                }
+                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                    if (state.canEdit) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.appointments_cancel_appointment)) },
+                            enabled = !state.cancelling,
+                            onClick = {
+                                menuOpen = false
+                                onCancel()
+                            },
+                        )
+                    }
+                    if (state.canDelete) {
+                        DropdownMenuItem(
+                            text = { Text(text = stringResource(R.string.appointments_delete)) },
+                            enabled = !state.deleting,
+                            onClick = {
+                                menuOpen = false
+                                onDelete()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** When it is first, then who, where and what to do before going. */
 @Composable
 private fun AppointmentDetails(
     appointment: Appointment,
+    today: LocalDate,
     patientName: String?,
     companionName: String?,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        DetailRow(
-            icon = appointment.kind.icon(),
-            text = stringResource(appointment.kind.labelRes()),
-        )
-        DetailRow(
-            icon = FcIcons.CalendarToday,
-            text = localizedAppointmentDate(appointment.localDate) +
-                " · " + formatAppointmentTime(appointment.localTime),
-        )
-        appointment.durationMinutes?.let { minutes ->
-            DetailRow(
-                icon = FcIcons.Schedule,
-                text = stringResource(R.string.appointments_detail_duration, minutes),
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        WhenCard(appointment, today)
+
+        if (appointment.isCancelled) {
+            Text(
+                text = stringResource(R.string.appointments_cancelled_detail),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
             )
         }
+
         if (patientName != null) {
-            DetailRow(
-                icon = FcIcons.Person,
-                text = stringResource(R.string.appointments_detail_patient, patientName),
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                PatientAvatar(patientId = appointment.patientId, name = patientName, size = 36.dp)
+                Text(
+                    text = patientName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
+        // Without a title of its own, the kind is already the screen's title.
+        if (appointment.title != null) {
+            DetailRow(icon = appointment.kind.icon(), text = stringResource(appointment.kind.labelRes()))
         }
         appointment.place?.let { place ->
             DetailRow(
                 icon = FcIcons.LocationOn,
-                text = stringResource(R.string.appointments_detail_place, place),
+                text = place,
+                label = stringResource(R.string.appointments_field_place),
             )
         }
         appointment.doctor?.let { doctor ->
             DetailRow(
                 icon = FcIcons.Stethoscope,
-                text = stringResource(R.string.appointments_detail_doctor, doctor),
+                text = doctor,
+                label = stringResource(R.string.appointments_field_doctor),
             )
         }
         if (companionName != null) {
@@ -231,73 +294,85 @@ private fun AppointmentDetails(
         }
 
         appointment.preparation?.let { preparation ->
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    DetailRow(
-                        icon = FcIcons.Checklist,
-                        text = stringResource(R.string.appointments_field_preparation),
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(text = preparation, style = MaterialTheme.typography.bodyLarge)
-                }
-            }
+            SectionHeader(
+                title = stringResource(R.string.appointments_before_going),
+                icon = FcIcons.Checklist,
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            PreparationTags(preparation)
         }
 
         appointment.notes?.let { notes ->
-            DetailRow(
+            SectionHeader(
+                title = stringResource(R.string.appointments_field_notes),
                 icon = FcIcons.StickyNote2,
-                text = stringResource(R.string.appointments_field_notes),
-                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.padding(top = 8.dp),
             )
-            Text(text = notes, style = MaterialTheme.typography.bodyMedium)
-        }
-
-        if (appointment.isCancelled) {
-            Text(
-                text = stringResource(R.string.appointments_cancelled_detail),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-            )
+            Text(text = notes, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
 
 /**
- * One line of the detail facts: its icon beside the text (design system §6,
- * icons never replace a label).
+ * "Tomorrow, 09:00" with the full date below. Any other day has its full date in
+ * the large line, so nothing is said twice.
  */
 @Composable
-private fun DetailRow(
-    icon: ImageVector,
-    text: String,
-    modifier: Modifier = Modifier,
-    style: androidx.compose.ui.text.TextStyle = MaterialTheme.typography.bodyMedium,
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+private fun WhenCard(appointment: Appointment, today: LocalDate) {
+    val locale = currentLocale()
+    val date = appointment.localDate
+    val near = date == today || date == today.plusDays(1)
+    val fullDate = fullDay(date, withYear = date.year != today.year)
+    val below = listOfNotNull(
+        fullDate.takeIf { near },
+        appointment.durationMinutes?.let { stringResource(R.string.appointments_detail_duration, it) },
+    )
+
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.fillMaxWidth(),
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(20.dp),
-        )
-        Text(text = text, style = style)
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = stringResource(
+                    R.string.appointments_card_when,
+                    if (near) dayLabel(date, today) else fullDate.replaceFirstChar { it.titlecase(locale) },
+                    formatAppointmentTime(appointment.localTime),
+                ),
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+            )
+            if (below.isNotEmpty()) {
+                Text(text = below.joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
+            }
+        }
     }
 }
 
+/**
+ * One fact with its icon. [label] is what TalkBack calls the icon, for a fact
+ * whose text does not say what it is.
+ */
+@Composable
+private fun DetailRow(icon: ImageVector, text: String, label: String? = null) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = label,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(24.dp),
+        )
+        Text(text = text, style = MaterialTheme.typography.bodyLarge)
+    }
+}
 @Composable
 private fun ConfirmDialog(
     title: Int,

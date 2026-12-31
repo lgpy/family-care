@@ -1,21 +1,21 @@
 package io.github.lgpy.familycare.feature.appointments.agenda
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -27,8 +27,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -40,8 +40,8 @@ import io.github.lgpy.familycare.core.ui.components.EmptyStateAction
 import io.github.lgpy.familycare.core.ui.components.EmptyStateCard
 import io.github.lgpy.familycare.core.ui.components.FcIcons
 import io.github.lgpy.familycare.core.ui.components.PatientAvatar
+import io.github.lgpy.familycare.core.ui.components.ReflowRow
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
-import io.github.lgpy.familycare.core.ui.components.SectionHeader
 import io.github.lgpy.familycare.core.ui.components.inlineIconSize
 import io.github.lgpy.familycare.feature.appointments.sessions.SessionActionsViewModel
 import io.github.lgpy.familycare.feature.appointments.sessions.SessionLine
@@ -55,8 +55,9 @@ import org.koin.compose.viewmodel.koinViewModel
 
 /**
  * The Agenda tab (docs/domain/appointments.md "Screens"): every patient's appointments grouped by day,
- * a filter chip per patient, a History button that shows or hides the past, and
- * — for owners and caregivers — an extended "New" button.
+ * a filter chip per patient, a "Past" button that swaps the list for the past
+ * ones (Back or "Upcoming" returns), and — for owners and caregivers — an
+ * extended "New" button.
  *
  * The day headers come from the appointments' own local dates, so an
  * appointment abroad is grouped by the day it happens there.
@@ -75,6 +76,10 @@ fun AgendaScreen(
     val snackbar = remember { SnackbarHostState() }
     var adding by remember { mutableStateOf(false) }
     val onOpenSession = if (uiState.canWrite) sessionActions::openMenu else null
+    // Each of the two lists starts at its top.
+    val listState = rememberSaveable(uiState.showPast, saver = LazyListState.Saver) { LazyListState() }
+
+    BackHandler(enabled = uiState.showPast, onBack = viewModel::togglePast)
 
     Scaffold(
         // A tab inside the app's Scaffold: the outer one already handles the
@@ -89,7 +94,8 @@ fun AgendaScreen(
                     icon = {
                         Icon(
                             imageVector = FcIcons.Add,
-                            contentDescription = null,
+                            // The button hides its own text from TalkBack.
+                            contentDescription = stringResource(R.string.appointments_agenda_new),
                             modifier = Modifier.size(24.dp),
                         )
                     },
@@ -99,6 +105,7 @@ fun AgendaScreen(
         },
     ) { padding ->
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
@@ -109,37 +116,38 @@ fun AgendaScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             item {
-                Row(
+                ReflowRow(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ScreenHeader(
-                        title = stringResource(R.string.appointments_agenda_title),
-                        modifier = Modifier.weight(1f),
-                    )
-                    // The same "Show past" toggle as before, now the History
-                    // button of the mockup's top bar; the label stays its
-                    // description, so nothing is icon-only (design system §6).
-                    IconButton(onClick = viewModel::togglePast) {
-                        Icon(
-                            imageVector = FcIcons.History,
-                            contentDescription = stringResource(
+                    spacing = 4.dp,
+                    content = {
+                        ScreenHeader(
+                            title = stringResource(
                                 if (uiState.showPast) {
-                                    R.string.appointments_hide_past
+                                    R.string.appointments_past
                                 } else {
-                                    R.string.appointments_show_past
+                                    R.string.appointments_agenda_title
                                 },
                             ),
-                            tint = if (uiState.showPast) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
                         )
-                    }
-                }
+                    },
+                    action = {
+                        TextButton(onClick = viewModel::togglePast) {
+                            Icon(
+                                imageVector = if (uiState.showPast) FcIcons.Event else FcIcons.History,
+                                contentDescription = null,
+                                modifier = Modifier.size(24.dp),
+                            )
+                            Text(
+                                text = stringResource(
+                                    if (uiState.showPast) R.string.appointments_upcoming else R.string.appointments_past,
+                                ),
+                                modifier = Modifier.padding(start = 8.dp),
+                            )
+                        }
+                    },
+                )
             }
 
             if (uiState.patients.size > 1) {
@@ -191,9 +199,11 @@ fun AgendaScreen(
                         // The same New action as the floating button, inside the
                         // empty state, so an empty Agenda says how to fill it.
                         EmptyStateCard(
-                            title = stringResource(R.string.appointments_empty),
+                            title = stringResource(
+                                if (uiState.showPast) R.string.appointments_past_empty else R.string.appointments_empty,
+                            ),
                             modifier = Modifier.padding(horizontal = 16.dp),
-                            action = if (uiState.canWrite) {
+                            action = if (uiState.canWrite && !uiState.showPast) {
                                 EmptyStateAction(
                                     label = stringResource(R.string.appointments_agenda_new),
                                     onClick = { adding = true },
@@ -206,12 +216,12 @@ fun AgendaScreen(
                 }
 
                 dayGroups(
-                    days = uiState.upcomingDays,
+                    days = uiState.days,
                     today = uiState.today,
                     onOpenAppointment = onOpenAppointment,
                     onOpenSession = onOpenSession,
                 )
-                if (uiState.upcomingDays.any { it.sessions.isNotEmpty() }) {
+                if (!uiState.showPast && uiState.days.any { it.sessions.isNotEmpty() }) {
                     item(key = "sessions-limit") {
                         Text(
                             text = stringResource(R.string.sessions_agenda_limit),
@@ -223,25 +233,6 @@ fun AgendaScreen(
                                 .padding(horizontal = 16.dp, vertical = 8.dp),
                         )
                     }
-                }
-
-                if (uiState.pastDays.isNotEmpty()) {
-                    item {
-                        SectionHeader(
-                            title = stringResource(R.string.appointments_past),
-                            icon = FcIcons.ManageHistory,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp)
-                                .padding(top = 16.dp, bottom = 4.dp),
-                        )
-                    }
-                    dayGroups(
-                        days = uiState.pastDays,
-                        today = uiState.today,
-                        onOpenAppointment = onOpenAppointment,
-                        onOpenSession = onOpenSession,
-                    )
                 }
             }
         }

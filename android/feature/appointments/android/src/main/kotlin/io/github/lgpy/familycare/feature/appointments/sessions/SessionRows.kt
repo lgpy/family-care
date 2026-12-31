@@ -150,12 +150,18 @@ fun everyDays(days: Collection<DayOfWeek>): String =
 internal fun joinedWeekdays(days: Collection<DayOfWeek>, locale: Locale): String =
     ListFormatter.getInstance(locale).format(days.sorted().map { it.getDisplayName(TextStyle.FULL, locale) })
 
-/** "Friday, 1 January". */
+/** "Friday, 1 January", or "Friday, 1 January 2027" [withYear]. */
 @Composable
-internal fun fullDay(date: LocalDate): String {
+internal fun fullDay(date: LocalDate, withYear: Boolean = false): String {
     val locale = currentLocale()
-    return remember(date, locale) { date.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, FULL_DAY), locale)) }
+    return remember(date, locale, withYear) {
+        date.formatted(if (withYear) FULL_DAY + "y" else FULL_DAY, locale)
+    }
 }
+
+/** This date with the parts named in [skeleton], in the order [locale] writes them. */
+internal fun LocalDate.formatted(skeleton: String, locale: Locale): String =
+    format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
 
 /** "Friday, 1 January, 13:00". */
 @Composable

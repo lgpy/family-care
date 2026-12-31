@@ -11,6 +11,7 @@ import io.github.lgpy.familycare.feature.appointments.agenda.AgendaDay
 import io.github.lgpy.familycare.feature.appointments.agenda.groupByDay
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentEntry
 import io.github.lgpy.familycare.feature.appointments.data.AppointmentRepository
+import io.github.lgpy.familycare.feature.appointments.minutes
 import io.github.lgpy.familycare.feature.appointments.sessions.pastEntries
 import io.github.lgpy.familycare.feature.appointments.sessions.upcomingEntries
 import java.time.Instant
@@ -39,7 +40,8 @@ class PatientAppointmentsViewModel(
         patientRepository.observe(PatientId(patientId)),
         careCircleRepository.myRole,
         sessionRepository.plans,
-    ) { appointments, patient, role, allPlans ->
+        minutes(clock),
+    ) { appointments, patient, role, allPlans, _ ->
         val now = clock()
         val entries = appointments.map { AppointmentEntry(it, patient?.displayName.orEmpty()) }
         val upcoming = entries.filter { !it.appointment.startInstant().isBefore(now) }
