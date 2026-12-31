@@ -99,7 +99,7 @@ object FcIcons {
     val Bottle: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_bottle)
     val Vaccines: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_vaccines)
     val Inhaler: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_inhaler)
-    val Healing: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_healing)
+    val Patch: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_patch)
     val Tube: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_tube)
     val Prescriptions: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_prescriptions)
     val Inventory2: ImageVector @Composable get() = ImageVector.vectorResource(R.drawable.ic_sym_inventory_2)
@@ -220,7 +220,7 @@ object FcIcons {
         "Bottle" to Bottle,
         "Vaccines" to Vaccines,
         "Inhaler" to Inhaler,
-        "Healing" to Healing,
+        "Patch" to Patch,
         "Tube" to Tube,
         "Prescriptions" to Prescriptions,
         "Inventory2" to Inventory2,

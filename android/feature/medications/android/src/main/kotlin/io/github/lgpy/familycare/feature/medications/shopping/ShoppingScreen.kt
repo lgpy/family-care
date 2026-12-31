@@ -49,10 +49,8 @@ import io.github.lgpy.familycare.core.ui.components.PatientAvatar
 import io.github.lgpy.familycare.core.ui.components.PillTile
 import io.github.lgpy.familycare.core.ui.components.ScreenHeader
 import io.github.lgpy.familycare.core.ui.theme.FamilyCareTheme
-import io.github.lgpy.familycare.feature.medications.ui.MedsMetaItem
 import io.github.lgpy.familycare.feature.medications.ui.MedsSectionTitle
 import io.github.lgpy.familycare.feature.medications.ui.RefillSheet
-import io.github.lgpy.familycare.feature.medications.ui.localizedDate
 import io.github.lgpy.familycare.feature.medications.ui.messageRes
 import java.time.Instant
 import java.time.LocalDate
@@ -63,8 +61,8 @@ import org.koin.compose.viewmodel.koinViewModel
  * The shopping list (docs/ux/screens.md §5): two icon-headed groups, "Ask for a prescription first" and
  * "Ready to buy". Every row has the medicine's pill picture, its name and
  * strength, the patient (18 dp avatar) and the days left — amber with the error
- * icon, since a line only appears here when it is low — and its prescription
- * state.
+ * icon, since a line only appears here when it is low. The group's heading says
+ * whether a prescription is needed, so the rows do not.
  *
  * Writers get one tonal action per line ("Got prescription" on the first group,
  * "Bought" on the second) plus the secondary "Bought" on a line that still
@@ -197,7 +195,7 @@ private fun GroupTitle(icon: ImageVector, @StringRes titleRes: Int) {
 
 /**
  * One line: the pill picture, the medicine, the patient's avatar with the days
- * left, and the prescription state. The text block opens the detail screen;
+ * left. The text block opens the detail screen;
  * the actions sit below it so a tap on the body never buys by accident.
  *
  * The first group leads with "Got prescription" and keeps "Bought" as its
@@ -291,11 +289,6 @@ private fun ShoppingRow(
                             }
                         }
                     }
-
-                    MedsMetaItem(
-                        icon = FcIcons.ReceiptLong,
-                        text = prescriptionLine(item),
-                    )
                 }
 
                 if (canWrite) {
@@ -307,6 +300,8 @@ private fun ShoppingRow(
                             FilledTonalButton(
                                 onClick = onPrescription,
                                 modifier = Modifier.heightIn(min = 48.dp),
+                                // Tighter than usual, so both actions fit on one line.
+                                contentPadding = PaddingValues(horizontal = 16.dp),
                             ) {
                                 Icon(
                                     imageVector = FcIcons.ReceiptLong,
@@ -319,6 +314,7 @@ private fun ShoppingRow(
                             TextButton(
                                 onClick = onBought,
                                 modifier = Modifier.heightIn(min = 48.dp),
+                                contentPadding = PaddingValues(horizontal = 14.dp),
                             ) {
                                 Icon(
                                     imageVector = FcIcons.AddShoppingCart,
@@ -347,28 +343,6 @@ private fun ShoppingRow(
             }
         }
     }
-}
-
-/**
- * "Prescription missing" / "Prescription expired on <date>" for a line that
- * needs one, "Prescription valid until <date>" for a line that is ready to buy
- * and has a date, and "No prescription needed" when it has none.
- */
-@Composable
-private fun prescriptionLine(item: ShoppingItem): String = when {
-    item.needsPrescription && item.prescriptionMissing ->
-        stringResource(R.string.shopping_prescription_missing)
-
-    item.needsPrescription -> item.prescriptionValidUntil?.let {
-        stringResource(R.string.shopping_prescription_expired, localizedDate(it))
-    } ?: stringResource(R.string.shopping_prescription_missing)
-
-    item.prescriptionValidUntil != null -> stringResource(
-        R.string.meds_detail_prescription,
-        localizedDate(item.prescriptionValidUntil!!),
-    )
-
-    else -> stringResource(R.string.meds_detail_no_prescription)
 }
 
 /** The new prescription's last valid day, as a Material date picker. */

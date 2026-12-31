@@ -409,7 +409,7 @@
     <string name="meds_list_open">Open %1$s</string>
     <string name="meds_open_medications">Medicines</string>
     <string name="meds_patient_not_available">This patient is not available.</string>
-    <string name="meds_schedule_daily_summary">%1$s, daily</string>
+    <string name="meds_schedule_daily_summary">%1$s, every day</string>
     <string name="meds_schedule_weekdays_summary">%1$s, on %2$s</string>
     <string name="meds_schedule_every_n_summary">%1$s, every %2$d days</string>
     <string name="meds_summary_item">%1$s at %2$s</string>
@@ -439,7 +439,6 @@
     <string name="meds_form_other">Other</string>
     <string name="meds_stock_unit_label">Stock unit</string>
     <string name="meds_stock_unit_helper">What stock is counted in, for example tablet or ml.</string>
-    <string name="meds_stock_count_label">How many %1$s are there now?</string>
     <string name="meds_stock_threshold_label">Warn me when this many days or fewer remain</string>
     <string name="meds_stock_recount_label">Recount (optional)</string>
     <string name="meds_prescription_label">Requires a prescription</string>
@@ -491,7 +490,7 @@
     <string name="meds_error_overlap">These dates overlap another schedule of this medicine.</string>
     <string name="meds_error_stock_quantity">Enter a quantity between 0 and 100000, with up to three decimals.</string>
     <string name="meds_error_stock_quantity_positive">Enter a quantity greater than 0, with up to three decimals.</string>
-    <string name="meds_error_stock_reason">Say why the stock is being discarded.</string>
+    <string name="meds_error_stock_reason">Say why it is being thrown away.</string>
     <string name="meds_error_prescription_date">Enter a valid date (YYYY-MM-DD).</string>
 
     <!-- M9: the one-screen add / edit form and the pill-look sheet. -->
@@ -556,7 +555,7 @@
     <string name="meds_detail_actions">More actions</string>
     <string name="meds_detail_change_look">Change how the pill looks</string>
     <string name="meds_detail_change">Change dose or schedule</string>
-    <string name="meds_detail_stop">Stop</string>
+    <string name="meds_detail_stop">Stop this medicine</string>
     <string name="meds_detail_stopped">Stopped on %1$s</string>
     <string name="meds_detail_strength">Strength: %1$s</string>
     <string name="meds_detail_ingredient">Active ingredient: %1$s</string>
@@ -564,7 +563,6 @@
     <string name="meds_detail_stock_unit">Stock unit: %1$s</string>
     <string name="meds_detail_instructions">Instructions: %1$s</string>
     <string name="meds_detail_prescription_section">Prescription</string>
-    <string name="meds_detail_prescription">Prescription valid until %1$s</string>
     <string name="meds_detail_prescription_valid_until">Valid until %1$s</string>
     <string name="meds_detail_prescription_needed">Prescription needed</string>
     <string name="meds_detail_prescription_needed_hint">Ask the doctor for a new one</string>
@@ -625,19 +623,19 @@
     <string name="meds_stock_no_schedule">No active schedule</string>
     <string name="meds_stock_low_badge">Low stock</string>
     <string name="meds_stock_ready_to_buy">Ready to buy</string>
-    <string name="meds_stock_refill">Record refill</string>
-    <string name="meds_stock_recount">Recount</string>
-    <string name="meds_stock_count">Recount stock</string>
-    <string name="meds_stock_discard">Discard</string>
-    <string name="meds_stock_refill_title">Record refill</string>
+    <string name="meds_stock_count">Recount</string>
+    <string name="meds_stock_discard">Throw some away</string>
+    <string name="meds_stock_refill_title">How many did you buy?</string>
     <string name="meds_stock_recount_title">Recount</string>
-    <string name="meds_stock_discard_title">Discard stock</string>
+    <string name="meds_stock_discard_title">Throw some away</string>
     <string name="meds_stock_discard_body">Remove stock that can no longer be used. It stays in the history.</string>
+    <string name="meds_stock_recount_body">The app says %1$s. How many are there now?</string>
+    <string name="meds_stock_recount_uncounted">How many are there now?</string>
     <string name="meds_stock_quantity_label">Quantity</string>
-    <string name="meds_stock_reason_label">Why is it being discarded?</string>
-    <string name="meds_stock_refill_action">Record refill</string>
+    <string name="meds_stock_reason_label">Why is it being thrown away?</string>
+    <string name="meds_stock_refill_action">Add</string>
     <string name="meds_stock_recount_action">Save count</string>
-    <string name="meds_stock_discard_action">Discard</string>
+    <string name="meds_stock_discard_action">Throw away</string>
 
     <!-- M5: the Today "Low stock" card (D28). It is an attention card whose
          items name the medication and its patient, plus a "+N more" item. -->
@@ -654,10 +652,8 @@
     <string name="shopping_group_needs_prescription">Ask for a prescription first</string>
     <string name="shopping_empty_title">Nothing to buy</string>
     <string name="shopping_empty_body">Medicines appear here when they are running low.</string>
-    <string name="shopping_prescription_missing">Prescription missing</string>
-    <string name="shopping_prescription_expired">Prescription expired on %1$s</string>
     <string name="shopping_bought">Bought</string>
-    <string name="shopping_got_prescription">Got a new prescription</string>
+    <string name="shopping_got_prescription">Got prescription</string>
     <string name="shopping_prescription_title">New prescription</string>
     <string name="shopping_prescription_body">Set the date the new prescription is valid until.</string>
     <string name="shopping_prescription_save">Save date</string>
@@ -1196,8 +1192,8 @@
     </plurals>
     <string name="meds_open_doses_title">Doses to confirm</string>
     <string name="meds_open_doses_empty">Everything is confirmed.</string>
-    <string name="meds_refill_now">Now %1$s</string>
-    <string name="meds_refill_after">After %1$s</string>
+    <string name="meds_refill_now">%1$s now</string>
+    <string name="meds_refill_after">%1$s after</string>
     <string name="meds_refill_not_counted">Not counted yet</string>
     <string name="meds_refill_add">Add %1$s %2$s</string>
     <string name="meds_key_plus">Plus</string>
@@ -1252,7 +1248,7 @@
     <string name="meds_error_length">Choose a length that leaves at least one dose to take.</string>
     <string name="meds_length_stock_enough">Enough to finish</string>
     <string name="meds_length_stock_spare">Enough to finish, with %1$s left over</string>
-    <string name="meds_length_stock_short">You need %1$s more to finish</string>
+    <string name="meds_length_stock_short">You still need %1$s to finish</string>
     <string name="meds_length_stock_left_over">Left over from this course</string>
     <string name="meds_course_title">Course</string>
     <plurals name="meds_course_doses_left">

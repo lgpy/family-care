@@ -165,15 +165,15 @@ fun NewCourseSummary(
     }
 }
 
-/** Whether [stock] covers the [needed] doses: "Enough to finish, with 3 left over". */
+/** Whether [stock] covers the [needed] doses: "Enough to finish, with 3 tablets left over". */
 @Composable
-fun enoughToFinishText(stock: BigDecimal, needed: BigDecimal): String {
+fun enoughToFinishText(stock: BigDecimal, needed: BigDecimal, stockUnit: String): String {
     val spare = stock.max(BigDecimal.ZERO) - needed
     return when {
         needed.signum() == 0 -> stringResource(R.string.meds_length_stock_left_over)
         spare.signum() == 0 -> stringResource(R.string.meds_length_stock_enough)
-        spare.signum() > 0 -> stringResource(R.string.meds_length_stock_spare, formatQuantity(spare))
-        else -> stringResource(R.string.meds_length_stock_short, formatQuantity(spare.negate()))
+        spare.signum() > 0 -> stringResource(R.string.meds_length_stock_spare, amountWithUnit(spare, stockUnit))
+        else -> stringResource(R.string.meds_length_stock_short, amountWithUnit(spare.negate(), stockUnit))
     }
 }
 

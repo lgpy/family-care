@@ -446,7 +446,7 @@ private fun formIcon(form: MedicationForm): ImageVector = when (form) {
     MedicationForm.LIQUID -> FcIcons.Bottle
     MedicationForm.INJECTION -> FcIcons.Vaccines
     MedicationForm.INHALER -> FcIcons.Inhaler
-    MedicationForm.PATCH -> FcIcons.Healing
+    MedicationForm.PATCH -> FcIcons.Patch
     MedicationForm.CREAM -> FcIcons.Tube
     MedicationForm.OTHER -> FcIcons.MoreHoriz
 }
@@ -747,7 +747,7 @@ private fun HowManySection(
     val daysLeft = state.daysOfStock()
     val hint = when {
         state.stockQuantity.isBlank() -> stringResource(R.string.meds_stock_optional_hint)
-        course != null && counted != null -> enoughToFinishText(counted, course.quantity)
+        course != null && counted != null -> enoughToFinishText(counted, course.quantity, state.stockUnit)
         daysLeft != null -> pluralStringResource(R.plurals.meds_stock_days_left, daysLeft, daysLeft)
         else -> null
     }

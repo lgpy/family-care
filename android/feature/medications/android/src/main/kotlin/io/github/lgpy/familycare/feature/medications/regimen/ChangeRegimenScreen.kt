@@ -100,7 +100,7 @@ fun ChangeRegimenScreen(
                 }
                 uiState.current?.let { regimen ->
                     Text(
-                        text = regimenSummary(regimen),
+                        text = regimenSummary(regimen, uiState.stockUnit),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                 }

@@ -140,21 +140,40 @@ fun stockUnitLabel(unit: String, count: Int): String {
     return pluralStringResource(words, count)
 }
 
-/** "1 at 08:00 · ½ at 21:00", the times and amounts of one version. */
+/** "1 tablet at 08:00 and 20:00": one line per amount, each with its times. */
 @Composable
-fun regimenTimesSummary(regimen: Regimen): String {
-    val separator = stringResource(R.string.meds_list_separator)
-    val parts = mutableListOf<String>()
-    for (doseTime in regimen.sortedTimes()) {
-        parts += stringResource(
+fun regimenDoseLines(regimen: Regimen, stockUnit: String): List<String> {
+    val lines = mutableListOf<String>()
+    for ((quantity, times) in regimen.sortedTimes().groupBy { it.quantity }) {
+        lines += stringResource(
             R.string.meds_summary_item,
-            formatQuantity(doseTime.quantity),
-            formatTime(doseTime.time),
+            amountWithUnit(quantity, stockUnit),
+            joinNames(times.map { formatTime(it.time) }),
         )
     }
-    return parts.joinToString(separator)
+    return lines
 }
 
+/** Every weekday ticked, or "every 1 day", is simply every day. */
+internal fun Regimen.isEveryDay(): Boolean = when (scheduleType) {
+    ScheduleType.DAILY -> true
+    ScheduleType.WEEKDAYS -> weekdays == WeekdayMask.ALL
+    ScheduleType.EVERY_N_DAYS -> intervalDays == 1
+}
+
+/** "Every day", "Mondays", "Mon, Wed and Fri" or "Every 3 days". */
+@Composable
+fun regimenDaysText(regimen: Regimen): String {
+    if (regimen.isEveryDay()) return stringResource(R.string.meds_schedule_daily)
+    if (regimen.scheduleType == ScheduleType.EVERY_N_DAYS) {
+        return stringResource(R.string.meds_by_time_every_n_days, regimen.intervalDays ?: 1)
+            .replaceFirstChar { it.titlecase() }
+    }
+    val mask = regimen.weekdays ?: WeekdayMask.ALL
+    return WeekdayMask.days(mask).singleOrNull()
+        ?.let { stringResource(it.pluralLabelRes()) }
+        ?: weekdaysLabel(mask)
+}
 /**
  * "1 tablet · 08:00, 16:00" for the profile's medicine cards: one amount and
  * the times it is taken. When the amounts differ per time, each time carries
@@ -196,41 +215,52 @@ fun joinNames(labels: List<String>): String {
         labels.last()
 }
 
-/** The plural form a whole number of units takes: one up to a whole unit. */
+/** The plural form a number of units takes: "0 tablets", "½ tablet", "1 tablet", "1½ tablets". */
 private fun unitCount(quantity: BigDecimal): Int =
-    if (quantity > BigDecimal.ONE) 2 else 1
+    if (quantity.signum() == 0 || quantity > BigDecimal.ONE) 2 else 1
 
-/** "1 at 08:00 · ½ at 21:00, daily" — the one-line regimen summary. */
+/** "1 tablet at 08:00 · ½ tablet at 21:00, every day" — the one-line regimen summary. */
 @Composable
-fun regimenSummary(regimen: Regimen): String {
-    val times = regimenTimesSummary(regimen)
-    return when (regimen.scheduleType) {
-        ScheduleType.DAILY -> stringResource(R.string.meds_schedule_daily_summary, times)
-        ScheduleType.WEEKDAYS -> stringResource(
-            R.string.meds_schedule_weekdays_summary,
-            times,
-            weekdaysLabel(regimen.weekdays ?: WeekdayMask.ALL),
-        )
-
-        ScheduleType.EVERY_N_DAYS -> stringResource(
+fun regimenSummary(regimen: Regimen, stockUnit: String): String {
+    val times = regimenDoseLines(regimen, stockUnit)
+        .joinToString(stringResource(R.string.meds_list_separator))
+    return when {
+        regimen.isEveryDay() -> stringResource(R.string.meds_schedule_daily_summary, times)
+        regimen.scheduleType == ScheduleType.EVERY_N_DAYS -> stringResource(
             R.string.meds_schedule_every_n_summary,
             times,
             regimen.intervalDays ?: 0,
         )
+
+        else -> stringResource(
+            R.string.meds_schedule_weekdays_summary,
+            times,
+            weekdaysLabel(regimen.weekdays ?: WeekdayMask.ALL),
+        )
     }
 }
 
-/** "Mon, Wed, Fri" for a [WeekdayMask] value. */
+/** "Mon, Wed and Fri" for a [WeekdayMask] value. */
 @Composable
 fun weekdaysLabel(mask: Int): String {
-    val separator = stringResource(R.string.meds_list_comma)
     val parts = mutableListOf<String>()
     for (day in WeekdayMask.days(mask)) {
         parts += stringResource(day.labelRes())
     }
-    return parts.joinToString(separator)
+    return joinNames(parts)
 }
 
+/** "Mondays", for a medicine taken once a week. */
+@StringRes
+fun DayOfWeek.pluralLabelRes(): Int = when (this) {
+    DayOfWeek.MONDAY -> R.string.meds_by_time_weekday_mon_plural
+    DayOfWeek.TUESDAY -> R.string.meds_by_time_weekday_tue_plural
+    DayOfWeek.WEDNESDAY -> R.string.meds_by_time_weekday_wed_plural
+    DayOfWeek.THURSDAY -> R.string.meds_by_time_weekday_thu_plural
+    DayOfWeek.FRIDAY -> R.string.meds_by_time_weekday_fri_plural
+    DayOfWeek.SATURDAY -> R.string.meds_by_time_weekday_sat_plural
+    DayOfWeek.SUNDAY -> R.string.meds_by_time_weekday_sun_plural
+}
 @StringRes
 fun DayOfWeek.labelRes(): Int = when (this) {
     DayOfWeek.MONDAY -> R.string.meds_weekday_mon

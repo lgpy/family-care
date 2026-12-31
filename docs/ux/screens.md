@@ -82,10 +82,10 @@ The start date, an amount per time, the low-stock threshold in days (default 7) 
 NEEDS PRESCRIPTION FIRST
   ☐ Metformin 850mg (Grandpa) · 5 days left  [Request from GP]
 READY TO BUY
-  ☐ Atorvastatin 20mg (Mom) · 9 days left · prescription valid until 03/2027
+  ☐ Atorvastatin 20mg (Mom) · 9 days left
 ```
 
-Ticking an item asks "How many did you buy?" and records a refill in the stock ledger. The quantity is typed on a calculator keypad, so "2 × 60 + 14" works, and it shows the stock now and after. A medicine's "Record refill" opens the same one.
+Ticking an item asks "How many did you buy?" and records a refill in the stock ledger. The quantity is typed on a calculator keypad, so "2 × 60 + 14" works, and it shows the stock now and after. A medicine's **Bought** button opens the same one. The group heading says whether a prescription is needed, so the rows do not repeat it.
 
 ## 6. Agenda
 

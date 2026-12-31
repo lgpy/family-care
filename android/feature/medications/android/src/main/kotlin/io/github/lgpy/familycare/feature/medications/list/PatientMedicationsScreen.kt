@@ -61,11 +61,11 @@ import io.github.lgpy.familycare.feature.medications.ui.amountWithUnit
 import io.github.lgpy.familycare.feature.medications.ui.formatQuantity
 import io.github.lgpy.familycare.feature.medications.ui.formatTime
 import io.github.lgpy.familycare.feature.medications.ui.labelRes
+import io.github.lgpy.familycare.feature.medications.ui.pluralLabelRes
 import io.github.lgpy.familycare.feature.medications.ui.regimenAmountTimesSummary
 import io.github.lgpy.familycare.feature.medications.ui.stockUnitLabel
 import io.github.lgpy.familycare.feature.medications.ui.weekdaysLabel
 import java.math.BigDecimal
-import java.time.DayOfWeek
 import org.koin.compose.viewmodel.koinViewModel
 import org.koin.core.parameter.parametersOf
 
@@ -557,7 +557,7 @@ private fun TimeEntryChips(entry: PatientMedicationTimeEntry) {
         if (!entry.inOrganizer) {
             MetaChip(stringResource(entry.medication.form.labelRes()))
         }
-        if (entry.scheduleType == ScheduleType.WEEKDAYS && entry.weekdays.isNotEmpty()) {
+        if (entry.scheduleType == ScheduleType.WEEKDAYS && entry.weekdays.size in 1..6) {
             if (entry.weekly) {
                 MetaChip(stringResource(R.string.meds_by_time_weekly_chip))
             } else {
@@ -613,9 +613,9 @@ private fun timeEntryMeta(entry: PatientMedicationTimeEntry, hasOrganizer: Boole
         ScheduleType.WEEKDAYS -> {
             if (entry.weekly) {
                 entry.weekdays.firstOrNull()?.let { day ->
-                    parts += stringResource(day.dayPluralLabelRes())
+                    parts += stringResource(day.pluralLabelRes())
                 }
-            } else {
+            } else if (entry.weekdays.size < 7) {
                 entry.weekdayMask?.let { parts += weekdaysLabel(it) }
             }
         }
@@ -652,16 +652,6 @@ private fun DefaultCompartmentName.labelRes(): Int = when (this) {
     DefaultCompartmentName.LUNCH -> R.string.meds_by_time_default_lunch
     DefaultCompartmentName.DINNER -> R.string.meds_by_time_default_dinner
     DefaultCompartmentName.BEDTIME -> R.string.meds_by_time_default_bedtime
-}
-
-private fun DayOfWeek.dayPluralLabelRes(): Int = when (this) {
-    DayOfWeek.MONDAY -> R.string.meds_by_time_weekday_mon_plural
-    DayOfWeek.TUESDAY -> R.string.meds_by_time_weekday_tue_plural
-    DayOfWeek.WEDNESDAY -> R.string.meds_by_time_weekday_wed_plural
-    DayOfWeek.THURSDAY -> R.string.meds_by_time_weekday_thu_plural
-    DayOfWeek.FRIDAY -> R.string.meds_by_time_weekday_fri_plural
-    DayOfWeek.SATURDAY -> R.string.meds_by_time_weekday_sat_plural
-    DayOfWeek.SUNDAY -> R.string.meds_by_time_weekday_sun_plural
 }
 
 /**

@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -50,7 +52,7 @@ import java.text.DecimalFormatSymbols
  * it. The result goes to [onQuantityChanged] on every key, so the view model
  * validates and saves it like any typed quantity.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RefillSheet(
     medicine: String,
@@ -114,21 +116,23 @@ fun RefillSheet(
                 shape = RoundedCornerShape(14.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
             ) {
-                Row(
+                // The two amounts go under each other when large text leaves no room.
+                FlowRow(
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
                         text = current?.let {
-                            stringResource(R.string.meds_refill_now, formatQuantity(it))
+                            stringResource(R.string.meds_refill_now, amountWithUnit(it, stockUnit))
                         } ?: stringResource(R.string.meds_refill_not_counted),
+                        modifier = Modifier.padding(end = 12.dp),
                         style = MaterialTheme.typography.bodyLarge,
                     )
                     if (valid && result != null) {
                         Text(
                             text = stringResource(
                                 R.string.meds_refill_after,
-                                formatQuantity((current ?: BigDecimal.ZERO) + result),
+                                amountWithUnit((current ?: BigDecimal.ZERO) + result, stockUnit),
                             ),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold,
